@@ -70,6 +70,8 @@
       document.getElementById("baixar")?.scrollIntoView({ behavior: "smooth" });
       return;
     }
+    // sem versão publicada o botão leva às releases (release.js): não é um download, então não abre a janela
+    if (document.documentElement.classList.contains("sem-release")) return;
     setTimeout(() => { if (!dlg.open) dlg.showModal(); }, 250);
   });
   dlg.querySelector(".dl-close").addEventListener("click", () => dlg.close());
