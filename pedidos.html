@@ -122,6 +122,7 @@ function show(m) {
 	}
 	// a message without the list (an older Audial, or requests turned off) keeps the list as it is
 	if (!Array.isArray(m.requests)) return;
+	setRule(text(m.requestGift, 40));
 	const items = m.requests.slice(0, 5).filter(r => r && typeof r === "object").map(r => ({ title: text(r.title), artist: text(r.artist), user: text(r.user, 60) })).filter(r => r.title);
 	const keys = items.map(r => r.title + "\n" + r.artist + "\n" + r.user);
 	const list = $("list");
@@ -141,6 +142,25 @@ function show(m) {
 	box.classList.toggle("none", items.length === 0);
 }
 setInterval(tick, 1000);
+
+// "só com presente": the pill and the empty list say how to ask ("🌹 + !musica nome")
+let rule = null;
+function setRule(gift) {
+	if (gift === rule) return;
+	rule = gift;
+	const key = gift.toLowerCase().replace(/[^a-z]/g, "");
+	const icon = !gift ? "" : (key === "rose" || key === "rosa") ? "🌹" : "🎁";
+	const label = !gift ? "" : icon === "🌹" ? "uma rosa" : gift === "presente" ? "um presente" : "um " + gift;
+	const how = document.querySelector(".how");
+	how.replaceChildren();
+	if (icon) how.append(icon + " + ");
+	const i = document.createElement("i"); i.textContent = "nome";
+	how.append("!musica ", i);
+	const empty = $("empty");
+	empty.replaceChildren("Nenhum pedido na fila ainda.", document.createElement("br"));
+	const b = document.createElement("b"); b.textContent = "!musica";
+	empty.append(icon ? "Mande " + label + " " + icon + " e peça: " : "Peça a sua no chat: ", b, " + nome da música");
+}
 
 let relay = null, retry = 0, retryTimer = 0, lastSeen = 0;
 function connect() {
@@ -171,12 +191,13 @@ function demo() {
 		{ title: "Spectral Horizons", artist: "Aether Collective", user: "luquinhas" },
 	];
 	let step = 0;
-	const send = () => show({ playing: true, title: "Late Night Pages", artist: "Aether Collective", artwork: art, position: 42, duration: 184, sentAt: Date.now(), requestedBy: "nightx", requests: queue.slice(0, step) });
+	const gift = /(^|&)rosa\b/.test(location.hash.slice(1)) ? "Rose" : undefined;
+	const send = () => show({ playing: true, title: "Late Night Pages", artist: "Aether Collective", artwork: art, position: 42, duration: 184, sentAt: Date.now(), requestedBy: "nightx", requestGift: gift, requests: queue.slice(0, step) });
 	send();
 	setInterval(() => { step = (step + 1) % (queue.length + 1); send(); }, 3000);
 }
 
-if (id === "demo") demo();
+if (id === "demo") demo(); // #demo, or #demo&rosa for "só com presente"
 else if (/^[0-9a-f]{32}$/.test(id)) {
 	connect();
 	// a silent connection (sleep, network change) is reopened: ntfy sends a keepalive every 45 s
