@@ -261,10 +261,18 @@ kbd { display: inline-block; padding: 2px 8px; border-radius: 6px; border: 1px s
 .extra:hover { border-color: var(--line-2); transform: translateY(-2px); }
 .ei { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 11px; background: rgba(244,63,94,.12); color: var(--rose-2); }
 .ei svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.extra h3 { margin-top: 18px; font-size: 17px; letter-spacing: -.015em; line-height: 1.25; }
+.extra h4 { margin: 18px 0 0; font-size: 17px; letter-spacing: -.015em; line-height: 1.25; }
 .extra p { margin-top: 8px; color: var(--muted); font-size: 14.5px; line-height: 1.55; }
 .extra code { font: 600 13px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; color: #FDA4AF; }
 .extra kbd { font-size: 12px; padding: 1px 6px; }
+.extra-group { margin-top: 56px; }
+.extra-group + .extra-group { margin-top: 44px; }
+.eg-title { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.extra-group .extra-grid { margin-top: 16px; }
+.rel-info { margin-top: 26px; color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
+.rel-info a { color: #FB7185; text-underline-offset: 3px; }
+.faq code { font: 500 13px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; color: #FDA4AF; }
+.faq code.sha { word-break: break-all; }
 @media (max-width: 1080px) { .extra-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 640px) { .extras { padding: 80px 0; } .extra-grid { grid-template-columns: 1fr; gap: 10px; } }
 
