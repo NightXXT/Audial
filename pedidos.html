@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Audial · Pedidos de música</title>
+<meta name="robots" content="noindex">
+<style>
+html, body { margin: 0; background: transparent; overflow: hidden; font-family: "Segoe UI", Arial, sans-serif; color: #fff; }
+/* 440 x 420 in the live app; the card grows down with the list */
+#box { position: relative; box-sizing: border-box; width: 420px; margin: 10px; padding: 16px; border-radius: 18px;
+	background: rgba(17, 19, 25, .88); border: 1px solid rgba(255, 255, 255, .1); box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .8);
+	opacity: 0; transform: translateY(10px); transition: opacity .4s, transform .4s; overflow: hidden; }
+#box.on { opacity: 1; transform: none; }
+#box::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, #F43F5E, #F751A1 55%, #8B5CF6); }
+#head { display: flex; align-items: center; gap: 10px; }
+#head h1 { margin: 0; flex: 1; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+#head h1 span { background: linear-gradient(90deg, #F43F5E, #F751A1 55%, #8B5CF6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.how { flex: none; padding: 5px 10px; border-radius: 999px; background: linear-gradient(90deg, rgba(244, 63, 94, .22), rgba(139, 92, 246, .22));
+	border: 1px solid rgba(247, 81, 161, .45); font: 700 13px/1 "Cascadia Mono", Consolas, monospace; color: #FFD6EA; white-space: nowrap; }
+.how i { font-style: normal; color: #fff; opacity: .7; font-weight: 500; }
+/* the song playing now */
+#now { display: none; margin-top: 14px; padding: 12px; gap: 12px; align-items: center; border-radius: 14px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .08); }
+#box.playing #now { display: flex; }
+#art { flex: none; width: 60px; height: 60px; border-radius: 10px; object-fit: cover; background: linear-gradient(45deg, #F43F5E, #8B5CF6); }
+#ninfo { flex: 1; min-width: 0; }
+.kick { font-size: 10.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #F9A8D4; }
+#title { margin-top: 2px; font-size: 16.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#artist { font-size: 13px; color: #C4C7D0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#by { display: none; margin-top: 6px; max-width: 100%; box-sizing: border-box; padding: 3px 9px; border-radius: 999px; background: rgba(247, 81, 161, .16);
+	color: #FFD6EA; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#by.on { display: inline-block; }
+#bar { height: 3px; margin-top: 8px; border-radius: 2px; background: rgba(255, 255, 255, .14); overflow: hidden; }
+#fill { height: 100%; width: 0; background: linear-gradient(90deg, #F43F5E, #F751A1 60%, #8B5CF6); transition: width 1s linear; }
+#now.in { animation: glow 1.4s ease-out; }
+/* what's next */
+#next { margin-top: 14px; }
+#list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+#list li { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 12px; background: rgba(255, 255, 255, .035); border: 1px solid rgba(255, 255, 255, .06); }
+#list li.new { animation: enter .7s cubic-bezier(.2, .9, .25, 1.1) both, glow 1.6s .2s ease-out; }
+.n { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; background: rgba(244, 63, 94, .16); color: #FB7185; font-size: 12.5px; font-weight: 700; }
+.t { flex: 1; min-width: 0; }
+.t b { display: block; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t span { display: block; font-size: 12px; color: #A1A7B3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.u { flex: none; max-width: 120px; font-size: 12px; font-weight: 600; color: #F9A8D4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#empty { display: none; margin-top: 8px; padding: 14px; border-radius: 12px; border: 1px dashed rgba(255, 255, 255, .16); color: #C4C7D0; font-size: 13.5px; line-height: 1.45; text-align: center; }
+#empty b { color: #FFD6EA; font-family: "Cascadia Mono", Consolas, monospace; }
+#box.none #empty { display: block; }
+@keyframes enter { from { opacity: 0; transform: translateX(-16px) scale(.97); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes glow { 0% { border-color: rgba(255, 255, 255, .06); box-shadow: 0 0 0 0 rgba(247, 81, 161, 0); }
+	30% { border-color: rgba(247, 81, 161, .8); box-shadow: 0 0 16px 0 rgba(247, 81, 161, .45); }
+	100% { border-color: rgba(255, 255, 255, .06); box-shadow: 0 0 0 0 rgba(247, 81, 161, 0); } }
+@media (prefers-reduced-motion: reduce) { #box, #list li.new, #now.in { animation: none; transition: none; } }
+</style>
+</head>
+<body>
+<div id="box">
+	<div id="head"><h1>Pedidos de <span>música</span></h1><div class="how">!musica <i>nome</i></div></div>
+	<div id="now">
+		<img id="art" alt="">
+		<div id="ninfo">
+			<div class="kick">Tocando agora</div>
+			<div id="title"></div>
+			<div id="artist"></div>
+			<div id="by"></div>
+			<div id="bar"><div id="fill"></div></div>
+		</div>
+	</div>
+	<div id="next">
+		<div class="kick">Próximos pedidos</div>
+		<ol id="list"></ol>
+		<div id="empty">Nenhum pedido na fila ainda.<br>Peça a sua no chat: <b>!musica</b> + nome da música</div>
+	</div>
+</div>
+<script>
+// The requests overlay. It follows the same private ntfy.sh channel as /overlay (#<id> in the address) and reads the
+// extra fields the Audial adds when song requests are on: "requestedBy" (who asked for the song playing now) and
+// "requests" (the next requests in the queue, in order). #demo shows made-up requests, to see it without the app.
+const $ = id => document.getElementById(id);
+const id = location.hash.slice(1).split("&")[0];
+// the channel is public to whoever has the link, so only well-formed messages get on screen: short text, real numbers
+// and covers from YouTube's image servers only
+const text = (v, n = 120) => typeof v === "string" ? v.slice(0, n) : "";
+const num = v => typeof v === "number" && isFinite(v) ? v : 0;
+function youtubeImage(url) {
+	try {
+		const u = new URL(url);
+		return u.protocol === "https:" && !u.port && !u.username && /\.(ytimg\.com|googleusercontent\.com|ggpht\.com)$/.test(u.hostname) ? u.href : null;
+	} catch { return null; }
+}
+let now = null;
+let shownSong = "";
+let shownKeys = [];
+function elapsed() { return now.position + (Date.now() - now.sentAt) / 1000; }
+function tick() {
+	if (now && now.playing && now.duration > 0) $("fill").style.width = Math.min(100, elapsed() / now.duration * 100) + "%";
+}
+function show(m) {
+	if (!m || typeof m !== "object") return;
+	const box = $("box");
+	// a stop with no list is the app turning the overlay off (or closing): hide everything
+	if (m.playing !== true && !Array.isArray(m.requests)) { box.classList.remove("on"); now = null; shownSong = ""; return; }
+	box.classList.add("on");
+	const playing = m.playing === true;
+	box.classList.toggle("playing", playing);
+	if (playing) {
+		now = { playing: true, position: Math.max(0, num(m.position)), duration: Math.max(0, num(m.duration)), sentAt: num(m.sentAt) || Date.now() };
+		const title = text(m.title, 200), artist = text(m.artist, 200), key = title + "\n" + artist;
+		if (key !== shownSong) {
+			shownSong = key;
+			$("title").textContent = title;
+			$("artist").textContent = artist;
+			const art = typeof m.artwork === "string" ? youtubeImage(m.artwork) : null;
+			if (art) $("art").src = art; else $("art").removeAttribute("src");
+			const n = $("now");
+			n.classList.remove("in"); void n.offsetWidth; n.classList.add("in");
+		}
+		const by = text(m.requestedBy, 60);
+		$("by").textContent = by ? "pedido por " + by : "";
+		$("by").classList.toggle("on", !!by);
+	} else {
+		now = null;
+	}
+	// a message without the list (an older Audial, or requests turned off) keeps the list as it is
+	if (!Array.isArray(m.requests)) return;
+	const items = m.requests.slice(0, 5).filter(r => r && typeof r === "object").map(r => ({ title: text(r.title), artist: text(r.artist), user: text(r.user, 60) })).filter(r => r.title);
+	const keys = items.map(r => r.title + "\n" + r.artist + "\n" + r.user);
+	const list = $("list");
+	list.replaceChildren(...items.map((r, i) => {
+		const li = document.createElement("li");
+		if (!shownKeys.includes(keys[i])) li.className = "new";
+		const n = document.createElement("span"); n.className = "n"; n.textContent = i + 1;
+		const t = document.createElement("div"); t.className = "t";
+		const b = document.createElement("b"); b.textContent = r.title;
+		const a = document.createElement("span"); a.textContent = r.artist;
+		t.append(b, a);
+		const u = document.createElement("span"); u.className = "u"; u.textContent = r.user;
+		li.append(n, t, u);
+		return li;
+	}));
+	shownKeys = keys;
+	box.classList.toggle("none", items.length === 0);
+}
+setInterval(tick, 1000);
+
+let relay = null, retry = 0, retryTimer = 0, lastSeen = 0;
+function connect() {
+	clearTimeout(retryTimer);
+	if (relay) relay.close();
+	lastSeen = Date.now();
+	relay = new EventSource("https://ntfy.sh/audial-live-" + id + "/sse?since=latest");
+	const alive = () => { lastSeen = Date.now(); retry = 0; };
+	relay.addEventListener("open", alive);
+	relay.addEventListener("keepalive", alive);
+	relay.onmessage = event => {
+		alive();
+		try { show(JSON.parse(JSON.parse(event.data).message)); } catch {}
+	};
+	relay.onerror = () => {
+		if (relay.readyState === EventSource.CLOSED) {
+			retry = Math.min(retry + 1, 6);
+			retryTimer = setTimeout(connect, 2000 * retry * retry);
+		}
+	};
+}
+
+function demo() {
+	const art = null;
+	const queue = [
+		{ title: "Afterglow", artist: "Aether Collective", user: "bia.gamer" },
+		{ title: "Rainy Window", artist: "Mellow Tape", user: "rafa_live" },
+		{ title: "Spectral Horizons", artist: "Aether Collective", user: "luquinhas" },
+	];
+	let step = 0;
+	const send = () => show({ playing: true, title: "Late Night Pages", artist: "Aether Collective", artwork: art, position: 42, duration: 184, sentAt: Date.now(), requestedBy: "nightx", requests: queue.slice(0, step) });
+	send();
+	setInterval(() => { step = (step + 1) % (queue.length + 1); send(); }, 3000);
+}
+
+if (id === "demo") demo();
+else if (/^[0-9a-f]{32}$/.test(id)) {
+	connect();
+	// a silent connection (sleep, network change) is reopened: ntfy sends a keepalive every 45 s
+	setInterval(() => { if (Date.now() - lastSeen > 120000) connect(); }, 30000);
+}
+</script>
+</body>
+</html>
