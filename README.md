@@ -6,12 +6,13 @@
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square" alt="Windows 10 e 11" />
   <img src="https://img.shields.io/badge/.NET-10-512BD4?style=flat-square" alt=".NET 10" />
   <img src="https://img.shields.io/badge/WinUI-3-F43F5E?style=flat-square" alt="WinUI 3" />
-  <img src="https://img.shields.io/badge/status-experimental-F59E0B?style=flat-square" alt="Experimental" />
+  <a href="https://github.com/NightXXT/Audial/releases/latest"><img src="https://img.shields.io/github/v/release/NightXXT/Audial?style=flat-square&color=F43F5E&label=vers%C3%A3o" alt="Versão mais recente" /></a>
+  <img src="https://img.shields.io/badge/pre%C3%A7o-gr%C3%A1tis-22C55E?style=flat-square" alt="Grátis" />
 </p>
 
 <p align="center">
-  <b>Um cliente nativo de YouTube Music para Windows, com interface Fluent, mini player e controle pelo celular.</b><br />
-  Sem Electron e sem aba de navegador disfarçada de aplicativo.
+  <b>Um player de música feito de verdade para o Windows, com o catálogo do YouTube Music.</b><br />
+  Sem Electron, sem aba de navegador disfarçada e sem precisar de conta.
 </p>
 
 <p align="center">
@@ -21,18 +22,19 @@
 > As imagens usam o modo demonstração, com dados fictícios. O Audial é um projeto independente e não é afiliado ao YouTube ou ao Google.
 
 <p align="center">
-  <a href="https://audial.com.br/"><img src="https://img.shields.io/badge/Beta%20fechado-chega%20em%202027-F43F5E?style=for-the-badge" alt="Beta fechado, chega em 2027" /></a>
+  <a href="https://github.com/NightXXT/Audial/releases/latest/download/AudialSetup.exe"><img src="https://img.shields.io/badge/Baixar%20gr%C3%A1tis-Windows%2010%20e%2011-F43F5E?style=for-the-badge" alt="Baixar grátis para Windows 10 e 11" /></a>
 </p>
 
-O Audial está em beta fechado e abre para todo mundo em 2027. Até lá, ele é testado por um grupo pequeno de pessoas. Acompanhe pelo [site](https://audial.com.br/).
+O Audial foi lançado em 1º de dezembro de 2026 e é grátis. Baixe o instalador acima ou pelo [site](https://audial.com.br/); depois disso ele se atualiza sozinho. O que mudou em cada versão está em [Novidades](https://audial.com.br/novidades).
 
 ## Por que o Audial é diferente
 
-- **Nativo de verdade.** Interface em WinUI 3 com efeito Mica, integrada aos controles de mídia do Windows.
-- **Sua biblioteca.** Suas playlists e curtidas chegam pela API oficial do YouTube, com login pelo navegador.
-- **Controle pelo celular.** Um receptor experimental permite vincular o YouTube do celular por código de TV.
-- **Mini Player sempre visível.** Fica sobre as outras janelas, com volume na rodinha do mouse.
-- **Modo demonstração.** Dá para explorar toda a interface sem conta e sem áudio.
+- **Nativo de verdade.** Interface em WinUI 3 com o visual do Windows 11, efeito Mica e os controles de mídia do sistema.
+- **Som cuidado.** Streaming em Opus (até uns 160 kbps), equalizador, volume igual entre as músicas, som espacial e correção para o seu fone.
+- **Automix.** Uma música entra na outra no ritmo, como um DJ, com a batida de cada faixa analisada no próprio PC.
+- **Sem conta.** Busque qualquer música, álbum ou artista do catálogo do YouTube Music e já sai tocando. Playlists, curtidas e histórico ficam no seu PC.
+- **Ouvir junto.** Crie uma sala, mande o código e todo mundo ouve a mesma música no mesmo segundo, cada um no seu PC.
+- **Mini player por cima de tudo.** Ideal para jogar, com volume na rodinha do mouse.
 
 ## Telas
 
@@ -51,26 +53,23 @@ O Audial está em beta fechado e abre para todo mundo em 2027. Até lá, ele é 
 
 ## Recursos
 
-- Início com recomendações, recentes, álbuns e mixes que tocam com um clique
-- Busca com filtros de músicas, playlists, artistas e álbuns
-- Fila com reprodução, remoção e limpeza
-- Reprodução por LibVLC, com busca na faixa e volume
-- Atalhos de teclado, como `Ctrl+K`, `Ctrl+Q` e `Ctrl+M`
-- Status no Discord, ícone na bandeja e controles de mídia do Windows
-- Ouvir junto por P2P: cada pessoa toca o próprio áudio e a sala mantém todo mundo sincronizado
-- Overlay para lives com a música atual, por um link HTTPS que funciona no TikTok LIVE Studio e no OBS
-- Atualização automática pelos Releases do GitHub, com verificação SHA-256
-- Tokens cifrados pelo Windows (DPAPI)
+- **Pro som:** Opus, equalizador, volume igual, som espacial, correção de fone, selo de qualidade e letras sincronizadas
+- **Músicas do PC:** MP3, FLAC e outros arquivos tocam junto com o catálogo, sem sair do PC
+- **Traga suas playlists:** importação do Spotify a partir do arquivo exportado, sem login
+- **Mixes pra você:** recomendações, Descobertas da semana e Mixes do dia feitos no próprio PC
+- **Pra jogar e pra live:** mini player, rádio do caminhão (ETS2/ATS), status no Discord, overlay para lives (TikTok LIVE Studio e OBS) e pedidos de música pelo chat
+- **No dia a dia:** controle pelo celular por código de TV, luz no teclado e no mouse, abaixar a música quando alguém fala, atalhos (`Ctrl+K`, `Ctrl+Q`, `Ctrl+M`) e teclas de mídia
+- **Atualização automática** pelas Releases do GitHub, só com instalador assinado
 
 ## Como é feito
 
 ```mermaid
 flowchart LR
     App["YtMusic.App<br/>WinUI 3 e XAML"] --> Presentation["YtMusic.Presentation<br/>ViewModels MVVM"]
-    App --> Services["YtMusic.Services<br/>Google, YouTube e demo"]
+    App --> Services["YtMusic.Services<br/>catálogo, biblioteca e importação"]
     Presentation --> Core["YtMusic.Core<br/>modelos e fila"]
     Services --> Core
-    App --> VLC["LibVLC<br/>áudio"]
+    App --> VLC["LibVLC e motor próprio<br/>áudio, Automix e efeitos"]
     App --> Receiver["Receptor Node<br/>controle pelo celular"]
 ```
 
@@ -80,4 +79,4 @@ O código original do Audial se perdeu e só sobrou o programa compilado. O proj
 
 ## Aviso
 
-O Audial é experimental, usa integrações não oficiais do YouTube Music e pode parar de funcionar se elas mudarem. Ele não confirma benefícios de assinaturas, e o uso deve respeitar os termos do YouTube. As licenças de terceiros estão em [THIRD-PARTY](THIRD-PARTY).
+O Audial usa integrações não oficiais do YouTube Music e pode parar de funcionar se elas mudarem. Ele não confirma benefícios de assinaturas, e o uso deve respeitar os termos do YouTube. As licenças de terceiros estão em [THIRD-PARTY](THIRD-PARTY).
