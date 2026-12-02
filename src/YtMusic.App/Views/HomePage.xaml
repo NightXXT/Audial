@@ -33,13 +33,21 @@
                     </StackPanel>
                 </Border>
             </Grid>
+            <!-- "O que você curte?": filled by HomePage (HomeGenres) the first time, and again from "Seus estilos" -->
+            <Border x:Name="GenreCard" Style="{StaticResource Card.Border}" Visibility="Collapsed" />
             <!-- Em alta agora: the charts playlists of the catalog, the same for everyone (not the person's history) -->
             <StackPanel Spacing="16">
                 <Grid>
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon Glyph="&#xE945;" FontSize="20" Foreground="{StaticResource Brush.Rose}" />
-                        <TextBlock Text="{l:Tx T='Em alta agora'}" FontSize="20" LineHeight="28" FontWeight="SemiBold" CharacterSpacing="-5" VerticalAlignment="Center" />
+                        <TextBlock x:Name="TrendingTitle" Text="{l:Tx T='Em alta agora'}" FontSize="20" LineHeight="28" FontWeight="SemiBold" CharacterSpacing="-5" VerticalAlignment="Center" />
                     </StackPanel>
+                    <Button Click="OnEditGenres" HorizontalAlignment="Right" Background="Transparent" BorderThickness="0" Padding="4,2" Foreground="{StaticResource Brush.TextSecondary}" AutomationProperties.Name="{l:Tx T='Seus estilos'}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE713;" FontSize="12" />
+                            <TextBlock Text="{l:Tx T='Seus estilos'}" FontSize="13" FontWeight="Medium" />
+                        </StackPanel>
+                    </Button>
                 </Grid>
                 <ItemsRepeater ItemsSource="{x:Bind Quick}" ElementPrepared="OnMixPrepared">
                     <ItemsRepeater.Layout>
@@ -116,9 +124,9 @@
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon Glyph="&#xE734;" FontSize="20" Foreground="{StaticResource Brush.Rose}" />
-                            <TextBlock Text="{l:Tx T='Playlists em alta'}" FontSize="20" LineHeight="28" FontWeight="SemiBold" CharacterSpacing="-5" VerticalAlignment="Center" />
+                            <TextBlock Text="{l:Tx T='Paradas'}" FontSize="20" LineHeight="28" FontWeight="SemiBold" CharacterSpacing="-5" VerticalAlignment="Center" />
                         </StackPanel>
-                        <TextBlock Text="{l:Tx T='As mais tocadas do momento, iguais pra todo mundo'}" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}" Margin="0,2,0,0" />
+                        <TextBlock Text="{l:Tx T='As mais tocadas no mundo e no Brasil, iguais pra todo mundo'}" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}" Margin="0,2,0,0" />
                     </StackPanel>
                     <Button Click="OnAllMixes" HorizontalAlignment="Right" VerticalAlignment="Center" Background="Transparent" BorderThickness="0" Padding="4,2" Foreground="{StaticResource Brush.TextSecondary}" AutomationProperties.Name="{l:Tx T='Ver todos os mixes'}">
                         <StackPanel Orientation="Horizontal" Spacing="4">
@@ -150,7 +158,7 @@
                                     </Rectangle>
                                     <Grid Padding="24" VerticalAlignment="Top">
                                         <Border CornerRadius="12" Padding="12,4" Background="#CC343439" HorizontalAlignment="Left" VerticalAlignment="Top">
-                                            <TextBlock Text="{l:Tx T='EM ALTA'}" FontSize="11" FontWeight="SemiBold" CharacterSpacing="40" Foreground="{StaticResource Brush.Rose}" />
+                                            <TextBlock Text="{l:Tx T='PARADA'}" FontSize="11" FontWeight="SemiBold" CharacterSpacing="40" Foreground="{StaticResource Brush.Rose}" />
                                         </Border>
                                         <Border Width="40" Height="40" CornerRadius="20" Background="#99343439" HorizontalAlignment="Right" VerticalAlignment="Top">
                                             <FontIcon Glyph="&#xE9E9;" FontSize="18" Foreground="{StaticResource Brush.TextSecondary}" />

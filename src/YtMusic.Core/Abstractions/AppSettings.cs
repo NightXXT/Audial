@@ -47,6 +47,12 @@ public sealed class AppSettings
 	/// <summary>The overlay's look: "audial" (the usual card) or "vice" (Neon Vice, a Miami sunset in neon).</summary>
 	public string LiveOverlayTheme { get; set; } = "audial";
 
+	/// <summary>The styles the person picked in "O que você curte?" (ids of HomeGenres); they shape "Em alta".</summary>
+	public System.Collections.Generic.List<string> FavoriteGenres { get; set; } = new System.Collections.Generic.List<string>();
+
+	/// <summary>"O que você curte?" was answered or set aside, so the home stops asking.</summary>
+	public bool GenresAsked { get; set; }
+
 	/// <summary>"tikfinity" (its local WebSocket) or "streamerbot" (Fetch URL into a local address of the app).</summary>
 	public string LiveAlertsSource { get; set; } = "tikfinity";
 

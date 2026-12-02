@@ -70,6 +70,20 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 		return BrowseCollectionsAsync("FEmusic_home", pageToken, ct);
 	}
 
+	/// <summary>
+	/// The charts playlists of a country ("ZZ" is the whole world, "BR" Brazil, "US" also has one per genre): the songs
+	/// played the most, ranked by plays, unlike the home's editorial picks that follow the listener's region.
+	/// </summary>
+	public async Task<IReadOnlyList<PlaylistSummary>> GetChartsAsync(string country, CancellationToken ct)
+	{
+		using JsonDocument jsonDocument = await SendAsync("browse", new Dictionary<string, object>
+		{
+			["browseId"] = "FEmusic_charts",
+			["formData"] = new { selectedValues = new[] { country } }
+		}, null, ct, useGoogleAuthorization: false);
+		return ParseCollections(jsonDocument.RootElement);
+	}
+
 	private async Task<Page<PlaylistSummary>> BrowseCollectionsAsync(string browseId, string? pageToken, CancellationToken ct)
 	{
 		using JsonDocument jsonDocument = await SendAsync("browse", new Dictionary<string, object> { ["browseId"] = browseId }, pageToken, ct, useGoogleAuthorization: false);
@@ -142,6 +156,17 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 		}
 		Walk(document.RootElement);
 		return found;
+	}
+
+	/// <summary>The YouTube Music team's own playlists for a search (ids "RDCLAK…"), not ones made by listeners.</summary>
+	public async Task<IReadOnlyList<PlaylistSummary>> SearchFeaturedPlaylistsAsync(string query, CancellationToken ct)
+	{
+		using JsonDocument jsonDocument = await SendAsync("search", new Dictionary<string, object>
+		{
+			["query"] = query.Trim(),
+			["params"] = "EgeKAQQoADgBagwQDhAKEAMQBRAJEAQ%3D"
+		}, null, ct, useGoogleAuthorization: false);
+		return ParseCollections(jsonDocument.RootElement).Where((PlaylistSummary p) => p.Id.StartsWith("RDCLAK", StringComparison.Ordinal)).ToArray();
 	}
 
 	public async Task<SearchResults> SearchAsync(string query, SearchKind kind, CancellationToken ct)
