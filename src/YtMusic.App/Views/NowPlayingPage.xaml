@@ -74,6 +74,12 @@
                                 <TextBlock Text="{l:Tx T='Playlist'}" FontSize="16" FontWeight="Medium" />
                             </StackPanel>
                         </Button>
+                        <Button Click="OnSongMix" IsEnabled="{x:Bind ViewModel.HasTrack, Mode=OneWay}" Style="{StaticResource Button.Glass}" Height="48" Padding="20,0" CornerRadius="24" AutomationProperties.Name="{l:Tx T='Mix desta música'}" ToolTipService.ToolTip="{l:Tx T='Mix desta música'}">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <FontIcon Glyph="&#xE8D6;" FontSize="18" />
+                                <TextBlock Text="{l:Tx T='Mix'}" FontSize="16" FontWeight="Medium" />
+                            </StackPanel>
+                        </Button>
                         <Rectangle Width="1" Height="28" Fill="{StaticResource Brush.Border}" />
                         <Button Command="{x:Bind ViewModel.PreviousCommand}" Style="{StaticResource Button.Icon}" AutomationProperties.Name="{l:Tx T='Anterior'}">
                             <FontIcon Glyph="&#xE892;" FontSize="20" />

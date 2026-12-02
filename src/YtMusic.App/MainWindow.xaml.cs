@@ -422,6 +422,11 @@ public sealed partial class MainWindow : Window
 				string? query = Environment.GetEnvironmentVariable("AUDIAL_RECS_QUERY");
 				_ = RecommendationsTest.RunAsync(string.IsNullOrWhiteSpace(query) ? "Jorge e Mateus" : query, NavigateTo, () => Content);
 			}
+			if (Shell.IsPublicMusic && Environment.GetCommandLineArgs().Contains("--song-mix-test") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")))
+			{
+				string? query = Environment.GetEnvironmentVariable("AUDIAL_SONGMIX_QUERY");
+				_ = RecommendationsTest.RunSongMixAsync(string.IsNullOrWhiteSpace(query) ? "Luke Combs Fast Car" : query);
+			}
 			if (Shell.IsPublicMusic && Environment.GetCommandLineArgs().Contains("--shuffle-repeat-test") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")))
 			{
 				string? query = Environment.GetEnvironmentVariable("AUDIAL_AUTOMIX_QUERY");

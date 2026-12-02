@@ -414,6 +414,21 @@ public sealed partial class NowPlayingPage : Page
 		}
 	}
 
+	private async void OnSongMix(object sender, RoutedEventArgs e)
+	{
+		Track? track = ViewModel.CurrentTrack;
+		if ((object?)track == null)
+		{
+			return;
+		}
+		if (!App.GetService<Platform.Recommendations.Recommender>().CanMix(track))
+		{
+			PlaylistMenu.Notify((FrameworkElement)sender, L.T("Mix só para músicas do catálogo"));
+			return;
+		}
+		await PlaylistMenu.PlaySongMixAsync((FrameworkElement)sender, track);
+	}
+
 	private void OnUpNextClick(object sender, RoutedEventArgs e)
 	{
 		if (UiHelpers.ItemOf(sender) is Track dataContext)

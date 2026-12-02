@@ -38,6 +38,19 @@ public static class PlaylistMenu
 			Notify(anchor, L.T("Adicionada à fila"));
 		};
 		menu.Items.Add(enqueue);
+		if (App.GetService<Recommendations.Recommender>().CanMix(track))
+		{
+			MenuFlyoutItem mix = new MenuFlyoutItem
+			{
+				Text = L.T("Mix desta música"),
+				Icon = new FontIcon { Glyph = "" }
+			};
+			mix.Click += async delegate
+			{
+				await PlaySongMixAsync(anchor, track);
+			};
+			menu.Items.Add(mix);
+		}
 		MenuFlyoutSubItem add = new MenuFlyoutSubItem
 		{
 			Text = L.T("Adicionar à playlist"),
@@ -47,6 +60,38 @@ public static class PlaylistMenu
 		menu.Items.Add(add);
 		extra?.Invoke(menu);
 		Show(menu, anchor, at);
+	}
+
+	private static bool _mixing;
+
+	/// <summary>"Mix desta música": the song plays (or goes on playing) followed by ~25 songs of its style and mood.</summary>
+	public static async Task PlaySongMixAsync(FrameworkElement anchor, Track track)
+	{
+		if (_mixing)
+		{
+			return;
+		}
+		_mixing = true;
+		try
+		{
+			Notify(anchor, L.T("Montando o mix…"));
+			IReadOnlyList<Track> mix = await App.GetService<Recommendations.Recommender>().SongMixAsync(track, 25, System.Threading.CancellationToken.None);
+			if (mix.Count == 0)
+			{
+				Notify(anchor, L.T("Não deu pra montar o mix agora"));
+				return;
+			}
+			await App.GetService<PlaybackCoordinator>().PlayMixAsync(track, mix, new PlaySource(PlaySourceKind.Mix, track.Title, "audial:song-mix:" + track.Id));
+		}
+		catch (Exception ex) when (!(ex is OutOfMemoryException))
+		{
+			App.Diagnose($"Mix desta música falhou: {ex.GetType().Name} {ex.Message}");
+			Notify(anchor, L.T("Não deu pra montar o mix agora"));
+		}
+		finally
+		{
+			_mixing = false;
+		}
 	}
 
 	/// <summary>A flat menu that adds these tracks to a playlist (used by buttons that are already about adding).</summary>

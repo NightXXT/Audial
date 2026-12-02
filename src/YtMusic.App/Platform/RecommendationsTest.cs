@@ -195,6 +195,74 @@ internal static class RecommendationsTest
 		}
 	}
 
+	/// <summary>
+	/// --song-mix-test (AUDIAL_SONGMIX_QUERY, searches split by ';'): for each, the first song found plays and then
+	/// "Mix desta música" is made from it while it plays; the mix is logged song by song to see the style hold. Checks:
+	/// the song goes on playing at the top of the queue, ~25 songs follow, all marked suggested, never the same artist
+	/// twice in a row; a mix song skipped at 3 s does not come back in the next mix of the same song.
+	/// Ends with "SONGMIX TEST PASS" or "SONGMIX TEST FAIL".
+	/// </summary>
+	public static async Task RunSongMixAsync(string queries)
+	{
+		PlaybackCoordinator pc = App.GetService<PlaybackCoordinator>();
+		Recommender rec = App.GetService<Recommender>();
+		try
+		{
+			pc.Repeat = RepeatMode.Off;
+			pc.SmartShuffle = false;
+			pc.Shuffle = false;
+			bool first = true;
+			foreach (string query in queries.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+			{
+				Track seed = (await App.GetService<ILibraryProvider>().SearchAsync(query, SearchKind.Tracks, CancellationToken.None)).Tracks.First();
+				App.Diagnose($"SONGMIX semente ({query}): {Line(seed)} [{seed.Id}]");
+				await pc.PlayQueueAsync(new[] { seed }, 0);
+				await UntilAsync(() => pc.Player.State == PlayerState.Playing && pc.Player.Position.TotalSeconds > 2.0, 60);
+				TimeSpan before = pc.Player.Position;
+				IReadOnlyList<Track> mix = await rec.SongMixAsync(seed, 25, CancellationToken.None);
+				await pc.PlayMixAsync(seed, mix, new PlaySource(PlaySourceKind.Mix, seed.Title, "audial:song-mix:" + seed.Id));
+				await Task.Delay(1500);
+				IReadOnlyList<Track> q = pc.Queue.Items;
+				for (int i = 0; i < q.Count; i++)
+				{
+					App.Diagnose($"SONGMIX {i:00}: {Line(q[i])}{(pc.IsSuggested(q[i].Id) ? " [SUGERIDA]" : "")}");
+				}
+				bool kept = pc.CurrentTrack?.Id == seed.Id && pc.Queue.CurrentIndex == 0 && pc.Player.Position >= before;
+				bool allSuggested = q.Skip(1).All(t => pc.IsSuggested(t.Id));
+				bool repeat = q.Zip(q.Skip(1)).Any(p => Recommender.MainArtist(p.First.Artist) == Recommender.MainArtist(p.Second.Artist));
+				App.Diagnose($"SONGMIX checagem: continua tocando={kept} faixas={q.Count - 1} sugeridas={allSuggested} artista repetido em sequência={repeat}");
+				if (!kept || q.Count < 16 || !allSuggested || repeat)
+				{
+					throw new InvalidOperationException("mix fora do esperado para " + query);
+				}
+				if (first)
+				{
+					first = false;
+					// the first mix song is skipped at 3 s: it must not come back in the next mix of the same song
+					Track skipped = q[1];
+					await pc.NextAsync();
+					await UntilAsync(() => pc.CurrentTrack?.Id == skipped.Id && pc.Player.State == PlayerState.Playing && pc.Player.Position.TotalSeconds > 3.0, 60);
+					await pc.NextAsync();
+					await Task.Delay(1500);
+					IReadOnlyList<Track> again = await rec.SongMixAsync(seed, 25, CancellationToken.None);
+					bool back = again.Any(t => t.Id == skipped.Id);
+					App.Diagnose($"SONGMIX pulada: {Line(skipped)} voltou no mix seguinte={back}");
+					if (back)
+					{
+						throw new InvalidOperationException("música pulada voltou");
+					}
+				}
+			}
+			await pc.Player.PauseAsync();
+			App.Diagnose("SONGMIX TEST PASS");
+		}
+		catch (Exception ex)
+		{
+			await pc.Player.PauseAsync();
+			App.Diagnose("SONGMIX TEST FAIL " + ex.GetType().Name + ": " + ex.Message);
+		}
+	}
+
 	private static string Line(Track t)
 	{
 		return t.Artist + " – " + t.Title;

@@ -510,6 +510,36 @@ public sealed class PlaybackCoordinator
 	}
 
 	/// <summary>
+	/// "Mix desta música": the queue becomes the song and a mix like it. The mix enters marked as suggested (only a skip
+	/// teaches the taste). When the song is the one playing, it goes on playing and only what comes after it changes.
+	/// </summary>
+	public async Task PlayMixAsync(Track seed, IReadOnlyList<Track> mix, PlaySource? source = null)
+	{
+		foreach (Track t in mix)
+		{
+			MarkSuggested(t.Id);
+		}
+		List<Track> tracks = new List<Track>(mix.Count + 1) { seed };
+		tracks.AddRange(mix.Where(t => t.Id != seed.Id));
+		Track? current = _queue.Current;
+		if (RemotePlay != null || (object?)current == null || current.Id != seed.Id)
+		{
+			await PlayQueueAsync(tracks, 0, source);
+			return;
+		}
+		if (Source != source)
+		{
+			Source = source;
+			this.SourceChanged?.Invoke(this, EventArgs.Empty);
+		}
+		_continueCts?.Cancel();
+		_suggestCts?.Cancel();
+		tracks[0] = current;
+		_queue.Replace(tracks, 0);
+		PrepareContinuation();
+	}
+
+	/// <summary>
 	/// Puts back the queue from the last time the app was open, without playing: the track shows in the player bar and
 	/// the Play button continues it from where it stopped.
 	/// </summary>

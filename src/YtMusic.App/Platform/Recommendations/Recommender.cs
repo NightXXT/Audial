@@ -205,7 +205,8 @@ internal sealed class Recommender
 		Continue,
 		Smart,
 		Discover,
-		Mix
+		Mix,
+		SongMix
 	}
 
 	private sealed class Candidate
@@ -217,18 +218,28 @@ internal sealed class Recommender
 		public Track Seed = null!;
 
 		public double Score;
+
+		/// <summary>In the radio of the first seed (the song of a "Mix desta música").</summary>
+		public bool FromFirst;
+
+		/// <summary>How many seeds' radios brought it.</summary>
+		public int Radios;
 	}
 
 	/// <summary>The radios of the seeds, merged, ranked by the profile and spread out by artist.</summary>
-	private async Task<IReadOnlyList<Track>> RecommendAsync(IReadOnlyList<Track> seeds, int count, Mode mode, IReadOnlyList<Track> context, CancellationToken ct)
+	private async Task<IReadOnlyList<Track>> RecommendAsync(IReadOnlyList<Track> seeds, int count, Mode mode, IReadOnlyList<Track> context, CancellationToken ct, IReadOnlyList<Track>? firstRadio = null)
 	{
 		if (_music == null || seeds.Count == 0)
 		{
 			return System.Array.Empty<Track>();
 		}
 		Dictionary<string, Candidate> pool = new Dictionary<string, Candidate>();
-		IReadOnlyList<Track>[] radios = await Task.WhenAll(seeds.Select(async seed =>
+		IReadOnlyList<Track>[] radios = await Task.WhenAll(seeds.Select(async (seed, index) =>
 		{
+			if (index == 0 && firstRadio != null)
+			{
+				return firstRadio;
+			}
 			try
 			{
 				return await _music.GetRadioAsync(seed.Id, ct);
@@ -245,13 +256,14 @@ internal sealed class Recommender
 			for (int rank = 0; rank < radio.Count; rank++)
 			{
 				// deep in a radio the songs drift to other genres: only the near ones count, and the nearer the more
-				if (rank >= 30)
+				if (rank >= (mode == Mode.SongMix && s == 0 ? 45 : 30))
 				{
 					break;
 				}
 				Track t = radio[rank];
-				// the first seed is the song playing now (or the newest chosen one): its radio weighs most
-				double weight = (s == 0 ? 1.5 : 1.0) / (1.0 + rank / 4.0);
+				// the first seed is the song playing now (or the newest chosen one): its radio weighs most; in a song's mix
+				// the other seeds only deepen it
+				double weight = (s == 0 ? 1.5 : (mode == Mode.SongMix ? 0.6 : 1.0)) / (1.0 + rank / 4.0);
 				if (!pool.TryGetValue(t.Id, out Candidate? c))
 				{
 					pool[t.Id] = c = new Candidate { Track = t, Seed = seeds[s] };
@@ -261,6 +273,8 @@ internal sealed class Recommender
 					c.Seed = seeds[s];
 				}
 				c.Support += weight;
+				c.Radios++;
+				c.FromFirst |= s == 0;
 			}
 		}
 		HashSet<string> exclude = new HashSet<string>(context.Select(t => t.Id));
@@ -295,8 +309,13 @@ internal sealed class Recommender
 				{
 					continue;
 				}
+				// a song's mix leaves out any song skipped more than heard to the end
+				if (mode == Mode.SongMix && taste.Skipped > 0 && taste.Skipped >= taste.Completed)
+				{
+					continue;
+				}
 				// played less than a day ago: not again yet
-				if (DateTimeOffset.Now - taste.LastPlayed < TimeSpan.FromHours(mode == Mode.Mix ? 6 : 24))
+				if (DateTimeOffset.Now - taste.LastPlayed < TimeSpan.FromHours(mode == Mode.Mix || mode == Mode.SongMix ? 6 : 24))
 				{
 					continue;
 				}
@@ -306,7 +325,13 @@ internal sealed class Recommender
 			// what plays now leads (support from the seeds' radios); the long-term taste only breaks ties, so an artist
 			// heard a lot months ago does not pull a song from another genre into the middle of this one
 			double score = 2.0 * Math.Min(c.Support, 3.0) + 0.6 * Math.Tanh(artist / 3.0);
-			if (c.Support < 0.35 && mode != Mode.Discover)
+			if (c.Support < 0.35 && mode != Mode.Discover && mode != Mode.SongMix)
+			{
+				continue;
+			}
+			// the style of the song: the near part of its own radio, or what at least two radios agree on (deep in one
+			// radio the songs drift to pop; a song two close radios bring is still the same style)
+			if (mode == Mode.SongMix && !(c.FromFirst && c.Support >= 0.35) && c.Radios < 2)
 			{
 				continue;
 			}
@@ -325,12 +350,23 @@ internal sealed class Recommender
 				diff = Math.Min(diff, Math.Abs(b - target * 2));
 				score += 0.6 * (1.0 - Math.Min(1.0, diff / 20.0));
 			}
+			// a song's mix: what more of the close radios agree on is the style itself; a pop hit only the song's own
+			// radio brings (YouTube mixes the big hits into every radio) sinks to the end or out
+			if (mode == Mode.SongMix)
+			{
+				score += 0.6 * Math.Min(c.Radios - 1, 3);
+			}
 			// a little randomness so the same pool does not always give the same order
 			score += Random.Shared.NextDouble() * 0.3;
 			c.Score = score;
 			ranked.Add(c);
 		}
-		List<Track> picked = Pick(ranked, count, artists, mode == Mode.Discover ? 2 : 3, context);
+		if (mode == Mode.SongMix)
+		{
+			// one upload of each song ("Come As You Are" and its Devonshire Mix are the same song)
+			ranked = ranked.GroupBy(c => TitleKey(c.Track)).Select(g => g.OrderByDescending(c => c.Score).First()).ToList();
+		}
+		List<Track> picked = Pick(ranked, count, artists, mode == Mode.Discover || mode == Mode.SongMix ? 2 : 3, context, mode == Mode.SongMix ? 1 : 2);
 		lock (_reasons)
 		{
 			foreach (Track t in picked)
@@ -346,7 +382,7 @@ internal sealed class Recommender
 	/// Best first, with at most two in a row by the same artist (counting the end of what plays now), a cap per
 	/// artist, and about one in five picks kept for an artist the profile does not know yet (exploration).
 	/// </summary>
-	private static List<Track> Pick(List<Candidate> ranked, int count, Dictionary<string, double> artists, int perArtist, IReadOnlyList<Track> context)
+	private static List<Track> Pick(List<Candidate> ranked, int count, Dictionary<string, double> artists, int perArtist, IReadOnlyList<Track> context, int maxRun = 2)
 	{
 		List<Candidate> best = ranked.OrderByDescending(c => c.Score).ToList();
 		// exploring means a new artist close to what plays, not a far corner of a radio
@@ -384,7 +420,7 @@ internal sealed class Recommender
 				{
 					continue;
 				}
-				if (tail.Count >= 2 && tail[^1] == artist && tail[^2] == artist)
+				if (tail.Count >= maxRun && tail.Skip(tail.Count - maxRun).All(a => a == artist))
 				{
 					continue;
 				}
@@ -392,6 +428,61 @@ internal sealed class Recommender
 			}
 			return null;
 		}
+	}
+
+	// ---------- Mix desta música ----------
+
+	/// <summary>
+	/// "Mix desta música": about <paramref name="count"/> songs of the same style and mood as this one, to play after
+	/// it. Its radio leads; the radios of four close songs by other artists only add what they agree on, so the mix does
+	/// not drift to another genre. Never the same artist twice in a row, no song skipped more than heard, ranked by the
+	/// profile like everything else. Empty for a file on this PC (never sent to the catalog) or without the catalog.
+	/// </summary>
+	/// <summary>Whether "Mix desta música" can be made from this song (a catalog song, with the catalog on).</summary>
+	public bool CanMix(Track? track)
+	{
+		return _music != null && (object?)track != null && !track.IsLocal && !track.IsDemo;
+	}
+
+	public async Task<IReadOnlyList<Track>> SongMixAsync(Track seed, int count, CancellationToken ct)
+	{
+		if (_music == null || seed.IsLocal || seed.IsDemo)
+		{
+			return System.Array.Empty<Track>();
+		}
+		IReadOnlyList<Track> radio;
+		try
+		{
+			radio = await _music.GetRadioAsync(seed.Id, ct);
+		}
+		catch (Exception ex) when (!(ex is OperationCanceledException) && !(ex is OutOfMemoryException))
+		{
+			App.Diagnose($"Mix desta música: rádio de {seed.Id} falhou ({ex.GetType().Name})");
+			return System.Array.Empty<Track>();
+		}
+		List<Track> seeds = new List<Track> { seed };
+		HashSet<string> seedArtists = new HashSet<string> { MainArtist(seed.Artist) };
+		foreach (Track t in radio.Take(10))
+		{
+			if (seeds.Count == 5)
+			{
+				break;
+			}
+			if (t.Id != seed.Id && seedArtists.Add(MainArtist(t.Artist)))
+			{
+				seeds.Add(t);
+			}
+		}
+		IReadOnlyList<Track> mix = await RecommendAsync(seeds, count, Mode.SongMix, new[] { seed }, ct, radio);
+		lock (_reasons)
+		{
+			foreach (Track t in mix)
+			{
+				_reasons[t.Id] = L.T("Mix de ") + seed.Title;
+			}
+		}
+		App.Diagnose($"Mix desta música: {mix.Count} músicas a partir de {seed.Id} ({seed.Artist} - {seed.Title}), rádio com {radio.Count}");
+		return mix;
 	}
 
 	// ---------- the profile ----------
