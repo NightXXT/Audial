@@ -159,10 +159,10 @@ html, body { margin: 0; background: transparent; overflow: hidden; font-family: 
    ends falls into the horizon; the next comes out of it with a shockwave while the stars swirl round the hole
    (clockwise to the next song, the other way going back). Only transform, opacity and filter move. */
 .espaco #card { gap: 30px; padding: 12px 16px 12px 34px; border: 1px solid rgba(255, 190, 120, .16);
-	background: radial-gradient(60% 150% at 70px 50%, #2B1507 0%, #0D0705 38%, #040405 72%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .02); }
+	background: radial-gradient(55% 160% at 0 50%, #2B1507 0%, #0D0705 38%, #040405 72%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .02); }
 .espaco #card.in { animation: none; }
 .espaco #wipe { display: none; }
-#space .stars { position: absolute; left: 0; top: 0; width: 2px; height: 2px; border-radius: 50%; background: transparent; transform-origin: 70px 48px; }
+#space .stars { position: absolute; left: 0; top: 0; width: 2px; height: 2px; border-radius: 50%; background: transparent; transform-origin: 0 42px; }
 #space .s1 { box-shadow: 150px 14px #fff, 186px 74px #FFE9CF, 220px 22px #fff, 250px 82px #fff, 282px 40px #FFF4E4, 300px 88px #fff, 340px 16px #fff, 372px 64px #FFE9CF,
 	404px 34px #fff, 395px 86px #fff, 236px 90px #fff, 320px 8px #fff, 132px 60px #FFF4E4, 14px 12px #fff, 10px 84px #FFE9CF, 160px 46px #fff;
 	animation: twinkle 3.2s ease-in-out infinite; }
@@ -175,7 +175,7 @@ html, body { margin: 0; background: transparent; overflow: hidden; font-family: 
 .espaco #bh { z-index: -1; }
 .espaco #bhfront { z-index: 1; }
 #bh i, #bhfront i { position: absolute; display: block; border-radius: 50%; }
-#bh .glow { inset: -30px; background: radial-gradient(circle closest-side, rgba(255, 170, 70, .5) 45%, rgba(255, 110, 40, .2) 70%, rgba(255, 90, 30, 0));
+#bh .glow { inset: -14px; background: radial-gradient(circle closest-side, rgba(255, 170, 70, .5) 45%, rgba(255, 110, 40, .2) 70%, rgba(255, 90, 30, 0));
 	animation: bhglow 4s ease-in-out infinite; }
 @keyframes bhglow { 0%, 100% { opacity: .7; transform: scale(.96); } 50% { opacity: 1; transform: scale(1.04); } }
 /* the far side of the disk, bent round the shadow: brightest on top, where its light comes over toward us */
@@ -183,7 +183,7 @@ html, body { margin: 0; background: transparent; overflow: hidden; font-family: 
 	-webkit-mask: radial-gradient(circle closest-side, transparent 80%, #000 83%, #000 90%, transparent 100%); mask: radial-gradient(circle closest-side, transparent 80%, #000 83%, #000 90%, transparent 100%);
 	filter: blur(.4px); animation: bhshimmer 3s ease-in-out infinite; }
 @keyframes bhshimmer { 0%, 100% { opacity: .85; } 50% { opacity: 1; } }
-#bh .disk, #bhfront .disk { left: -34px; right: -34px; top: 50%; height: 11px; margin-top: -5.5px; transform: rotate(-9deg);
+#bh .disk, #bhfront .disk { left: -22px; right: -22px; top: 50%; height: 11px; margin-top: -5.5px; transform: rotate(-9deg);
 	background: radial-gradient(ellipse closest-side, #FFFBEE 0%, #FFD58A 30%, rgba(255, 140, 50, .85) 60%, rgba(255, 100, 30, 0) 100%); }
 /* the near half crosses in front of the horizon */
 #bhfront .disk { -webkit-clip-path: inset(50% 0 0 0); clip-path: inset(50% 0 0 0); opacity: .92; }
@@ -205,26 +205,36 @@ html, body { margin: 0; background: transparent; overflow: hidden; font-family: 
 .espaco #bar { background: rgba(255, 200, 140, .14); }
 .espaco #fill { background: linear-gradient(90deg, #FF6A1A, #FFB347 60%, #FFF3D6); box-shadow: 0 0 8px rgba(255, 160, 70, .75); }
 .espaco #eq i { background: linear-gradient(180deg, #FFF1D2, #FF9A3C); }
-/* smoke round the hole, lit by it (two layers drifting against each other, and a wisp of the front one over the
-   bottom of the cover); a thin anamorphic streak through the horizon, like a lens flare from a film */
+/* the hole and the smoke break out of the card, like a profile decoration hanging over its frame. The overlay is
+   440 x 120 and nothing outside it shows, so the card gives up its left 52 px: the hole sits on its left edge, half out,
+   and the smoke spills below and beside it, fading out before the page ends (a hard cut would show in the live). */
+.espaco #card { overflow: visible; width: 368px; margin-left: 52px; gap: 20px; padding: 12px 16px 12px 0; }
+.espaco #artbox { margin: -12px 0 -12px -36px; }
+/* the page ends where the card ends, and html clips there: let it fill the 120 px so the smoke can spill below */
+html:has(#stage.espaco), html:has(#stage.espaco) body { height: 100%; }
+#stage.xmas.espaco #garland { left: 64px; right: 20px; }
+/* smoke round the hole, lit by it: two layers drifting against each other behind it, and a wisp of the front one
+   across the bottom of the cover and the card's edge; a thin anamorphic streak through the horizon, like a film flare */
 #smoke { display: none; }
-.espaco #smoke { display: block; position: absolute; inset: 0;
-	-webkit-mask: radial-gradient(ellipse 200px 86px at 70px 110px, #000 55%, transparent 100%); mask: radial-gradient(ellipse 200px 86px at 70px 110px, #000 55%, transparent 100%); }
-#smoke .layer, #bhfront .fs { position: absolute; left: -40px; top: 24px; width: 320px; height: 110px; }
-#smoke .b { opacity: .85; top: 14px; }
+.espaco #smoke { display: block; position: absolute; left: -24px; top: 0; width: 330px; height: 94px; transition: filter .8s ease-out;
+	-webkit-mask: radial-gradient(ellipse 190px 66px at 70px 96px, #000 55%, transparent 100%), linear-gradient(90deg, transparent, #000 18px), linear-gradient(180deg, #000 74px, transparent 92px);
+	-webkit-mask-composite: source-in; mask: radial-gradient(ellipse 190px 66px at 70px 96px, #000 55%, transparent 100%), linear-gradient(90deg, transparent, #000 18px), linear-gradient(180deg, #000 74px, transparent 92px);
+	mask-composite: intersect; }
+#smoke .layer, #bhfront .fs { position: absolute; left: 0; top: 0; width: 320px; height: 110px; }
+#smoke .b { opacity: 1; top: -8px; }
 .espaco .sm { display: block; will-change: transform; animation: drift 22s ease-in-out infinite alternate; }
 .espaco .sm.rev { animation: driftback 30s ease-in-out infinite alternate; }
 @keyframes drift { from { transform: translateX(-12px); } to { transform: translateX(12px); } }
 @keyframes driftback { from { transform: translateX(14px) scaleY(1.05); } to { transform: translateX(-14px); } }
-#bhfront .fs { left: -74px; top: 12px;
-	-webkit-mask: radial-gradient(ellipse 78px 26px at 70px 84px, #000 50%, transparent 100%); mask: radial-gradient(ellipse 78px 26px at 70px 84px, #000 50%, transparent 100%); }
-#bhfront .streak { left: -70px; width: 220px; top: 50%; height: 2px; margin-top: -1px; border-radius: 1px;
-	background: linear-gradient(90deg, rgba(255, 190, 120, 0), rgba(255, 214, 160, .55) 40%, rgba(255, 250, 235, .9) 48%, rgba(255, 214, 160, .55) 56%, rgba(255, 190, 120, 0));
+#bhfront .fs { left: -24px;
+	-webkit-mask: radial-gradient(ellipse 82px 20px at 78px 80px, #000 45%, transparent 100%), linear-gradient(180deg, #000 74px, transparent 92px); -webkit-mask-composite: source-in;
+	mask: radial-gradient(ellipse 82px 20px at 78px 80px, #000 45%, transparent 100%), linear-gradient(180deg, #000 74px, transparent 92px); mask-composite: intersect; }
+#bhfront .streak { left: -30px; width: 132px; top: 50%; height: 2px; margin-top: -1px; border-radius: 1px;
+	background: linear-gradient(90deg, rgba(255, 190, 120, 0), rgba(255, 214, 160, .55) 40%, rgba(255, 250, 235, .9) 50%, rgba(255, 214, 160, .55) 60%, rgba(255, 190, 120, 0));
 	filter: blur(.5px); animation: bhstreak 4s ease-in-out infinite; }
 @keyframes bhstreak { 0%, 100% { opacity: .45; transform: scaleX(.85); } 50% { opacity: .9; transform: scaleX(1.1); } }
 /* swallowing a song lights the smoke up for a moment */
 .espaco #card.out #smoke { filter: brightness(1.7); transition: filter .28s ease-in; }
-#smoke { transition: filter .8s ease-out; }
 /* the song that ends falls in: the cover spins down into the dark and the glow flares as it swallows it */
 .espaco #card.out #art, .espaco #card.out #ring { transform: scale(0) rotate(220deg); filter: brightness(0); transition: transform .28s cubic-bezier(.55, 0, 1, .45), filter .28s ease-in; }
 .espaco #card.out #bh .glow { opacity: 1; transform: scale(1.3); transition: transform .28s ease-in, opacity .28s; animation: none; }
@@ -232,7 +242,7 @@ html, body { margin: 0; background: transparent; overflow: hidden; font-family: 
 .espaco #card.in #art, .espaco #card.in #ring { animation: emerge 1s .05s cubic-bezier(.2, .9, .25, 1.1) both; }
 @keyframes emerge { 0% { transform: scale(0) rotate(-220deg); filter: brightness(0); } 55% { transform: scale(1.06) rotate(8deg); filter: brightness(1.5); } 100% { transform: none; filter: none; } }
 .espaco #card.in #bh .wave { animation: bhwave 1.1s .25s ease-out both; }
-@keyframes bhwave { 0% { opacity: 1; transform: scale(.9); } 100% { opacity: 0; transform: scale(3.2); } }
+@keyframes bhwave { 0% { opacity: 1; transform: scale(.9); } 100% { opacity: 0; transform: scale(2.2); } }
 .espaco #card.in #space .stars { animation: swirl 1.1s cubic-bezier(.3, 0, .2, 1) both; }
 .espaco #card.in.back #space .stars { animation-name: swirlback; }
 @keyframes swirl { 0% { transform: none; } 35% { transform: rotate(14deg) scale(.94); opacity: .6; } 100% { transform: none; opacity: 1; } }
@@ -430,9 +440,9 @@ html, body { margin: 0; background: transparent; overflow: hidden; font-family: 
 				<g fill="#2A0B45"><rect x="206" y="60" width="7" height="6"/><rect x="214" y="55" width="6" height="11"/><rect x="221" y="58" width="9" height="8"/><rect x="231" y="49" width="5" height="17"/><rect x="233.1" y="45" width=".8" height="4"/><rect x="237" y="56" width="8" height="10"/><rect x="246" y="52" width="6" height="14"/><rect x="253" y="59" width="10" height="7"/><rect x="264" y="54" width="5" height="12"/><rect x="270" y="60" width="8" height="6"/><rect x="279" y="57" width="6" height="9"/><rect x="286" y="61" width="12" height="5"/></g>
 				<g fill="#0D0220"><path d="M282 96C300 88 330 86 360 87C385 88 405 86 420 84V96Z"/><path d="M400 96C399 74 394 50 386 25L390 24C398 50 405 74 406 96Z"/><use href="#crown" transform="translate(388 24)"/><path d="M314 92C314 78 316 62 322 47L325 48C320 62 318 78 318 92Z"/><use href="#crown" transform="translate(323 47) scale(.62)"/></g></svg>
 			<div id="shade"></div></div>
-		<div id="glass" aria-hidden="true"><div class="tint"></div><div class="frost"></div><div class="sheen"></div></div><div id="space" aria-hidden="true"><div class="stars s1"></div><div class="stars s2"></div><div id="smoke" aria-hidden="true"><div class="layer b"><svg class="sm rev" width="320" height="110" viewBox="0 0 320 110"><filter id="smB" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.012 0.026" numOctaves="4" seed="11"/><feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  3.6 0 0 0 -1.2"/><feGaussianBlur stdDeviation="2.6" result="a"/><feDiffuseLighting in="a" surfaceScale="16" diffuseConstant="1.15" lighting-color="#FF9A48" result="lit"><fePointLight x="110" y="18" z="7"/></feDiffuseLighting><feColorMatrix in="lit" type="matrix" values="1.35 0 0 0 0  0 .78 0 0 0  0 0 .38 0 0  0 0 0 1 0" result="glow"/><feFlood flood-color="#0E0605"/><feComposite in2="a" operator="in" result="base"/><feComposite in="glow" in2="a" operator="in" result="c"/><feComposite in="c" in2="base" operator="arithmetic" k2="1" k3="1"/></filter><rect width="320" height="110" filter="url(#smB)"/></svg></div><div class="layer a"><svg class="sm " width="320" height="110" viewBox="0 0 320 110"><filter id="smA" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.0085 0.019" numOctaves="4" seed="4"/><feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  3.6 0 0 0 -1.2"/><feGaussianBlur stdDeviation="2.6" result="a"/><feDiffuseLighting in="a" surfaceScale="16" diffuseConstant="1.15" lighting-color="#FF9A48" result="lit"><fePointLight x="110" y="22" z="7"/></feDiffuseLighting><feColorMatrix in="lit" type="matrix" values="1.35 0 0 0 0  0 .78 0 0 0  0 0 .38 0 0  0 0 0 1 0" result="glow"/><feFlood flood-color="#0E0605"/><feComposite in2="a" operator="in" result="base"/><feComposite in="glow" in2="a" operator="in" result="c"/><feComposite in="c" in2="base" operator="arithmetic" k2="1" k3="1"/></filter><rect width="320" height="110" filter="url(#smA)"/></svg></div></div></div><div id="wipe"></div>
+		<div id="glass" aria-hidden="true"><div class="tint"></div><div class="frost"></div><div class="sheen"></div></div><div id="space" aria-hidden="true"><div class="stars s1"></div><div class="stars s2"></div></div><div id="wipe"></div>
 		<svg id="garland" viewBox="-2 0 314 18" preserveAspectRatio="none" aria-hidden="true"><path class="wire" d="M0 2 Q25.8 13 51.7 2 Q77.5 13 103.3 2 Q129.2 13 155.0 2 Q180.8 13 206.7 2 Q232.5 13 258.3 2 Q284.2 13 310.0 2"/><rect class="cap" x="11.8" y="5.7" width="2.2" height="2"/><ellipse class="bulb c1" cx="12.9" cy="10.1" rx="2.3" ry="3.3"/><rect class="cap" x="24.7" y="7.1" width="2.2" height="2"/><ellipse class="bulb c2" cx="25.8" cy="11.5" rx="2.3" ry="3.3"/><rect class="cap" x="37.6" y="5.7" width="2.2" height="2"/><ellipse class="bulb c3" cx="38.8" cy="10.1" rx="2.3" ry="3.3"/><rect class="cap" x="63.5" y="5.7" width="2.2" height="2"/><ellipse class="bulb c1" cx="64.6" cy="10.1" rx="2.3" ry="3.3"/><rect class="cap" x="76.4" y="7.1" width="2.2" height="2"/><ellipse class="bulb c2" cx="77.5" cy="11.5" rx="2.3" ry="3.3"/><rect class="cap" x="89.3" y="5.7" width="2.2" height="2"/><ellipse class="bulb c3" cx="90.4" cy="10.1" rx="2.3" ry="3.3"/><rect class="cap" x="115.2" y="5.7" width="2.2" height="2"/><ellipse class="bulb c1" cx="116.2" cy="10.1" rx="2.3" ry="3.3"/><rect class="cap" x="128.1" y="7.1" width="2.2" height="2"/><ellipse class="bulb c2" cx="129.2" cy="11.5" rx="2.3" ry="3.3"/><rect class="cap" x="141.0" y="5.7" width="2.2" height="2"/><ellipse class="bulb c3" cx="142.1" cy="10.1" rx="2.3" ry="3.3"/><rect class="cap" x="166.8" y="5.7" width="2.2" height="2"/><ellipse class="bulb c1" cx="167.9" cy="10.1" rx="2.3" ry="3.3"/><rect class="cap" x="179.7" y="7.1" width="2.2" height="2"/><ellipse class="bulb c2" cx="180.8" cy="11.5" rx="2.3" ry="3.3"/><rect class="cap" x="192.7" y="5.7" width="2.2" height="2"/><ellipse class="bulb c3" cx="193.8" cy="10.1" rx="2.3" ry="3.3"/><rect class="cap" x="218.5" y="5.7" width="2.2" height="2"/><ellipse class="bulb c1" cx="219.6" cy="10.1" rx="2.3" ry="3.3"/><rect class="cap" x="231.4" y="7.1" width="2.2" height="2"/><ellipse class="bulb c2" cx="232.5" cy="11.5" rx="2.3" ry="3.3"/><rect class="cap" x="244.3" y="5.7" width="2.2" height="2"/><ellipse class="bulb c3" cx="245.4" cy="10.1" rx="2.3" ry="3.3"/><rect class="cap" x="270.1" y="5.7" width="2.2" height="2"/><ellipse class="bulb c1" cx="271.2" cy="10.1" rx="2.3" ry="3.3"/><rect class="cap" x="283.1" y="7.1" width="2.2" height="2"/><ellipse class="bulb c2" cx="284.2" cy="11.5" rx="2.3" ry="3.3"/><rect class="cap" x="296.0" y="5.7" width="2.2" height="2"/><ellipse class="bulb c3" cx="297.1" cy="10.1" rx="2.3" ry="3.3"/><circle class="nail" cx="0.0" cy="2" r="1.6"/><circle class="nail" cx="51.7" cy="2" r="1.6"/><circle class="nail" cx="103.3" cy="2" r="1.6"/><circle class="nail" cx="155.0" cy="2" r="1.6"/><circle class="nail" cx="206.7" cy="2" r="1.6"/><circle class="nail" cx="258.3" cy="2" r="1.6"/><circle class="nail" cx="310.0" cy="2" r="1.6"/></svg>
-		<div id="artbox"><div id="bh" aria-hidden="true"><i class="glow"></i><i class="lens"></i><i class="disk"></i><i class="core"></i><i class="wave"></i></div><img id="art" alt=""><div id="ring"></div><div id="bhfront" aria-hidden="true"><i class="disk"></i><div class="fs"><svg class="sm" width="320" height="110" viewBox="0 0 320 110"><rect width="320" height="110" filter="url(#smA)"/></svg></div><i class="streak"></i><i class="flare"></i></div></div>
+		<div id="artbox"><div id="bh" aria-hidden="true"><div id="smoke" aria-hidden="true"><div class="layer b"><svg class="sm rev" width="320" height="110" viewBox="0 0 320 110"><filter id="smB" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.012 0.026" numOctaves="4" seed="11"/><feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  3.6 0 0 0 -1.2"/><feGaussianBlur stdDeviation="2.6" result="a"/><feDiffuseLighting in="a" surfaceScale="16" diffuseConstant="1.15" lighting-color="#FF9A48" result="lit"><fePointLight x="60" y="34" z="7"/></feDiffuseLighting><feColorMatrix in="lit" type="matrix" values="1.35 0 0 0 0  0 .78 0 0 0  0 0 .38 0 0  0 0 0 1 0" result="glow"/><feFlood flood-color="#0E0605"/><feComposite in2="a" operator="in" result="base"/><feComposite in="glow" in2="a" operator="in" result="c"/><feComposite in="c" in2="base" operator="arithmetic" k2="1" k3="1"/></filter><rect width="320" height="110" filter="url(#smB)"/></svg></div><div class="layer a"><svg class="sm " width="320" height="110" viewBox="0 0 320 110"><filter id="smA" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.0085 0.019" numOctaves="4" seed="4"/><feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  3.6 0 0 0 -1.2"/><feGaussianBlur stdDeviation="2.6" result="a"/><feDiffuseLighting in="a" surfaceScale="16" diffuseConstant="1.15" lighting-color="#FF9A48" result="lit"><fePointLight x="60" y="34" z="7"/></feDiffuseLighting><feColorMatrix in="lit" type="matrix" values="1.35 0 0 0 0  0 .78 0 0 0  0 0 .38 0 0  0 0 0 1 0" result="glow"/><feFlood flood-color="#0E0605"/><feComposite in2="a" operator="in" result="base"/><feComposite in="glow" in2="a" operator="in" result="c"/><feComposite in="c" in2="base" operator="arithmetic" k2="1" k3="1"/></filter><rect width="320" height="110" filter="url(#smA)"/></svg></div></div><i class="glow"></i><i class="lens"></i><i class="disk"></i><i class="core"></i><i class="wave"></i></div><img id="art" alt=""><div id="ring"></div><div id="bhfront" aria-hidden="true"><i class="disk"></i><div class="fs"><svg class="sm" width="320" height="110" viewBox="0 0 320 110"><rect width="320" height="110" filter="url(#smA)"/></svg></div><i class="streak"></i><i class="flare"></i></div></div>
 		<div id="info">
 			<div id="row"><div id="title"></div><div id="eq"><i></i><i></i><i></i><i></i></div></div>
 			<div id="artist"></div>
