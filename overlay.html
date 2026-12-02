@@ -155,12 +155,17 @@ html, body { margin: 0; background: transparent; overflow: hidden; font-family: 
 .espaco #eq i { background: linear-gradient(180deg, #67E8F9, #A855F7); }
 .espaco #wipe { display: none; }
 /* hyperspace: the stars stretch away from the planet and snap back while the new cover flies in */
-.espaco #card.in #space .stars { animation: warp .9s cubic-bezier(.5, 0, .3, 1) both; }
+/* the jump has a direction: the next song sends the stars streaking to the right, going back a song to the left */
+.espaco #card.in #space .stars { transform-origin: 0 48px; animation: warp .9s cubic-bezier(.5, 0, .3, 1) both; }
+.espaco #card.in.back #space .stars { transform-origin: 420px 48px; animation-name: warpback; }
 .espaco #card.in #space .nebula { animation: nebula .9s ease-out both; }
+.espaco #card.in.back #space .nebula { animation-name: nebulaback; }
 .espaco #card.in #art { animation: arrive .9s .15s cubic-bezier(.2, .9, .25, 1.1) both; }
 .espaco #card.out #art { transform: scale(.4); opacity: 0; transition: transform .26s ease-in, opacity .26s ease-in; }
-@keyframes warp { 0% { transform: scaleX(1); opacity: 1; } 35% { transform: scaleX(9); opacity: .9; } 100% { transform: scaleX(1); opacity: 1; } }
-@keyframes nebula { 0% { opacity: .4; } 35% { opacity: 1; filter: brightness(1.5); } 100% { opacity: 1; filter: none; } }
+@keyframes warp { 0% { transform: none; opacity: 1; } 35% { transform: translateX(60px) scaleX(8); opacity: .9; } 100% { transform: none; opacity: 1; } }
+@keyframes warpback { 0% { transform: none; opacity: 1; } 35% { transform: translateX(-60px) scaleX(8); opacity: .9; } 100% { transform: none; opacity: 1; } }
+@keyframes nebula { 0% { opacity: .4; transform: none; } 35% { opacity: 1; filter: brightness(1.5); transform: translateX(14px); } 100% { opacity: 1; filter: none; transform: none; } }
+@keyframes nebulaback { 0% { opacity: .4; transform: none; } 35% { opacity: 1; filter: brightness(1.5); transform: translateX(-14px); } 100% { opacity: 1; filter: none; transform: none; } }
 @keyframes arrive { 0% { opacity: 0; transform: scale(.2) rotate(-90deg); } 60% { opacity: 1; transform: scale(1.08) rotate(6deg); } 100% { transform: none; } }
 /* ---------- Neon Vice (#<id>&theme=vice, or "theme": "vice" in the message): the same card, at a Miami sunset ----------
    A sky going orange, magenta and violet over the sea, a striped sun on the horizon, palm and skyline silhouettes, a
@@ -554,6 +559,7 @@ function enter(n) {
 	const card = $("card");
 	setSong(n);
 	card.classList.remove("out", "in");
+	card.classList.toggle("back", goingBack);
 	void card.offsetWidth;
 	card.classList.add("in");
 	if ($("stage").classList.contains("vice")) {
@@ -585,12 +591,17 @@ function announce(n, wasOn) {
 		enter(n);
 	}
 }
+let played = [];
+let goingBack = false;
 function show(next) {
 	const wasOn = $("card").classList.contains("on");
 	now = clean(next);
 	if (now.playing) {
 		const key = now.title + "\n" + now.artist;
 		if (key !== song) {
+			// going back a song: the new one is the one that played before this one (the stars of "espaco" fly left)
+			goingBack = played.length >= 2 && played[played.length - 2] === key;
+			if (goingBack) played.pop(); else { played.push(key); if (played.length > 50) played.shift(); }
 			song = key;
 			announce(now, wasOn);
 		}
@@ -720,8 +731,9 @@ $("stage").classList.toggle("xmas", season);
 // #demo (and &theme=…): made-up songs, one every 7 s, to look at a theme without the app
 if (id === "demo") {
 	const songs = [["Noite de Verão", "Banda Imaginária"], ["Céu de Neon", "DJ Exemplo"], ["Estrada Vazia", "Trio Fictício"], ["Um Título Bem Comprido Pra Ver Como Fica", "Cantora de Teste"]];
-	let k = 0;
-	const next = () => { const [title, artist] = songs[k++ % songs.length]; show({ playing: true, title, artist, artwork: null, position: 20, duration: 190, sentAt: Date.now() }); };
+	// every third change goes back a song, to show the jump to the left
+	let pos = 0, n = 0;
+	const next = () => { n++; if (n % 3 === 0 && pos > 0) pos--; else pos++; const [title, artist] = songs[pos % songs.length]; show({ playing: true, title, artist, artwork: null, position: 20, duration: 190, sentAt: Date.now() }); };
 	next();
 	setInterval(next, 7000);
 	setInterval(tick, 1000);
