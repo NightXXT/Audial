@@ -1,5 +1,6 @@
 // Início do Audial (index.html). Só o necessário: as demos rodam enquanto estão na tela, a busca "digita",
 // o relógio do Ouvir junto, o vídeo sob demanda, a janela do download e a contagem do lançamento.
+const audialEn = /^en/i.test(document.documentElement.lang);
 (() => {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const $ = (s, el = document) => el.querySelector(s);
@@ -37,7 +38,7 @@
       // mesmas paradas do @keyframes sync: 19% → 46% até 40% do ciclo, parado até 52%, depois 46% → 85%
       const p = t < .4 ? .19 + (.46 - .19) * t / .4 : t < .52 ? .46 : .46 + (.85 - .46) * (t - .52) / .48;
       const s = Math.round(p * 164);
-      const label = t >= .4 && t < .52 ? "Pausado" : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+      const label = t >= .4 && t < .52 ? (audialEn ? "Paused" : "Pausado") : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
       if (label !== shown) clock.textContent = shown = label;
     };
     requestAnimationFrame(step);
@@ -67,7 +68,7 @@
     if (!a || dlg.contains(a)) return;
     if (document.documentElement.classList.contains("pre")) {
       e.preventDefault();
-      document.getElementById("baixar")?.scrollIntoView({ behavior: "smooth" });
+      document.getElementById(audialEn ? "download" : "baixar")?.scrollIntoView({ behavior: "smooth" });
       return;
     }
     // sem versão publicada o botão leva às releases (release.js): não é um download, então não abre a janela
@@ -93,7 +94,7 @@
     q("[data-cd-h]").forEach(el => (el.textContent = two(h)));
     q("[data-cd-m]").forEach(el => (el.textContent = two(m)));
     q("[data-cd-s]").forEach(el => (el.textContent = two(s % 60)));
-    q("[data-cd-short]").forEach(el => (el.textContent = d > 0 ? `${d} ${d === 1 ? "dia" : "dias"} e ${h}h` : `${h}h ${two(m)}min`));
+    q("[data-cd-short]").forEach(el => (el.textContent = d > 0 ? (audialEn ? `${d} ${d === 1 ? "day" : "days"} and ${h}h` : `${d} ${d === 1 ? "dia" : "dias"} e ${h}h`) : `${h}h ${two(m)}min`));
   };
   tick();
   setInterval(tick, 1000);
