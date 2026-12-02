@@ -415,3 +415,7 @@ html.boot.boot-out .boot-screen { opacity: 0; transform: scale(1.04); }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   html { scroll-behavior: auto; }
 }
+
+/* language switch (PT / EN) in the top bar */
+.lang { padding: 8px 10px; margin-right: 4px; border-radius: 999px; color: var(--muted); font-size: 13px; font-weight: 600; letter-spacing: .04em; text-decoration: none; transition: color .2s, background .2s; }
+.lang:hover { color: var(--text); background: rgba(255,255,255,.06); }

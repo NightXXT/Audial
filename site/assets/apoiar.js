@@ -4,9 +4,10 @@
   var button = document.getElementById('copyPix');
   var key = document.getElementById('pixKey');
   if (!button || !key) return;
+  var en = /^en/i.test(document.documentElement.lang);
   function copied() {
-    button.textContent = 'Chave copiada';
-    setTimeout(function () { button.textContent = 'Copiar chave'; }, 2200);
+    button.textContent = en ? 'Key copied' : 'Chave copiada';
+    setTimeout(function () { button.textContent = en ? 'Copy key' : 'Copiar chave'; }, 2200);
   }
   function selectAndCopy() {
     var range = document.createRange();
