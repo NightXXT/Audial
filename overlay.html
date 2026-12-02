@@ -135,15 +135,15 @@ html, body { margin: 0; background: transparent; overflow: hidden; font-family: 
 	295px 62px #fff, 356px 44px #fff, 388px 12px #aab8ff, 412px 70px #fff, 18px 88px #fff, 140px 90px #aab8ff, 268px 50px #fff, 348px 92px #fff;
 	animation: twinkle 2.3s 1.1s ease-in-out infinite; }
 @keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
-#space .planet { position: absolute; right: 26px; top: 14px; width: 46px; height: 46px; border-radius: 50%;
+#space .planet { position: absolute; right: 22px; top: 29px; width: 38px; height: 38px; border-radius: 50%;
 	background: radial-gradient(circle at 32% 30%, #FBCFE8, #C084FC 35%, #6D28D9 70%, #2E1065); box-shadow: 0 0 18px rgba(192, 132, 252, .45);
 	animation: planet 12s ease-in-out infinite; }
-#space .planet::after { content: ""; position: absolute; left: -16px; top: 17px; width: 78px; height: 12px; border-radius: 50%;
+#space .planet::after { content: ""; position: absolute; left: -13px; top: 14px; width: 64px; height: 10px; border-radius: 50%;
 	border: 2px solid rgba(253, 224, 255, .55); border-top-color: transparent; transform: rotate(-14deg); }
-@keyframes planet { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
+@keyframes planet { 0%, 100% { transform: translateY(-2px); } 50% { transform: translateY(2px); } }
 /* the text sits on the dark side: the planet stays on the right, behind a soft shade */
 #space .shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(4, 5, 15, .55), rgba(4, 5, 15, .25) 60%, rgba(4, 5, 15, 0) 80%); }
-.espaco #info { padding-right: 60px; }
+.espaco #info { padding-right: 74px; }
 .espaco #art { border-radius: 50%; box-shadow: 0 0 0 2px rgba(190, 200, 255, .5), 0 0 18px rgba(130, 140, 255, .55); }
 .espaco #ring { border-radius: 50%; }
 .espaco #card.in #ring { animation: spacering 1.1s .55s ease-out both; }
