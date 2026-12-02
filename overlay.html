@@ -90,33 +90,67 @@ html, body { margin: 0; background: transparent; overflow: hidden; font-family: 
 #stage.xmas #artbox::after { content: ""; position: absolute; left: -10px; top: -9px; width: 32px; height: 26px; z-index: 2; pointer-events: none;
 	background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 32'><path d='M5 25 C9 12 18 3 28 4 C33 5 35 10 36 16 C31 12 27 13 25 17 L33 25 Z' fill='%23E11D48'/><rect x='2' y='22' width='34' height='8' rx='4' fill='%23fff'/><circle cx='36' cy='17' r='4' fill='%23fff'/></svg>") center / contain no-repeat; transform: rotate(-14deg); filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .5)); }
 
-/* ---------- Vidro (theme "vidro"): frosted glass tinted by the cover ----------
+/* ---------- Vidro (theme "vidro"): frosted glass tinted by the cover, finished like Apple Music / iOS ----------
    A live page can't blur the stream behind it, so the glass is made inside the card: the cover itself, very blurred and
-   faded, under a pale layer, with a bright edge and a light that sweeps across now and then. The blur is drawn once per
-   song (a still layer), so the card stays cheap. */
+   saturated, under a dark see-through material, with a thin edge that catches the light from the top left. Corners are
+   continuous where the browser knows corner-shape. Song changes and jumps of the progress bar move on springs (CSS
+   linear() curves; older browsers fall back to a cubic-bezier). The blur is drawn once per song, so the card stays cheap.
+   Inter (SIL Open Font License, from Google Fonts, only for this look) stands in for SF Pro; the system font is the fallback. */
 #glass, #space { display: none; }
 .vidro #glass, .espaco #space { display: block; position: absolute; inset: 0; z-index: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
 .vidro #artbox, .vidro #info, .espaco #artbox, .espaco #info { position: relative; z-index: 2; }
-.vidro #card { background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .32); border-radius: 22px;
-	box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 -1px 0 rgba(255, 255, 255, .08); }
+.vidro { --spring: cubic-bezier(.3, 1.35, .5, 1); --soft: cubic-bezier(.25, 1, .4, 1); }
+@supports (transition-timing-function: linear(0, 1)) { .vidro {
+	--spring: linear(0, .066, .219, .402, .581, .737, .859, .947, 1.004, 1.037, 1.052, 1.054, 1.049, 1.04, 1.03, 1.02, 1.012, 1.006, 1.002, .999, .998, .997, .997, .997, .998, .999, .999, .999, 1);
+	--soft: linear(0, .064, .203, .365, .52, .653, .761, .842, .902, .943, .971, .988, .998, 1.003, 1.006, 1.006, 1.006, 1.005, 1.004, 1.003, 1.002, 1.001, 1.001, 1.001, 1); } }
+.vidro #card { gap: 13px; padding: 13px 16px 13px 13px; border: 0; border-radius: 24px; background: rgba(18, 18, 22, .42); color: rgba(255, 255, 255, .96);
+	font-family: "Inter", -apple-system, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", sans-serif; font-optical-sizing: auto;
+	-webkit-font-smoothing: antialiased; font-feature-settings: "cv11", "ss03";
+	box-shadow: 0 1px 2px rgba(0, 0, 0, .18), 0 3px 8px rgba(0, 0, 0, .12);
+	transform: translateY(6px) scale(.97); transition: opacity .45s var(--soft), transform .6s var(--spring); }
+.vidro #card.on { transform: none; }
 .vidro #card.in { animation: none; }
-#glass .tint { position: absolute; inset: -40px; background-size: cover; background-position: center; filter: blur(26px) saturate(1.6); opacity: .75;
-	transition: opacity .6s; background-image: linear-gradient(120deg, #F43F5E, #8B5CF6 55%, #22D3EE); }
-#glass .frost { position: absolute; inset: 0; background: linear-gradient(160deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, .06) 45%, rgba(255, 255, 255, .12)); }
-#glass .sheen { position: absolute; top: -20px; bottom: -20px; left: 0; width: 90px; transform: translateX(-140px) skewX(-18deg);
-	background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .38), rgba(255, 255, 255, 0)); }
-.vidro #card.on #glass .sheen { animation: sheen 7s 1.2s ease-in-out infinite; }
-@keyframes sheen { 0% { transform: translateX(-140px) skewX(-18deg); } 22%, 100% { transform: translateX(520px) skewX(-18deg); } }
-.vidro #art { border-radius: 14px; box-shadow: 0 6px 16px rgba(0, 0, 0, .35), 0 0 0 1px rgba(255, 255, 255, .35); }
-.vidro #ring { border-radius: 14px; }
-.vidro #title { font-weight: 700; text-shadow: 0 1px 8px rgba(0, 0, 0, .35); }
-.vidro #artist { color: rgba(255, 255, 255, .86); text-shadow: 0 1px 6px rgba(0, 0, 0, .35); }
-.vidro #bar { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .22); box-shadow: inset 0 1px 1px rgba(0, 0, 0, .15); }
-.vidro #fill { border-radius: 3px; background: linear-gradient(90deg, rgba(255, 255, 255, .95), rgba(255, 255, 255, .7)); box-shadow: 0 0 8px rgba(255, 255, 255, .6); }
-.vidro #eq i { background: rgba(255, 255, 255, .92); }
-.vidro #wipe { background: linear-gradient(100deg, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, .35) 50%, rgba(255, 255, 255, 0) 70%); z-index: 1; }
-.vidro #card.in #glass .tint { animation: tintin .9s ease-out both; }
-@keyframes tintin { from { opacity: 0; } to { opacity: .75; } }
+@supports (corner-shape: squircle) { .vidro #card, .vidro #art, .vidro #ring { corner-shape: superellipse(1.6); } .vidro #card { border-radius: 27px; } .vidro #art, .vidro #ring { border-radius: 16px; } }
+#glass .tint { position: absolute; inset: -60px; background-size: cover; background-position: center; filter: blur(34px) saturate(1.9) brightness(.92); opacity: .9;
+	background-image: linear-gradient(120deg, #F43F5E, #8B5CF6 55%, #22D3EE); }
+/* the material: darker at the bottom so the text always reads, a soft light on top */
+#glass .frost { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .02) 42%, rgba(0, 0, 0, .2)); }
+/* the edge: a hairline that is brighter where the light comes from (top left) and fades around the card */
+#glass .sheen { position: absolute; inset: 0; border-radius: inherit; padding: 1px;
+	background: linear-gradient(150deg, rgba(255, 255, 255, .62), rgba(255, 255, 255, .16) 32%, rgba(255, 255, 255, .07) 62%, rgba(255, 255, 255, .24));
+	-webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.vidro #art { border-radius: 13px; box-shadow: 0 6px 14px rgba(0, 0, 0, .32), 0 1px 3px rgba(0, 0, 0, .25); }
+.vidro #ring { border-radius: 13px; box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .22), inset 0 1px 0 rgba(255, 255, 255, .14); }
+.vidro #row { gap: 12px; }
+.vidro #title { font-size: 18px; font-weight: 650; letter-spacing: -.022em; line-height: 23px; }
+.vidro #artist { margin-top: 1px; font-size: 14px; font-weight: 500; letter-spacing: -.008em; color: rgba(235, 235, 245, .72); }
+.vidro #bar { height: 4px; margin-top: 11px; border-radius: 2px; background: rgba(255, 255, 255, .2); }
+.vidro #fill { border-radius: 2px; background: rgba(255, 255, 255, .92); }
+/* a new song or a seek: the bar springs to the new place instead of crawling there for a second */
+.vidro #card.in #fill { transition: width .7s var(--soft); }
+.vidro #eq { gap: 2.5px; height: 13px; }
+.vidro #eq i { width: 2.5px; height: 13px; border-radius: 1.5px; background: rgba(255, 255, 255, .88); }
+.vidro #wipe { display: none; }
+/* the song change: the old title and artist lift a little and blur away and the cover sinks back; then the cover springs
+   in, the glass tint follows it, and the title and artist rise in as whole lines, one after the other */
+.vidro #card.out #title, .vidro #card.out #artist { opacity: 0; transform: translateY(-5px); filter: blur(4px); transition: opacity .22s ease-in, transform .26s ease-in, filter .22s ease-in; }
+.vidro #card.out #art { transform: scale(.84); opacity: .4; transition: transform .28s cubic-bezier(.4, 0, .6, 1), opacity .28s ease-in; }
+.vidro #card.out #glass .tint { opacity: .45; transition: opacity .28s ease-in; }
+.vidro #card.in #art { animation: vart .75s var(--spring) both; }
+.vidro #card.in #ring { animation: vart .75s var(--spring) both; }
+.vidro #card.in #glass .tint { animation: vtint .9s ease-out both; }
+.vidro #card.in .ch { animation: none; }
+.vidro #card.in #title { animation: vline .7s .1s var(--soft) both; }
+.vidro #card.in #artist { animation: vline .7s .18s var(--soft) both; }
+.vidro #card.in #eq { animation: vfade .5s .3s ease-out both; }
+@keyframes vart { from { transform: scale(.84); opacity: .4; } to { transform: none; opacity: 1; } }
+@keyframes vtint { from { opacity: .45; transform: scale(1.12); } to { opacity: .9; transform: none; } }
+@keyframes vline { from { opacity: 0; transform: translateY(9px); filter: blur(5px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes vfade { from { opacity: 0; } to { opacity: 1; } }
+/* the white tag on top: the same, in the same type */
+.vidro #tag { font-family: "Inter", -apple-system, "Segoe UI Variable Text", "Segoe UI", sans-serif; color: #3A3A3C; font-weight: 600; letter-spacing: -.005em; border-radius: 10px 10px 0 0; }
+.vidro #tag b { letter-spacing: -.01em; }
+.vidro #tag .who { color: #1C1C1E; }
 
 /* ---------- Espaço (theme "espaco"): deep space, twinkling stars, a nebula and a ringed planet ----------
    On every new song the stars stretch into a jump to hyperspace and the cover arrives out of it. Two star layers made
@@ -703,6 +737,7 @@ function twitchSign() {
 // Looks: "audial" (the usual) or "vice" (Neon Vice). The link picks the first one; the app's messages can switch it live.
 // Neon Vice's fonts (Bebas Neue, Kaushan Script, Monoton, all SIL Open Font License) come from Google Fonts, only for it.
 let fontsAsked = false;
+let interAsked = false;
 // Two more looks share the same card and only restyle it: "vidro" (frosted glass tinted by the cover) and "espaco" (space).
 const THEMES = ["audial", "vice", "vidro", "espaco"];
 function setTheme(name) {
@@ -720,6 +755,15 @@ function setTheme(name) {
 		link.href = "https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Kaushan+Script&family=Monoton&display=swap";
 		// fetch the fonts right away, so the first title doesn't come in with a stand-in font
 		link.onload = () => ['27px "Bebas Neue"', '16px "Kaushan Script"', "11px Monoton"].forEach(f => document.fonts.load(f).catch(() => {}));
+		document.head.appendChild(link);
+	}
+	// Vidro's type: Inter (SIL Open Font License) with its optical sizes, the closest free stand-in for Apple's SF Pro
+	if (name === "vidro" && !interAsked) {
+		interAsked = true;
+		const link = document.createElement("link");
+		link.rel = "stylesheet";
+		link.href = "https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,500..700&display=swap";
+		link.onload = () => ['650 18px "Inter"', '500 14px "Inter"'].forEach(f => document.fonts.load(f).catch(() => {}));
 		document.head.appendChild(link);
 	}
 }
