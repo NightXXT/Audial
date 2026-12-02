@@ -1,0 +1,40 @@
+#!/bin/sh
+# Lançador do Audial dentro do AppImage.
+HERE="$(dirname "$(readlink -f "$0")")"
+
+# Sem o VLC embutido, o som usa a libvlc do sistema (pacote "vlc"). O LibVLCSharp procura "libvlc.so", que às vezes só
+# existe com o pacote -dev; então apontamos uma pasta temporária com os nomes que ele procura.
+find_lib() {
+	for dir in /usr/lib/x86_64-linux-gnu /usr/lib64 /usr/lib /usr/local/lib; do
+		[ -e "$dir/$1" ] && { echo "$dir/$1"; return 0; }
+	done
+	ldconfig -p 2>/dev/null | awk -v n="$1" '$1 == n { print $NF; exit }'
+}
+VLC="$(find_lib libvlc.so.5)"
+VLCCORE="$(find_lib libvlccore.so.9)"
+if [ -f "$HERE/usr/lib/vlc/libvlc.so.5" ] && [ "${AUDIAL_SYSTEM_VLC:-}" != "1" ]; then
+	# VLC embutido no AppImage (padrão): não depende de nada instalado. AUDIAL_SYSTEM_VLC=1 usa o do sistema.
+	export LD_LIBRARY_PATH="$HERE/usr/lib/vlc${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+	export VLC_PLUGIN_PATH="$HERE/usr/lib/vlc/plugins"
+elif [ -n "$VLC" ]; then
+	LINKS="${XDG_RUNTIME_DIR:-/tmp}/audial-libvlc-$(id -u)"
+	mkdir -p "$LINKS"
+	ln -sf "$VLC" "$LINKS/libvlc.so"
+	[ -n "$VLCCORE" ] && ln -sf "$VLCCORE" "$LINKS/libvlccore.so"
+	export LD_LIBRARY_PATH="$LINKS${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+else
+	MSG="O Audial precisa do VLC para tocar música.
+
+Ubuntu/Debian/Mint: sudo apt install vlc
+Fedora: sudo dnf install vlc
+Arch/Manjaro: sudo pacman -S vlc
+
+Depois é só abrir o Audial de novo."
+	if command -v zenity >/dev/null 2>&1; then zenity --warning --title="Audial" --text="$MSG" 2>/dev/null
+	elif command -v kdialog >/dev/null 2>&1; then kdialog --title "Audial" --sorry "$MSG" 2>/dev/null
+	else echo "$MSG" >&2; command -v notify-send >/dev/null 2>&1 && notify-send "Audial" "Instale o VLC para tocar música (pacote vlc)."
+	fi
+fi
+
+export AUDIAL_APPIMAGE=1
+exec "$HERE/usr/lib/audial/audial" "$@"

@@ -89,6 +89,79 @@ html, body { margin: 0; background: transparent; overflow: hidden; font-family: 
 @keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
 #stage.xmas #artbox::after { content: ""; position: absolute; left: -10px; top: -9px; width: 32px; height: 26px; z-index: 2; pointer-events: none;
 	background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 32'><path d='M5 25 C9 12 18 3 28 4 C33 5 35 10 36 16 C31 12 27 13 25 17 L33 25 Z' fill='%23E11D48'/><rect x='2' y='22' width='34' height='8' rx='4' fill='%23fff'/><circle cx='36' cy='17' r='4' fill='%23fff'/></svg>") center / contain no-repeat; transform: rotate(-14deg); filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .5)); }
+
+/* ---------- Vidro (theme "vidro"): frosted glass tinted by the cover ----------
+   A live page can't blur the stream behind it, so the glass is made inside the card: the cover itself, very blurred and
+   faded, under a pale layer, with a bright edge and a light that sweeps across now and then. The blur is drawn once per
+   song (a still layer), so the card stays cheap. */
+#glass, #space { display: none; }
+.vidro #glass, .espaco #space { display: block; position: absolute; inset: 0; z-index: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.vidro #artbox, .vidro #info, .espaco #artbox, .espaco #info { position: relative; z-index: 2; }
+.vidro #card { background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .32); border-radius: 22px;
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 -1px 0 rgba(255, 255, 255, .08); }
+.vidro #card.in { animation: none; }
+#glass .tint { position: absolute; inset: -40px; background-size: cover; background-position: center; filter: blur(26px) saturate(1.6); opacity: .75;
+	transition: opacity .6s; background-image: linear-gradient(120deg, #F43F5E, #8B5CF6 55%, #22D3EE); }
+#glass .frost { position: absolute; inset: 0; background: linear-gradient(160deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, .06) 45%, rgba(255, 255, 255, .12)); }
+#glass .sheen { position: absolute; top: -20px; bottom: -20px; left: 0; width: 90px; transform: translateX(-140px) skewX(-18deg);
+	background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .38), rgba(255, 255, 255, 0)); }
+.vidro #card.on #glass .sheen { animation: sheen 7s 1.2s ease-in-out infinite; }
+@keyframes sheen { 0% { transform: translateX(-140px) skewX(-18deg); } 22%, 100% { transform: translateX(520px) skewX(-18deg); } }
+.vidro #art { border-radius: 14px; box-shadow: 0 6px 16px rgba(0, 0, 0, .35), 0 0 0 1px rgba(255, 255, 255, .35); }
+.vidro #ring { border-radius: 14px; }
+.vidro #title { font-weight: 700; text-shadow: 0 1px 8px rgba(0, 0, 0, .35); }
+.vidro #artist { color: rgba(255, 255, 255, .86); text-shadow: 0 1px 6px rgba(0, 0, 0, .35); }
+.vidro #bar { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .22); box-shadow: inset 0 1px 1px rgba(0, 0, 0, .15); }
+.vidro #fill { border-radius: 3px; background: linear-gradient(90deg, rgba(255, 255, 255, .95), rgba(255, 255, 255, .7)); box-shadow: 0 0 8px rgba(255, 255, 255, .6); }
+.vidro #eq i { background: rgba(255, 255, 255, .92); }
+.vidro #wipe { background: linear-gradient(100deg, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, .35) 50%, rgba(255, 255, 255, 0) 70%); z-index: 1; }
+.vidro #card.in #glass .tint { animation: tintin .9s ease-out both; }
+@keyframes tintin { from { opacity: 0; } to { opacity: .75; } }
+
+/* ---------- Espaço (theme "espaco"): deep space, twinkling stars, a nebula and a ringed planet ----------
+   On every new song the stars stretch into a jump to hyperspace and the cover arrives out of it. Two star layers made
+   of box-shadow dots (drawn once), only opacity and transform move. */
+.espaco #card { background: radial-gradient(120% 140% at 85% 30%, #1B1446 0%, #0A0B24 45%, #04050F 100%); border: 1px solid rgba(140, 160, 255, .22);
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .03); }
+.espaco #card.in { animation: none; }
+#space .nebula { position: absolute; inset: 0;
+	background: radial-gradient(60% 90% at 70% 20%, rgba(168, 85, 247, .35), transparent 70%), radial-gradient(50% 80% at 40% 110%, rgba(34, 211, 238, .22), transparent 70%),
+	radial-gradient(35% 60% at 15% 0%, rgba(244, 63, 94, .18), transparent 70%); }
+#space .stars { position: absolute; left: 0; top: 0; width: 2px; height: 2px; border-radius: 50%; background: transparent; transform-origin: 330px 48px; }
+#space .s1 { box-shadow: 12px 14px #fff, 40px 70px #cfd8ff, 75px 30px #fff, 110px 84px #fff, 150px 12px #dfe6ff, 186px 52px #fff, 220px 20px #fff, 250px 78px #cfd8ff,
+	282px 40px #fff, 300px 88px #fff, 340px 16px #fff, 372px 64px #e6ecff, 404px 34px #fff, 395px 86px #fff, 58px 46px #fff, 132px 58px #fff, 236px 90px #fff, 320px 8px #fff;
+	animation: twinkle 3.2s ease-in-out infinite; }
+#space .s2 { width: 1px; height: 1px; box-shadow: 25px 40px #aab8ff, 66px 8px #fff, 95px 60px #fff, 122px 22px #aab8ff, 170px 74px #fff, 205px 40px #fff, 262px 10px #aab8ff,
+	295px 62px #fff, 356px 44px #fff, 388px 12px #aab8ff, 412px 70px #fff, 18px 88px #fff, 140px 90px #aab8ff, 268px 50px #fff, 348px 92px #fff;
+	animation: twinkle 2.3s 1.1s ease-in-out infinite; }
+@keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+#space .planet { position: absolute; right: 26px; top: 14px; width: 46px; height: 46px; border-radius: 50%;
+	background: radial-gradient(circle at 32% 30%, #FBCFE8, #C084FC 35%, #6D28D9 70%, #2E1065); box-shadow: 0 0 18px rgba(192, 132, 252, .45);
+	animation: planet 12s ease-in-out infinite; }
+#space .planet::after { content: ""; position: absolute; left: -16px; top: 17px; width: 78px; height: 12px; border-radius: 50%;
+	border: 2px solid rgba(253, 224, 255, .55); border-top-color: transparent; transform: rotate(-14deg); }
+@keyframes planet { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
+/* the text sits on the dark side: the planet stays on the right, behind a soft shade */
+#space .shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(4, 5, 15, .55), rgba(4, 5, 15, .25) 60%, rgba(4, 5, 15, 0) 80%); }
+.espaco #info { padding-right: 60px; }
+.espaco #art { border-radius: 50%; box-shadow: 0 0 0 2px rgba(190, 200, 255, .5), 0 0 18px rgba(130, 140, 255, .55); }
+.espaco #ring { border-radius: 50%; }
+.espaco #card.in #ring { animation: spacering 1.1s .55s ease-out both; }
+@keyframes spacering { from { box-shadow: 0 0 0 0 rgba(160, 170, 255, .8); } to { box-shadow: 0 0 0 14px rgba(160, 170, 255, 0); } }
+.espaco #title { font-weight: 700; letter-spacing: .4px; text-shadow: 0 0 10px rgba(160, 170, 255, .55); }
+.espaco #artist { color: #C7D2FE; }
+.espaco #bar { background: rgba(160, 170, 255, .18); }
+.espaco #fill { background: linear-gradient(90deg, #22D3EE, #A855F7 60%, #F472B6); box-shadow: 0 0 8px rgba(168, 85, 247, .8); }
+.espaco #eq i { background: linear-gradient(180deg, #67E8F9, #A855F7); }
+.espaco #wipe { display: none; }
+/* hyperspace: the stars stretch away from the planet and snap back while the new cover flies in */
+.espaco #card.in #space .stars { animation: warp .9s cubic-bezier(.5, 0, .3, 1) both; }
+.espaco #card.in #space .nebula { animation: nebula .9s ease-out both; }
+.espaco #card.in #art { animation: arrive .9s .15s cubic-bezier(.2, .9, .25, 1.1) both; }
+.espaco #card.out #art { transform: scale(.4); opacity: 0; transition: transform .26s ease-in, opacity .26s ease-in; }
+@keyframes warp { 0% { transform: scaleX(1); opacity: 1; } 35% { transform: scaleX(9); opacity: .9; } 100% { transform: scaleX(1); opacity: 1; } }
+@keyframes nebula { 0% { opacity: .4; } 35% { opacity: 1; filter: brightness(1.5); } 100% { opacity: 1; filter: none; } }
+@keyframes arrive { 0% { opacity: 0; transform: scale(.2) rotate(-90deg); } 60% { opacity: 1; transform: scale(1.08) rotate(6deg); } 100% { transform: none; } }
 /* ---------- Neon Vice (#<id>&theme=vice, or "theme": "vice" in the message): the same card, at a Miami sunset ----------
    A sky going orange, magenta and violet over the sea, a striped sun on the horizon, palm and skyline silhouettes, a
    neon tube around the card. Same 440 x 120 as the usual look. Everything that moves
@@ -282,7 +355,7 @@ html, body { margin: 0; background: transparent; overflow: hidden; font-family: 
 				<g fill="#2A0B45"><rect x="206" y="60" width="7" height="6"/><rect x="214" y="55" width="6" height="11"/><rect x="221" y="58" width="9" height="8"/><rect x="231" y="49" width="5" height="17"/><rect x="233.1" y="45" width=".8" height="4"/><rect x="237" y="56" width="8" height="10"/><rect x="246" y="52" width="6" height="14"/><rect x="253" y="59" width="10" height="7"/><rect x="264" y="54" width="5" height="12"/><rect x="270" y="60" width="8" height="6"/><rect x="279" y="57" width="6" height="9"/><rect x="286" y="61" width="12" height="5"/></g>
 				<g fill="#0D0220"><path d="M282 96C300 88 330 86 360 87C385 88 405 86 420 84V96Z"/><path d="M400 96C399 74 394 50 386 25L390 24C398 50 405 74 406 96Z"/><use href="#crown" transform="translate(388 24)"/><path d="M314 92C314 78 316 62 322 47L325 48C320 62 318 78 318 92Z"/><use href="#crown" transform="translate(323 47) scale(.62)"/></g></svg>
 			<div id="shade"></div></div>
-		<div id="wipe"></div>
+		<div id="glass" aria-hidden="true"><div class="tint"></div><div class="frost"></div><div class="sheen"></div></div><div id="space" aria-hidden="true"><div class="nebula"></div><div class="stars s1"></div><div class="stars s2"></div><div class="planet"></div><div class="shade"></div></div><div id="wipe"></div>
 		<svg id="garland" viewBox="-2 0 314 18" preserveAspectRatio="none" aria-hidden="true"><path class="wire" d="M0 2 Q25.8 13 51.7 2 Q77.5 13 103.3 2 Q129.2 13 155.0 2 Q180.8 13 206.7 2 Q232.5 13 258.3 2 Q284.2 13 310.0 2"/><rect class="cap" x="11.8" y="5.7" width="2.2" height="2"/><ellipse class="bulb c1" cx="12.9" cy="10.1" rx="2.3" ry="3.3"/><rect class="cap" x="24.7" y="7.1" width="2.2" height="2"/><ellipse class="bulb c2" cx="25.8" cy="11.5" rx="2.3" ry="3.3"/><rect class="cap" x="37.6" y="5.7" width="2.2" height="2"/><ellipse class="bulb c3" cx="38.8" cy="10.1" rx="2.3" ry="3.3"/><rect class="cap" x="63.5" y="5.7" width="2.2" height="2"/><ellipse class="bulb c1" cx="64.6" cy="10.1" rx="2.3" ry="3.3"/><rect class="cap" x="76.4" y="7.1" width="2.2" height="2"/><ellipse class="bulb c2" cx="77.5" cy="11.5" rx="2.3" ry="3.3"/><rect class="cap" x="89.3" y="5.7" width="2.2" height="2"/><ellipse class="bulb c3" cx="90.4" cy="10.1" rx="2.3" ry="3.3"/><rect class="cap" x="115.2" y="5.7" width="2.2" height="2"/><ellipse class="bulb c1" cx="116.2" cy="10.1" rx="2.3" ry="3.3"/><rect class="cap" x="128.1" y="7.1" width="2.2" height="2"/><ellipse class="bulb c2" cx="129.2" cy="11.5" rx="2.3" ry="3.3"/><rect class="cap" x="141.0" y="5.7" width="2.2" height="2"/><ellipse class="bulb c3" cx="142.1" cy="10.1" rx="2.3" ry="3.3"/><rect class="cap" x="166.8" y="5.7" width="2.2" height="2"/><ellipse class="bulb c1" cx="167.9" cy="10.1" rx="2.3" ry="3.3"/><rect class="cap" x="179.7" y="7.1" width="2.2" height="2"/><ellipse class="bulb c2" cx="180.8" cy="11.5" rx="2.3" ry="3.3"/><rect class="cap" x="192.7" y="5.7" width="2.2" height="2"/><ellipse class="bulb c3" cx="193.8" cy="10.1" rx="2.3" ry="3.3"/><rect class="cap" x="218.5" y="5.7" width="2.2" height="2"/><ellipse class="bulb c1" cx="219.6" cy="10.1" rx="2.3" ry="3.3"/><rect class="cap" x="231.4" y="7.1" width="2.2" height="2"/><ellipse class="bulb c2" cx="232.5" cy="11.5" rx="2.3" ry="3.3"/><rect class="cap" x="244.3" y="5.7" width="2.2" height="2"/><ellipse class="bulb c3" cx="245.4" cy="10.1" rx="2.3" ry="3.3"/><rect class="cap" x="270.1" y="5.7" width="2.2" height="2"/><ellipse class="bulb c1" cx="271.2" cy="10.1" rx="2.3" ry="3.3"/><rect class="cap" x="283.1" y="7.1" width="2.2" height="2"/><ellipse class="bulb c2" cx="284.2" cy="11.5" rx="2.3" ry="3.3"/><rect class="cap" x="296.0" y="5.7" width="2.2" height="2"/><ellipse class="bulb c3" cx="297.1" cy="10.1" rx="2.3" ry="3.3"/><circle class="nail" cx="0.0" cy="2" r="1.6"/><circle class="nail" cx="51.7" cy="2" r="1.6"/><circle class="nail" cx="103.3" cy="2" r="1.6"/><circle class="nail" cx="155.0" cy="2" r="1.6"/><circle class="nail" cx="206.7" cy="2" r="1.6"/><circle class="nail" cx="258.3" cy="2" r="1.6"/><circle class="nail" cx="310.0" cy="2" r="1.6"/></svg>
 		<div id="artbox"><img id="art" alt=""><div id="ring"></div></div>
 		<div id="info">
@@ -326,6 +399,7 @@ function elapsed() {
 	return now.position + (Date.now() - now.sentAt) / 1000;
 }
 function tick() {
+	advance();
 	const ended = now && now.duration > 0 && elapsed() > now.duration + 5;
 	const on = !!now && now.playing && !ended;
 	$("card").classList.toggle("on", on);
@@ -350,7 +424,21 @@ function youtubeImage(url) {
 function clean(m) {
 	if (!m || typeof m !== "object" || m.playing !== true) return { playing: false };
 	return { playing: true, title: text(m.title), artist: text(m.artist), artwork: typeof m.artwork === "string" ? youtubeImage(m.artwork) : null,
-		position: Math.max(0, num(m.position)), duration: Math.max(0, num(m.duration)), sentAt: num(m.sentAt) || Date.now() };
+		position: Math.max(0, num(m.position)), duration: Math.max(0, num(m.duration)), sentAt: num(m.sentAt) || Date.now(), upcoming: upcomingOf(m.upcoming), lead: Math.min(20, Math.max(0, num(m.lead))) };
+}
+// The next songs with their lengths: the app writes once in a while (the relay has a daily limit) and the page moves on
+// to the next song by itself when the one playing ends; the app corrects it when something else happens.
+function upcomingOf(list) {
+	if (!Array.isArray(list)) return [];
+	return list.slice(0, 12).filter(x => x && typeof x === "object" && typeof x.title === "string" && num(x.duration) > 0)
+		.map(x => ({ title: text(x.title), artist: text(x.artist), artwork: typeof x.artwork === "string" ? youtubeImage(x.artwork) : null, duration: num(x.duration), by: text(x.by) }));
+}
+function advance() {
+	// "lead": the Automix brings the next song in that many seconds before the end
+	if (!now || !now.playing || !(now.duration > 0) || !now.upcoming.length || elapsed() < now.duration - now.lead) return;
+	const next = now.upcoming[0];
+	show({ playing: true, title: next.title, artist: next.artist, artwork: next.artwork, duration: next.duration,
+		position: elapsed() - (now.duration - now.lead), sentAt: Date.now(), upcoming: now.upcoming.slice(1), lead: now.lead });
 }
 // Live alerts: a queue shown one at a time on the white tag, only while the card is on screen and never over the
 // "Powered by" of a song that just came in. Old ones replayed by a reconnect are ignored.
@@ -457,6 +545,7 @@ function setSong(n) {
 	if (n.artwork !== cover) {
 		cover = n.artwork;
 		if (cover) $("art").src = cover; else $("art").removeAttribute("src");
+		$("glass").firstElementChild.style.backgroundImage = cover ? "url(\"" + cover + "\")" : "";
 	}
 }
 // A new song (not a seek in the same one): the old one leaves, the new one comes in and the white tag rises; the tag
@@ -535,7 +624,7 @@ function connect() {
 				xmasOn = m.xmas;
 				$("stage").classList.toggle("xmas", season && xmasOn);
 			}
-			if (m && typeof m === "object" && (m.theme === "vice" || m.theme === "audial")) setTheme(m.theme);
+			if (m && typeof m === "object" && THEMES.includes(m.theme)) setTheme(m.theme);
 			if (m && typeof m === "object" && m.alerts) takeAlerts(m.alerts, num(m.sentAt));
 		} catch {}
 	};
@@ -603,9 +692,11 @@ function twitchSign() {
 // Looks: "audial" (the usual) or "vice" (Neon Vice). The link picks the first one; the app's messages can switch it live.
 // Neon Vice's fonts (Bebas Neue, Kaushan Script, Monoton, all SIL Open Font License) come from Google Fonts, only for it.
 let fontsAsked = false;
+// Two more looks share the same card and only restyle it: "vidro" (frosted glass tinted by the cover) and "espaco" (space).
+const THEMES = ["audial", "vice", "vidro", "espaco"];
 function setTheme(name) {
 	const vice = name === "vice";
-	$("stage").classList.toggle("vice", vice);
+	for (const t of THEMES) if (t !== "audial") $("stage").classList.toggle(t, t === name);
 	if (vice) {
 		signAt(1, 1);
 		$("sig").classList.add("lit");
@@ -626,6 +717,15 @@ setTheme(new URLSearchParams(linkOptions.join("&")).get("theme"));
 const season = (() => { const d = new Date(), m = d.getMonth(), day = d.getDate(); return (m === 10 && day >= 12) || m === 11 || (m === 0 && day <= 6); })();
 let xmasOn = true;
 $("stage").classList.toggle("xmas", season);
+// #demo (and &theme=…): made-up songs, one every 7 s, to look at a theme without the app
+if (id === "demo") {
+	const songs = [["Noite de Verão", "Banda Imaginária"], ["Céu de Neon", "DJ Exemplo"], ["Estrada Vazia", "Trio Fictício"], ["Um Título Bem Comprido Pra Ver Como Fica", "Cantora de Teste"]];
+	let k = 0;
+	const next = () => { const [title, artist] = songs[k++ % songs.length]; show({ playing: true, title, artist, artwork: null, position: 20, duration: 190, sentAt: Date.now() }); };
+	next();
+	setInterval(next, 7000);
+	setInterval(tick, 1000);
+}
 if (/^[0-9a-f]{32}$/.test(id)) {
 	connect();
 	setInterval(() => {

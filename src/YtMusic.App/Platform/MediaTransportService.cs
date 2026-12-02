@@ -97,11 +97,41 @@ public sealed class MediaTransportService : IDisposable
 		displayUpdater.MusicProperties.Title = currentTrack.Title;
 		displayUpdater.MusicProperties.Artist = currentTrack.Artist;
 		displayUpdater.MusicProperties.AlbumTitle = currentTrack.Album ?? "";
-		if (Uri.TryCreate(currentTrack.ArtworkUrl, UriKind.Absolute, out Uri result) && result.Scheme == Uri.UriSchemeHttps)
+		if (ArtworkHosts.IsVideoFrame(currentTrack.ArtworkUrl))
+		{
+			// a video frame is not a cover: the Windows media panel shows Audial's logo instead
+			displayUpdater.Thumbnail = RandomAccessStreamReference.CreateFromUri(new Uri("ms-appx:///Assets/Logo.png"));
+		}
+		else if (Uri.TryCreate(currentTrack.ArtworkUrl, UriKind.Absolute, out Uri result) && result.Scheme == Uri.UriSchemeHttps)
 		{
 			displayUpdater.Thumbnail = RandomAccessStreamReference.CreateFromUri(result);
 		}
+		else if (result != null && UiHelpers.IsLocalCover(result))
+		{
+			// the cover of a file on this PC (Windows' own media panel, nothing leaves the PC)
+			_ = SetLocalThumbnailAsync(currentTrack, result.LocalPath);
+		}
+		else if (currentTrack.IsLocal)
+		{
+			displayUpdater.Thumbnail = RandomAccessStreamReference.CreateFromUri(new Uri("ms-appx:///Assets/Logo.png"));
+		}
 		displayUpdater.Update();
+	}
+
+	private async System.Threading.Tasks.Task SetLocalThumbnailAsync(Track track, string path)
+	{
+		try
+		{
+			Windows.Storage.StorageFile file = await Windows.Storage.StorageFile.GetFileFromPathAsync(path);
+			if ((object?)_playback.CurrentTrack == track)
+			{
+				_smtc.DisplayUpdater.Thumbnail = RandomAccessStreamReference.CreateFromFile(file);
+				_smtc.DisplayUpdater.Update();
+			}
+		}
+		catch (Exception ex) when (!(ex is OutOfMemoryException))
+		{
+		}
 	}
 
 	private void UpdateStatus(PlayerState state)

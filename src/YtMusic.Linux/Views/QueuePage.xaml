@@ -1,0 +1,36 @@
+<Page x:Class="YtMusic.Linux.Views.QueuePage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:local="using:YtMusic.Linux"
+      Background="Transparent">
+  <ScrollViewer>
+    <StackPanel Padding="32,28,32,32" Spacing="16">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="16">
+          <TextBlock Text="Fila de reprodução" Style="{StaticResource Headline}" FontSize="32" />
+          <Border Background="{StaticResource RaisedBrush}" CornerRadius="999" local:Rounded.Pill="True" Padding="12,3" VerticalAlignment="Center">
+            <TextBlock x:Name="Count" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" />
+          </Border>
+        </StackPanel>
+        <Button Grid.Column="1" Style="{StaticResource SecondaryPill}" Click="OnClear">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <FontIcon Style="{StaticResource Glyph}" Glyph="&#xE894;" FontSize="14" />
+            <TextBlock Text="Limpar fila" />
+          </StackPanel>
+        </Button>
+      </Grid>
+
+      <Grid Margin="0,12,0,0">
+        <TextBlock Text="TOCANDO AGORA" Style="{StaticResource Caps}" Foreground="{StaticResource AccentBrush}" />
+        <TextBlock x:Name="Quality" Style="{StaticResource Small}" HorizontalAlignment="Right" />
+      </Grid>
+      <ContentControl x:Name="Current" HorizontalContentAlignment="Stretch" />
+
+      <Grid Margin="0,24,0,0">
+        <TextBlock Text="A SEGUIR" Style="{StaticResource Caps}" />
+        <TextBlock x:Name="Remaining" Style="{StaticResource Small}" HorizontalAlignment="Right" />
+      </Grid>
+      <StackPanel x:Name="Upcoming" Spacing="8" />
+    </StackPanel>
+  </ScrollViewer>
+</Page>

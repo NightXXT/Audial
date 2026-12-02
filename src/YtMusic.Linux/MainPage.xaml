@@ -1,0 +1,84 @@
+<Page x:Class="YtMusic.Linux.MainPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:local="using:YtMusic.Linux"
+      RequestedTheme="Dark"
+      Background="{StaticResource CanvasBrush}">
+  <!-- Estrutura fixa do Stitch: barra do topo (56) · barra lateral (240) · conteúdo · player (96) -->
+  <Grid RowDefinitions="56,*,96">
+
+    <!-- Topo -->
+    <Grid Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,0,0,1"
+          ColumnDefinitions="240,*,240">
+      <StackPanel Orientation="Horizontal" Spacing="10" Padding="20,0" VerticalAlignment="Center">
+        <Image Source="ms-appx:///Assets/Logo.png" Width="24" Height="24" />
+        <TextBlock Text="Audial" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+      </StackPanel>
+      <Grid Grid.Column="1" MaxWidth="720" Height="36" VerticalAlignment="Center">
+        <TextBox x:Name="SearchBox" CornerRadius="18" Padding="40,7,72,0" FontSize="14"
+                 PlaceholderText="Buscar músicas, álbuns, artistas ou colar um link..." KeyDown="OnSearchKeyDown" TextChanged="OnSearchTextChanged" />
+        <FontIcon Style="{StaticResource Glyph}" Glyph="&#xE721;" FontSize="15" Foreground="{StaticResource TextMutedBrush}"
+                  HorizontalAlignment="Left" Margin="15,0,0,0" IsHitTestVisible="False" />
+        <Border x:Name="ShortcutBadge" Background="#0FFFFFFF" CornerRadius="4" Padding="6,2" HorizontalAlignment="Right" VerticalAlignment="Center"
+                Margin="0,0,10,0" IsHitTestVisible="False">
+          <TextBlock Text="Ctrl+K" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
+        </Border>
+      </Grid>
+    </Grid>
+
+    <Grid Grid.Row="1" ColumnDefinitions="240,*,Auto">
+      <!-- Barra lateral -->
+      <Grid Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,0,1,0"
+            RowDefinitions="*,Auto">
+        <ScrollViewer>
+          <StackPanel x:Name="Nav" Padding="12,20,12,12" Spacing="2">
+            <TextBlock Text="PRINCIPAL" Style="{StaticResource Caps}" Margin="12,0,0,6" />
+            <Button Style="{StaticResource NavButton}" Tag="home" Click="OnNavClick"><local:NavLabel Glyph="&#xE80F;" Text="Início" /></Button>
+            <Button Style="{StaticResource NavButton}" Tag="search" Click="OnNavClick"><local:NavLabel Glyph="&#xE721;" Text="Buscar" /></Button>
+            <Button Style="{StaticResource NavButton}" Tag="library" Click="OnNavClick"><local:NavLabel Glyph="&#xE8F1;" Text="Biblioteca" /></Button>
+            <TextBlock Text="COLEÇÃO" Style="{StaticResource Caps}" Margin="12,18,0,6" />
+            <Button Style="{StaticResource NavButton}" Tag="liked" Click="OnNavClick"><local:NavLabel Glyph="&#xEB51;" Text="Curtidas" /></Button>
+            <Button Style="{StaticResource NavButton}" Tag="playlists" Click="OnNavClick"><local:NavLabel Glyph="&#xE90B;" Text="Playlists" /></Button>
+            <Button Style="{StaticResource NavButton}" Tag="albums" Click="OnNavClick"><local:NavLabel Glyph="&#xE93C;" Text="Seus álbuns" /></Button>
+            <Button Style="{StaticResource NavButton}" Tag="computer" Click="OnNavClick"><local:NavLabel Glyph="&#xE8B7;" Text="Músicas do PC" /></Button>
+            <TextBlock Text="SOCIAL &amp; CONEXÃO" Style="{StaticResource Caps}" Margin="12,18,0,6" />
+            <Button Style="{StaticResource NavButton}" Tag="together" Click="OnNavClick"><local:NavLabel Glyph="&#xE716;" Text="Ouvir junto" /></Button>
+            <Button Style="{StaticResource NavButton}" Tag="devices" Click="OnNavClick"><local:NavLabel Glyph="&#xE772;" Text="Dispositivos" /></Button>
+          </StackPanel>
+        </ScrollViewer>
+        <Border Grid.Row="1" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,1,0,0" Padding="12">
+          <Button x:Name="SettingsButton" Style="{StaticResource NavButton}" Tag="settings" Click="OnNavClick"><local:NavLabel Glyph="&#xE713;" Text="Configurações" /></Button>
+        </Border>
+      </Grid>
+
+      <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto">
+        <!-- Estado "sem conexão" do Stitch -->
+        <Grid x:Name="OfflineBanner" Visibility="Collapsed" Margin="32,20,32,0" Padding="20,14" CornerRadius="20"
+              Background="{StaticResource RaisedBrush}" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1"
+              ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+          <Border Width="44" Height="44" CornerRadius="22" Background="{StaticResource SelectedBrush}">
+            <FontIcon Style="{StaticResource Glyph}" Glyph="&#xEB5E;" FontSize="18" Foreground="{StaticResource AccentLightBrush}" />
+          </Border>
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+            <TextBlock Text="Sem conexão. As músicas do PC continuam tocando." Style="{StaticResource Title}" />
+            <TextBlock Text="Modo offline  •  Músicas do PC disponíveis" Style="{StaticResource Body}" FontSize="13" />
+          </StackPanel>
+          <Button Grid.Column="2" Style="{StaticResource PrimaryPill}" Content="Tentar novamente" Click="OnRetryConnection" VerticalAlignment="Center" />
+        </Grid>
+        <Frame x:Name="Content" Grid.Row="1" />
+        <!-- Estado "erro ao tocar": aviso discreto logo acima do player -->
+        <Grid x:Name="ErrorToast" Grid.Row="2" Visibility="Collapsed" Margin="32,0,32,16" Padding="18,12" CornerRadius="16"
+              Background="#3A1A22" BorderBrush="#66F43F5E" BorderThickness="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+          <FontIcon Style="{StaticResource Glyph}" Glyph="&#xE783;" FontSize="16" Foreground="{StaticResource AccentLightBrush}" VerticalAlignment="Center" />
+          <TextBlock x:Name="ErrorText" Grid.Column="1" Style="{StaticResource Body}" Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <Button Grid.Column="2" Style="{StaticResource PlainButton}" Click="OnCloseError" Padding="6">
+            <FontIcon Style="{StaticResource Glyph}" Glyph="&#xE711;" FontSize="12" />
+          </Button>
+        </Grid>
+      </Grid>
+      <local:SoundPanel x:Name="Sound" Grid.Column="2" Visibility="Collapsed" />
+    </Grid>
+
+    <local:PlayerBar Grid.Row="2" />
+  </Grid>
+</Page>

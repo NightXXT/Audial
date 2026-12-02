@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using YtMusic.Core.Abstractions;
 using YtMusic.Core.Models;
+using YtMusic.Core.Localization;
 
 namespace YtMusic.Presentation.ViewModels;
 
@@ -25,9 +26,9 @@ public sealed class LibraryViewModel : LoadableViewModel
 		{
 			if (Collection != LibraryCollection.Albums)
 			{
-				return "Sua biblioteca";
+				return L.T("Sua biblioteca");
 			}
-			return "Seus álbuns";
+			return L.T("Seus álbuns");
 		}
 	}
 
@@ -66,6 +67,6 @@ public sealed class LibraryViewModel : LoadableViewModel
 				Playlists.Add(item);
 			}
 			return Playlists.Count > 0;
-		}, "Nenhum item encontrado nesta coleção do YouTube Music.");
+		}, L.T("Nenhum item encontrado nesta coleção."));
 	}
 }

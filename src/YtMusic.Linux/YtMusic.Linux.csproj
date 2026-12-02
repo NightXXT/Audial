@@ -1,0 +1,65 @@
+<Project Sdk="Uno.Sdk">
+  <!--
+    Audial para Linux (Uno Platform, alvo "desktop": X11/Wayland no Linux; também abre no Windows para testar).
+    Fica fora do YtMusicDesktop.sln: o build do Windows (YtMusic.App) não enxerga este projeto.
+    Compilar daqui de dentro (o global.json desta pasta fixa a versão do Uno):
+      dotnet build                       → roda no Windows/Linux
+      dotnet publish -r linux-x64        → pasta para o Linux
+  -->
+  <PropertyGroup>
+    <TargetFrameworks>net10.0-desktop</TargetFrameworks>
+    <OutputType>Exe</OutputType>
+    <UnoSingleProject>true</UnoSingleProject>
+    <RootNamespace>YtMusic.Linux</RootNamespace>
+    <AssemblyName>audial</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+
+    <ApplicationTitle>Audial</ApplicationTitle>
+    <ApplicationId>br.com.audial</ApplicationId>
+    <ApplicationDisplayVersion>9.2.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationPublisher>Audial</ApplicationPublisher>
+    <Description>Audial, player de música</Description>
+    <Product>Audial</Product>
+
+    <UnoFeatures>Skia;</UnoFeatures>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\YtMusic.Core\YtMusic.Core.csproj" />
+    <ProjectReference Include="..\YtMusic.Services\YtMusic.Services.csproj" />
+    <ProjectReference Include="..\YtMusic.Presentation\YtMusic.Presentation.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Linux: usa a libvlc do sistema (apt install vlc / libvlc5). Windows (só teste): a do YtMusic.App\libvlc. -->
+    <PackageReference Include="LibVLCSharp" Version="3.10.2" />
+    <!-- saída de som do motor próprio: SDL2 (no Linux ele fala com PipeWire/PulseAudio/ALSA sozinho) -->
+    <PackageReference Include="Silk.NET.SDL" Version="2.22.0" />
+    <!-- só a parte portátil do NAudio (WaveFileWriter do AUDIAL_RECORD); nada de WASAPI -->
+    <PackageReference Include="NAudio.Core" Version="2.2.1" />
+    <!-- MPRIS (teclas de mídia, painel do GNOME/KDE, playerctl). Não usar Tmds.DBus 0.21.x: GHSA-xrw6-gwf8-vvr9 -->
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.95.2" />
+  </ItemGroup>
+
+  <!-- Windows (só teste): a libvlc do app Windows vai junto, igual ao instalador. No publish linux-x64 não entra. -->
+  <ItemGroup Condition="'$(OS)' == 'Windows_NT' and '$(RuntimeIdentifier)' != 'linux-x64'">
+    <Content Include="..\YtMusic.App\libvlc\win-x64\**\*" Exclude="..\YtMusic.App\libvlc\win-x64\**\plugins.dat;..\YtMusic.App\libvlc\win-x64\**\plugins.stamp;..\YtMusic.App\libvlc\win-x64\*.lib" Link="libvlc\win-x64\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Código do app Windows que já é portátil: entra por link, sem cópia. -->
+  <ItemGroup>
+    <Compile Include="..\YtMusic.App\Platform\Audio\StreamResolver.cs" Link="Shared\StreamResolver.cs" />
+    <!-- motor de som próprio: Deck, DSP (EQ, espacial, fone, audição, limitador), Automix e medidor, sem mudar nada -->
+    <Compile Include="..\YtMusic.App\Platform\Audio\Deck.cs" Link="Shared\Audio\Deck.cs" />
+    <Compile Include="..\YtMusic.App\Platform\Audio\MixLink.cs" Link="Shared\Audio\MixLink.cs" />
+    <Compile Include="..\YtMusic.App\Platform\Audio\LiveMeter.cs" Link="Shared\Audio\LiveMeter.cs" />
+    <Compile Include="..\YtMusic.App\Platform\Audio\TestTone.cs" Link="Shared\Audio\TestTone.cs" />
+    <Compile Include="..\YtMusic.App\Platform\Audio\AutoEqCatalog.cs" Link="Shared\Audio\AutoEqCatalog.cs" />
+    <Compile Include="..\YtMusic.App\Platform\Audio\Dsp\*.cs" Link="Shared\Audio\Dsp\%(Filename)%(Extension)" />
+    <Compile Include="..\YtMusic.App\Platform\Audio\Analysis\*.cs" Link="Shared\Audio\Analysis\%(Filename)%(Extension)" />
+    <Compile Include="..\YtMusic.App\Platform\NativeAudioPlayer.cs" Link="Shared\NativeAudioPlayer.cs" />
+    <Content Include="..\YtMusic.App\Assets\Logo.png" Link="Assets\Logo.png" />
+  </ItemGroup>
+</Project>

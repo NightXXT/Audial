@@ -14,7 +14,7 @@ public sealed class DemoPlayer : IPlayer, IDisposable
 
 	private TimeSpan _position;
 
-	public string Name => "SIMULADO (DEMO) — não toca áudio";
+	public string Name => YtMusic.Core.Localization.L.T("SIMULADO (DEMO) — não toca áudio");
 
 	public PlayerState State { get; private set; }
 

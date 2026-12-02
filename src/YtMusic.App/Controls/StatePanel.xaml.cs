@@ -115,7 +115,7 @@ public sealed partial class StatePanel : UserControl
 		RetryButton.Visibility = ((state != ViewState.Error) ? Visibility.Collapsed : Visibility.Visible);
 		Button signInButton = SignInButton;
 		flag = (uint)(state - 4) <= 1u;
-		signInButton.Visibility = ((!flag) ? Visibility.Collapsed : Visibility.Visible);
+		signInButton.Visibility = Visibility.Collapsed; // no Google sign-in for now (the OAuth app is still in test mode); the message says what to do
 	}
 
 	private void OnRetry(object sender, RoutedEventArgs e)

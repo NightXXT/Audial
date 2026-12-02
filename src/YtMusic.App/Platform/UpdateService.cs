@@ -1,33 +1,35 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Net.Http;
 using System.Reflection;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using YtMusic.Services.Updates;
 
 namespace YtMusic.App.Platform;
 
-public sealed record AppUpdate(Version Version, string Url, string Sha256);
-
 /// <summary>
-/// Looks for a newer installer in the GitHub releases of the project. The download only runs when
-/// its URL belongs to this repository and its hash matches the digest published by GitHub.
+/// Looks for a newer installer in the GitHub releases of the project. An installer only runs when its URL belongs to
+/// this repository, its hash matches the digest published by GitHub and it carries a signature made with the project's
+/// own key (see <see cref="UpdateRelease"/>), checked again right before it starts.
 /// </summary>
 public sealed class UpdateService
 {
 	private const string LatestRelease = "https://api.github.com/repos/NightXXT/Audial/releases/latest";
 
-	private const string DownloadPrefix = "https://github.com/NightXXT/Audial/releases/download/";
-
-	private const string InstallerName = "AudialSetup.exe";
+	private const long InstallerLimit = 512L * 1024 * 1024;
 
 	private static readonly HttpClient Http = CreateClient();
 
-	public Version CurrentVersion { get; } = Normalize(Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0));
+	private string? _verifiedPath;
+
+	private byte[]? _verifiedHash;
+
+	public Version CurrentVersion { get; } = UpdateRelease.Normalize(Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0));
 
 	public bool IsInstalled => File.Exists(Path.Combine(AppContext.BaseDirectory, "unins000.exe"));
 
@@ -41,13 +43,21 @@ public sealed class UpdateService
 		return httpClient;
 	}
 
-	private static Version Normalize(Version version)
-	{
-		return new Version(version.Major, version.Minor, Math.Max(version.Build, 0));
-	}
-
 	public async Task<AppUpdate?> CheckAsync(CancellationToken ct)
 	{
+		// the installer of the last update (~100 MB) stays in the temp folder after it ran: an update downloads its own
+		// copy again anyway, so whatever is there from an earlier run goes
+		try
+		{
+			string old = Path.Combine(Path.GetTempPath(), "Audial-update", UpdateRelease.InstallerName);
+			if (File.Exists(old) && DateTime.UtcNow - File.GetLastWriteTimeUtc(old) > TimeSpan.FromMinutes(10))
+			{
+				File.Delete(old);
+			}
+		}
+		catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+		{
+		}
 		using HttpResponseMessage response = await Http.GetAsync(LatestRelease, ct);
 		if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
 		{
@@ -55,49 +65,81 @@ public sealed class UpdateService
 		}
 		response.EnsureSuccessStatusCode();
 		using JsonDocument document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
-		JsonElement root = document.RootElement;
-		string tag = root.GetProperty("tag_name").GetString() ?? "";
-		if (!Version.TryParse(tag.TrimStart('v'), out Version? version) || Normalize(version) <= CurrentVersion)
-		{
-			return null;
-		}
-		foreach (JsonElement asset in root.GetProperty("assets").EnumerateArray())
-		{
-			string url = asset.GetProperty("browser_download_url").GetString() ?? "";
-			string digest = asset.TryGetProperty("digest", out JsonElement value) ? (value.GetString() ?? "") : "";
-			if (asset.GetProperty("name").GetString() == InstallerName && url.StartsWith(DownloadPrefix, StringComparison.Ordinal) && digest.StartsWith("sha256:", StringComparison.Ordinal))
-			{
-				return new AppUpdate(Normalize(version), url, digest.Substring("sha256:".Length));
-			}
-		}
-		return null;
+		return UpdateRelease.Parse(document.RootElement, CurrentVersion);
 	}
 
 	public async Task<string> DownloadAsync(AppUpdate update, CancellationToken ct)
 	{
+		string signature = await DownloadSignatureAsync(update.SignatureUrl, ct);
 		string folder = Path.Combine(Path.GetTempPath(), "Audial-update");
 		Directory.CreateDirectory(folder);
-		string path = Path.Combine(folder, InstallerName);
+		string path = Path.Combine(folder, UpdateRelease.InstallerName);
+		_verifiedPath = null;
+		_verifiedHash = null;
 		using (HttpResponseMessage response = await Http.GetAsync(update.Url, HttpCompletionOption.ResponseHeadersRead, ct))
 		{
 			response.EnsureSuccessStatusCode();
+			if (response.Content.Headers.ContentLength > InstallerLimit)
+			{
+				throw new InvalidDataException("O instalador publicado é grande demais.");
+			}
 			await using FileStream file = File.Create(path);
 			await response.Content.CopyToAsync(file, ct);
 		}
+		byte[] hash;
 		await using (FileStream file = File.OpenRead(path))
 		{
-			byte[] hash = await SHA256.HashDataAsync(file, ct);
-			if (string.Equals(Convert.ToHexString(hash), update.Sha256, StringComparison.OrdinalIgnoreCase))
-			{
-				return path;
-			}
+			hash = await SHA256.HashDataAsync(file, ct);
 		}
-		File.Delete(path);
-		throw new InvalidDataException("O instalador baixado não confere com o publicado.");
+		if (!string.Equals(Convert.ToHexString(hash), update.Sha256, StringComparison.OrdinalIgnoreCase) || !UpdateRelease.Verify(hash, update.Version, signature))
+		{
+			File.Delete(path);
+			throw new InvalidDataException("O instalador baixado não tem a assinatura do Audial.");
+		}
+		_verifiedPath = path;
+		_verifiedHash = hash;
+		return path;
 	}
 
+	private static async Task<string> DownloadSignatureAsync(string url, CancellationToken ct)
+	{
+		using HttpResponseMessage response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+		response.EnsureSuccessStatusCode();
+		await using Stream stream = await response.Content.ReadAsStreamAsync(ct);
+		byte[] buffer = new byte[UpdateRelease.SignatureFileLimit + 1];
+		int total = 0;
+		int read;
+		while (total < buffer.Length && (read = await stream.ReadAsync(buffer.AsMemory(total), ct)) > 0)
+		{
+			total += read;
+		}
+		if (total > UpdateRelease.SignatureFileLimit)
+		{
+			throw new InvalidDataException("A assinatura publicada não é válida.");
+		}
+		return Encoding.ASCII.GetString(buffer, 0, total);
+	}
+
+	/// <summary>
+	/// Starts the installer that <see cref="DownloadAsync"/> checked. The file waited in the temp folder while the dialog
+	/// was open, so it is hashed again and only runs if it is still the very file that was signed.
+	/// </summary>
 	public void StartInstaller(string path)
 	{
+		if (path != _verifiedPath || _verifiedHash == null)
+		{
+			throw new InvalidOperationException("Instalador não verificado.");
+		}
+		byte[] hash;
+		using (FileStream file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+		{
+			hash = SHA256.HashData(file);
+		}
+		if (!CryptographicOperations.FixedTimeEquals(hash, _verifiedHash))
+		{
+			File.Delete(path);
+			throw new InvalidDataException("O instalador mudou depois de baixado.");
+		}
 		Process.Start(new ProcessStartInfo(path, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /FORCECLOSEAPPLICATIONS /RESTARTAPP")
 		{
 			UseShellExecute = true

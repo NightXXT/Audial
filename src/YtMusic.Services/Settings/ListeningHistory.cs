@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using YtMusic.Core.Abstractions;
 using YtMusic.Core.Models;
 using YtMusic.Core.Playback;
 
@@ -32,16 +33,29 @@ public sealed class ListeningHistory : IDisposable
 		{
 		}
 		_playback.Player.StateChanged += OnStateChanged;
+		// the Automix moves on without the player ever leaving "Playing"
+		if (_playback.Player is IGaplessPlayer gapless)
+		{
+			gapless.AdvancedToUpcoming += OnAdvanced;
+		}
 	}
 
 	private void OnStateChanged(object? sender, PlayerState state)
 	{
-		if (state != PlayerState.Playing)
+		if (state == PlayerState.Playing)
 		{
-			return;
+			Remember(_playback.CurrentTrack);
 		}
-		Track track = _playback.CurrentTrack;
-		if ((object)track == null || track.IsDemo)
+	}
+
+	private void OnAdvanced(object? sender, Track track)
+	{
+		Remember(_playback.CurrentTrack ?? track);
+	}
+
+	private void Remember(Track? track)
+	{
+		if ((object?)track == null || track.IsDemo)
 		{
 			return;
 		}
@@ -59,5 +73,9 @@ public sealed class ListeningHistory : IDisposable
 	public void Dispose()
 	{
 		_playback.Player.StateChanged -= OnStateChanged;
+		if (_playback.Player is IGaplessPlayer gapless)
+		{
+			gapless.AdvancedToUpcoming -= OnAdvanced;
+		}
 	}
 }

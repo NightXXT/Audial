@@ -14,6 +14,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using YtMusic.Core.Abstractions;
 using YtMusic.Core.Models;
+using YtMusic.Core.Localization;
 
 namespace YtMusic.Services.Auth;
 
@@ -290,7 +291,7 @@ public sealed class GoogleOAuthProvider : IAuthProvider
 
 	private static async Task RespondAsync(HttpListenerContext context, bool ok)
 	{
-		string s = (ok ? "<html><body style=\"font-family:sans-serif;background:#111;color:#eee;text-align:center;padding-top:20vh\"><h2>Login concluído</h2><p>Você já pode fechar esta aba e voltar ao aplicativo.</p></body></html>" : "<html><body style=\"font-family:sans-serif;background:#111;color:#eee;text-align:center;padding-top:20vh\"><h2>Login não concluído</h2><p>Volte ao aplicativo e tente novamente.</p></body></html>");
+		string s = (ok ? L.T("<html><body style=\"font-family:sans-serif;background:#111;color:#eee;text-align:center;padding-top:20vh\"><h2>Login concluído</h2><p>Você já pode fechar esta aba e voltar ao aplicativo.</p></body></html>") : L.T("<html><body style=\"font-family:sans-serif;background:#111;color:#eee;text-align:center;padding-top:20vh\"><h2>Login não concluído</h2><p>Volte ao aplicativo e tente novamente.</p></body></html>"));
 		byte[] bytes = Encoding.UTF8.GetBytes(s);
 		context.Response.ContentType = "text/html; charset=utf-8";
 		context.Response.ContentLength64 = bytes.Length;

@@ -16,7 +16,7 @@
 
     <!-- Estrutura da janela -->
     <x:Double x:Key="Size.SidePanel.Width">240</x:Double>       <!-- antes 296 -->
-    <x:Double x:Key="Size.PlayerBar.Height">88</x:Double>       <!-- antes 104 (se cortar algo, volte para 104) -->
+    <x:Double x:Key="Size.PlayerBar.Height">96</x:Double>       <!-- antes 104 (se cortar algo, volte para 104) -->
 
     <!-- Capas -->
     <x:Double x:Key="Size.Artwork.Row">40</x:Double>            <!-- antes 44 -->

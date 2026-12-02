@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using YtMusic.Core.Abstractions;
 using YtMusic.Core.Models;
 using YtMusic.Core.Playback;
+using YtMusic.Core.Localization;
 
 namespace YtMusic.Presentation.ViewModels;
 
@@ -34,13 +35,37 @@ public sealed class PlayerViewModel : ObservableObject
 
 	public IAsyncRelayCommand PreviousCommand { get; }
 
+	public IRelayCommand ShuffleCommand { get; }
+
+	/// <summary>Cycles repeat: off, the queue, the current track.</summary>
+	public IRelayCommand RepeatCommand { get; }
+
+	public bool IsShuffleOn => _playback.Shuffle;
+
+	public bool IsRepeatOn => _playback.Repeat != RepeatMode.Off;
+
+	/// <summary>Segoe Fluent icon: "repeat" or "repeat one" (with the 1).</summary>
+	public string RepeatGlyph => _playback.Repeat == RepeatMode.One ? "" : "";
+
+	/// <summary>Shuffle with suggestions mixed in ("Aleatório esperto").</summary>
+	public bool IsSmartShuffleOn => _playback.Shuffle && _playback.SmartShuffle;
+
+	public string ShuffleLabel => !_playback.Shuffle ? L.T("Ordem aleatória: desligada") : (_playback.SmartShuffle ? L.T("Aleatório esperto: com sugestões") : L.T("Ordem aleatória: ligada"));
+
+	public string RepeatLabel => _playback.Repeat switch
+	{
+		RepeatMode.All => L.T("Repetir: fila"),
+		RepeatMode.One => L.T("Repetir: esta música"),
+		_ => L.T("Repetir: desligado")
+	};
+
 	public PlaybackCoordinator Playback => _playback;
 
 	public Track? CurrentTrack => _playback.CurrentTrack;
 
 	public bool HasTrack => (object)CurrentTrack != null;
 
-	public string Title => CurrentTrack?.Title ?? "Nada tocando";
+	public string Title => CurrentTrack?.Title ?? L.T("Nada tocando");
 
 	public string Artist => CurrentTrack?.Artist ?? "";
 
@@ -49,6 +74,17 @@ public sealed class PlayerViewModel : ObservableObject
 	public string? ArtworkUrl => CurrentTrack?.ArtworkUrl;
 
 	public bool IsDemoTrack => CurrentTrack?.IsDemo ?? false;
+
+	/// <summary>Where the queue came from.</summary>
+	public PlaySource? Source => _playback.Source;
+
+	public bool HasSource => _playback.Source != null && HasTrack;
+
+	/// <summary>"Tocando da playlist Músicas pra estudar" (player bar).</summary>
+	public string SourceText => _playback.Source is PlaySource s ? L.T("Tocando ") + s.Phrase : "";
+
+	/// <summary>"TOCANDO DA PLAYLIST MÚSICAS PRA ESTUDAR" or "TOCANDO AGORA" (Tocando agora).</summary>
+	public string SourceKicker => _playback.Source is PlaySource s ? (L.T("Tocando ") + s.Phrase).ToUpperInvariant() : L.T("TOCANDO AGORA");
 
 	public PlayerState State => _state;
 
@@ -80,9 +116,7 @@ public sealed class PlayerViewModel : ObservableObject
 		{
 			if (SetProperty(ref _positionSeconds, value, "PositionSeconds"))
 			{
-				OnPropertyChanged("PositionText");
-				OnPropertyChanged("ElapsedText");
-				OnPropertyChanged("DurationText");
+				RaiseTimeTexts();
 				if (!_updatingFromPlayer)
 				{
 					_playback.SeekAsync(TimeSpan.FromSeconds(value));
@@ -104,7 +138,7 @@ public sealed class PlayerViewModel : ObservableObject
 			{
 				_volume = num;
 				_settings.Volume = num;
-				OnPropertyChanged("Volume");
+				OnPropertyChanged(L.T("Volume"));
 				_playback.SetVolumeAsync(num);
 			}
 		}
@@ -137,9 +171,74 @@ public sealed class PlayerViewModel : ObservableObject
 		PlayPauseCommand = new AsyncRelayCommand(_playback.TogglePlayPauseAsync);
 		NextCommand = new AsyncRelayCommand(_playback.NextAsync);
 		PreviousCommand = new AsyncRelayCommand(_playback.PreviousAsync);
+		_playback.SmartShuffle = settings.SmartShuffleEnabled;
+		_playback.Shuffle = settings.ShuffleEnabled;
+		_playback.Repeat = settings.RepeatMode switch
+		{
+			"all" => RepeatMode.All,
+			"one" => RepeatMode.One,
+			_ => RepeatMode.Off
+		};
+		ShuffleCommand = new RelayCommand(delegate
+		{
+			// off → shuffle → smart shuffle (with suggestions) → off
+			if (!_playback.Shuffle)
+			{
+				_playback.SmartShuffle = false;
+				_playback.Shuffle = true;
+			}
+			else if (!_playback.SmartShuffle)
+			{
+				_playback.SmartShuffle = true;
+			}
+			else
+			{
+				_playback.SmartShuffle = false;
+				_playback.Shuffle = false;
+			}
+		});
+		RepeatCommand = new RelayCommand(delegate
+		{
+			_playback.Repeat = _playback.Repeat switch
+			{
+				RepeatMode.Off => RepeatMode.All,
+				RepeatMode.All => RepeatMode.One,
+				_ => RepeatMode.Off
+			};
+		});
+		_playback.ModesChanged += delegate
+		{
+			_settings.ShuffleEnabled = _playback.Shuffle;
+			_settings.SmartShuffleEnabled = _playback.SmartShuffle;
+			_settings.RepeatMode = _playback.Repeat switch
+			{
+				RepeatMode.All => "all",
+				RepeatMode.One => "one",
+				_ => "off"
+			};
+			_ui.Post(delegate
+			{
+				OnPropertyChanged("IsShuffleOn");
+				OnPropertyChanged("IsSmartShuffleOn");
+				OnPropertyChanged("IsRepeatOn");
+				OnPropertyChanged("RepeatGlyph");
+				OnPropertyChanged("ShuffleLabel");
+				OnPropertyChanged("RepeatLabel");
+			});
+		};
 		_playback.CurrentTrackChanged += delegate
 		{
 			_ui.Post(RefreshTrack);
+		};
+		_playback.SourceChanged += delegate
+		{
+			_ui.Post(delegate
+			{
+				OnPropertyChanged(nameof(Source));
+				OnPropertyChanged(nameof(HasSource));
+				OnPropertyChanged(nameof(SourceText));
+				OnPropertyChanged(nameof(SourceKicker));
+			});
 		};
 		_playback.PlaybackError += delegate(object? _, string msg)
 		{
@@ -186,6 +285,9 @@ public sealed class PlayerViewModel : ObservableObject
 		}
 	}
 
+	/// <summary>True while the user holds a progress bar: the bar stops following the player until the seek lands.</summary>
+	public bool IsSeeking => _isSeeking;
+
 	public static string Format(TimeSpan t)
 	{
 		if (!(t.TotalHours >= 1.0))
@@ -200,6 +302,7 @@ public sealed class PlayerViewModel : ObservableObject
 		_isSeeking = false;
 		OnPropertyChanged("CurrentTrack");
 		OnPropertyChanged("HasTrack");
+		OnPropertyChanged(nameof(HasSource));
 		OnPropertyChanged("Title");
 		OnPropertyChanged("Artist");
 		OnPropertyChanged("Album");
@@ -220,13 +323,31 @@ public sealed class PlayerViewModel : ObservableObject
 			double totalSeconds = _playback.Player.Duration.TotalSeconds;
 			DurationSeconds = ((totalSeconds > 0.0) ? totalSeconds : (CurrentTrack?.Duration?.TotalSeconds).GetValueOrDefault(1.0));
 			PositionSeconds = Math.Min(_playback.Player.Position.TotalSeconds, DurationSeconds);
-			OnPropertyChanged("PositionText");
-				OnPropertyChanged("ElapsedText");
-				OnPropertyChanged("DurationText");
+			RaiseTimeTexts();
 		}
 		finally
 		{
 			_updatingFromPlayer = false;
 		}
+	}
+
+	private string? _lastElapsed;
+
+	private string? _lastDuration;
+
+	/// <summary>The time labels change once a second, not on every position report: only then are they redrawn.</summary>
+	private void RaiseTimeTexts()
+	{
+		string elapsed = ElapsedText;
+		string duration = DurationText;
+		if (elapsed == _lastElapsed && duration == _lastDuration)
+		{
+			return;
+		}
+		_lastElapsed = elapsed;
+		_lastDuration = duration;
+		OnPropertyChanged("PositionText");
+		OnPropertyChanged("ElapsedText");
+		OnPropertyChanged("DurationText");
 	}
 }

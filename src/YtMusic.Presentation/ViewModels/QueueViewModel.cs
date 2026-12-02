@@ -1,10 +1,14 @@
+using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using YtMusic.Core.Abstractions;
 using YtMusic.Core.Models;
 using YtMusic.Core.Playback;
+using YtMusic.Core.Localization;
 
 namespace YtMusic.Presentation.ViewModels;
 
@@ -34,7 +38,7 @@ public sealed class QueueViewModel : ObservableObject
 
 	public bool HasCurrent => (object)Current != null;
 
-	public string Position => $"Faixa {_playback.Queue.CurrentIndex + 1:00} de {Items.Count}";
+	public string Position => L.F("Faixa {0:00} de {1}", _playback.Queue.CurrentIndex + 1, Items.Count);
 
 	public string Summary
 	{
@@ -42,9 +46,9 @@ public sealed class QueueViewModel : ObservableObject
 		{
 			if (Items.Count == 0)
 			{
-				return "Nenhuma faixa preparada";
+				return L.T("Nenhuma faixa preparada");
 			}
-			return (Items.Count == 1) ? "1 faixa preparada" : $"{Items.Count} faixas preparadas";
+			return (Items.Count == 1) ? L.T("1 faixa preparada") : L.F("{0} faixas preparadas", Items.Count);
 		}
 	}
 
@@ -64,15 +68,18 @@ public sealed class QueueViewModel : ObservableObject
 
 	private void Refresh()
 	{
-		Items.Clear();
-		foreach (Track item in _playback.Queue.Items)
+		List<Track> all = _playback.Queue.Items.ToList();
+		List<Track> upNext = all.Skip(Math.Max(0, _playback.Queue.CurrentIndex + 1)).ToList();
+		// The lists change only where they differ, never with a Clear: a Clear ("reset") reaching the "A seguir" list
+		// of a page that is not on screen made WinUI throw "Erro não especificado", and the skip to the next track
+		// stopped half way. A failed list update must never stop the playback, so it is only left for the next one.
+		try
 		{
-			Items.Add(item);
+			Sync(Items, all);
+			Sync(UpNext, upNext);
 		}
-		UpNext.Clear();
-		for (int i = _playback.Queue.CurrentIndex + 1; i < Items.Count; i++)
+		catch (System.Runtime.InteropServices.COMException)
 		{
-			UpNext.Add(Items[i]);
 		}
 		OnPropertyChanged("IsEmpty");
 		OnPropertyChanged("CurrentTitle");
@@ -80,5 +87,51 @@ public sealed class QueueViewModel : ObservableObject
 		OnPropertyChanged("HasCurrent");
 		OnPropertyChanged("Position");
 		OnPropertyChanged("Summary");
+	}
+
+	/// <summary>Turns the list into the target with the fewest changes: what moved off the top goes, the rest is
+	/// kept where it matches and only the end changes.</summary>
+	private static void Sync(ObservableCollection<Track> list, List<Track> target)
+	{
+		// the usual change after a skip: one or a few tracks left the top
+		if (target.Count > 0)
+		{
+			for (int k = 1; k <= 3 && k < list.Count; k++)
+			{
+				if ((object)list[k] == target[0])
+				{
+					for (int r = 0; r < k; r++)
+					{
+						list.RemoveAt(0);
+					}
+					break;
+				}
+			}
+		}
+		int same = 0;
+		while (same < list.Count && same < target.Count && (object)list[same] == target[same])
+		{
+			same++;
+		}
+		// a whole new list (another playlist): one reset is lighter than hundreds of removals; if WinUI refuses the
+		// reset, the items are already gone from the list and the page simply catches up on its next update
+		if (same == 0 && list.Count > 40)
+		{
+			try
+			{
+				list.Clear();
+			}
+			catch (System.Runtime.InteropServices.COMException)
+			{
+			}
+		}
+		while (list.Count > same)
+		{
+			list.RemoveAt(list.Count - 1);
+		}
+		for (int i = same; i < target.Count; i++)
+		{
+			list.Add(target[i]);
+		}
 	}
 }

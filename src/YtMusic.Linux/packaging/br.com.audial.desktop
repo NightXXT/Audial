@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Audial
+GenericName=Player de música
+Comment=Ouça música com o motor de som do Audial
+Exec=audial %U
+Icon=br.com.audial
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=música;musica;player;youtube;
+StartupNotify=true

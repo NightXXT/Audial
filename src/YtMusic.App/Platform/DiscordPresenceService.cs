@@ -5,6 +5,8 @@ using DiscordRPC;
 using YtMusic.Core.Abstractions;
 using YtMusic.Core.Models;
 using YtMusic.Core.Playback;
+using YtMusic.Services.Together;
+using YtMusic.Core.Localization;
 
 namespace YtMusic.App.Platform;
 
@@ -14,7 +16,7 @@ public sealed class DiscordPresenceService : IDisposable
 
 	private const string LogoUrl = "https://raw.githubusercontent.com/NightXXT/Audial/main/docs/logo.png";
 
-	private const string SiteUrl = "https://audial-site-nine.vercel.app/";
+	private const string SiteUrl = "https://audial.com.br/";
 
 	private const int ImageKeyLimit = 256;
 
@@ -38,11 +40,28 @@ public sealed class DiscordPresenceService : IDisposable
 
 	private bool _disposed;
 
-	public DiscordPresenceService(AppSettings settings, PlaybackCoordinator playback, IUiDispatcher dispatcher)
+	private readonly ListenRoom _room;
+
+	/// <summary>The room as the presence last showed it (code and size), so other room news do not resend it.</summary>
+	private string? _roomShown;
+
+	public DiscordPresenceService(AppSettings settings, PlaybackCoordinator playback, IUiDispatcher dispatcher, ListenRoom room)
 	{
 		_settings = settings;
 		_playback = playback;
 		_dispatcher = dispatcher;
+		_room = room;
+		_room.Changed += delegate
+		{
+			_dispatcher.Post(delegate
+			{
+				string? key = RoomKey();
+				if (key != _roomShown)
+				{
+					RefreshPresence();
+				}
+			});
+		};
 		_playback.CurrentTrackChanged += OnPlaybackChanged;
 		_playback.Player.StateChanged += OnPlaybackStateChanged;
 		_playback.Player.PositionChanged += OnPositionChanged;
@@ -59,6 +78,8 @@ public sealed class DiscordPresenceService : IDisposable
 		{
 			text = DefaultApplicationId;
 		}
+		// with the room's code on Discord ("Juntar-se"), whoever arrives asks first
+		_room.AskBeforeJoin = _settings.DiscordPresenceEnabled;
 		if (!_settings.DiscordPresenceEnabled || !text.All(char.IsAsciiDigit))
 		{
 			ReleaseClient();
@@ -142,13 +163,14 @@ public sealed class DiscordPresenceService : IDisposable
 			timestamps = new Timestamps(dateTime, dateTime + timeSpan);
 			startedAt = dateTime;
 		}
-		string album = Clean(currentTrack.Album, 128);
+		// a file on this PC shows only its title and artist (no album, and its cover never leaves: see Artwork)
+		string album = currentTrack.IsLocal ? "" : Clean(currentTrack.Album, 128);
 		try
 		{
 			_client.SetPresence(new RichPresence
 			{
 				Details = text,
-				State = ((text2.Length == 0) ? "YouTube Music" : text2),
+				State = ((text2.Length == 0) ? "Audial" : text2),
 				Timestamps = timestamps,
 				Assets = new Assets
 				{
@@ -157,9 +179,11 @@ public sealed class DiscordPresenceService : IDisposable
 					SmallImageKey = LogoUrl,
 					SmallImageText = "Audial"
 				},
-				Buttons = Buttons(currentTrack)
+				Party = RoomParty(),
+				Buttons = Buttons()
 			}.WithType(ActivityType.Listening).WithStatusDisplay(StatusDisplayType.Details));
 			_shown = true;
+			_roomShown = RoomKey();
 			_startedAt = startedAt;
 		}
 		catch (Exception ex) when (!(ex is OutOfMemoryException))
@@ -170,39 +194,68 @@ public sealed class DiscordPresenceService : IDisposable
 	private static string Artwork(Track track)
 	{
 		string? url = track.ArtworkUrl;
-		if (url == null || !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || Encoding.UTF8.GetByteCount(url) > ImageKeyLimit)
+		if (!ArtworkHosts.IsAllowed(url) || ArtworkHosts.IsVideoFrame(url) || Encoding.UTF8.GetByteCount(url!) > ImageKeyLimit)
 		{
 			return LogoUrl;
 		}
 		return url;
 	}
 
-	private static DiscordRPC.Button[] Buttons(Track track)
+	/// <summary>The room this PC hosts, as shown on Discord: its code and how many are in it (null: no room to join).</summary>
+	private string? RoomKey() => _room.Role == RoomRole.Host && _room.Code != null ? _room.Code + "|" + _room.Members.Count : null;
+
+	/// <summary>"2 de 8" under the song while hosting a room. The party id is a hash, not the code.</summary>
+	private Party? RoomParty()
 	{
-		DiscordRPC.Button download = new DiscordRPC.Button
+		if (_room.Role != RoomRole.Host || _room.Code == null)
 		{
-			Label = "Conhecer o Audial",
+			return null;
+		}
+		string id = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes("audial-room:" + _room.Code))).Substring(0, 32);
+		return new Party
+		{
+			ID = id,
+			Size = Math.Max(1, _room.Members.Count),
+			Max = ListenRoom.MaxGuests + 1,
+			Privacy = Party.PrivacySetting.Private
+		};
+	}
+
+	/// <summary>
+	/// "Juntar-se" while hosting a room (a page of the site that opens the room in Audial, or tells who has no Audial
+	/// what it is), and "Conhecer o Audial" always.
+	/// </summary>
+	private DiscordRPC.Button[] Buttons()
+	{
+		DiscordRPC.Button about = new DiscordRPC.Button
+		{
+			Label = L.T("Conhecer o Audial"),
 			Url = SiteUrl
 		};
-		string listen = "https://music.youtube.com/watch?v=" + Uri.EscapeDataString(track.Id);
-		if (listen.Length > ButtonUrlLimit)
+		if (_room.Role != RoomRole.Host || _room.Code == null)
 		{
-			return new DiscordRPC.Button[1] { download };
+			return new DiscordRPC.Button[1] { about };
+		}
+		string join = SiteUrl + "juntar?sala=" + Uri.EscapeDataString(_room.Code);
+		if (join.Length > ButtonUrlLimit)
+		{
+			return new DiscordRPC.Button[1] { about };
 		}
 		return new DiscordRPC.Button[2]
 		{
 			new DiscordRPC.Button
 			{
-				Label = "Ouvir no YouTube Music",
-				Url = listen
+				Label = L.T("Juntar-se"),
+				Url = join
 			},
-			download
+			about
 		};
 	}
 
 	private void ClearPresence()
 	{
 		_shown = false;
+		_roomShown = null;
 		_startedAt = null;
 		try
 		{
@@ -219,6 +272,7 @@ public sealed class DiscordPresenceService : IDisposable
 		_client = null;
 		_clientId = null;
 		_shown = false;
+		_roomShown = null;
 		_startedAt = null;
 		if (client == null)
 		{

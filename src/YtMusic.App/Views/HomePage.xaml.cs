@@ -15,11 +15,13 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 using WinRT;
 using YtMusic.App.Platform;
+using YtMusic.App.Platform.Recommendations;
 using YtMusic.Core.Abstractions;
 using YtMusic.Core.Models;
 using YtMusic.Core.Playback;
 using YtMusic.Presentation.ViewModels;
 using YtMusic.Services.Settings;
+using YtMusic.Core.Localization;
 
 namespace YtMusic.App.Views;
 public sealed partial class HomePage : Page, IReloadablePage
@@ -66,6 +68,9 @@ public sealed partial class HomePage : Page, IReloadablePage
 
 	public ObservableCollection<HomeCard> Quick { get; } = new ObservableCollection<HomeCard>();
 
+	/// <summary>Descobertas da semana and the Mixes do dia, made on this PC.</summary>
+	public ObservableCollection<HomeCard> ForYou { get; } = new ObservableCollection<HomeCard>();
+
 
 	public string Greeting
 	{
@@ -74,9 +79,9 @@ public sealed partial class HomePage : Page, IReloadablePage
 			int hour = DateTime.Now.Hour;
 			if (hour >= 5 && hour < 12)
 			{
-				return "Bom dia";
+				return L.T("Bom dia");
 			}
-			return (hour >= 12 && hour < 18) ? "Boa tarde" : "Boa noite";
+			return (hour >= 12 && hour < 18) ? L.T("Boa tarde") : L.T("Boa noite");
 		}
 	}
 
@@ -92,11 +97,11 @@ public sealed partial class HomePage : Page, IReloadablePage
 			{
 				if (!_shell.IsPublicMusic)
 				{
-					return "Da sua página inicial do YouTube Music";
+					return L.T("Feito para você");
 				}
-				return "Sugestões públicas do YouTube Music";
+				return L.T("Em alta agora");
 			}
-			return "Demonstração com dados fictícios";
+			return L.T("Demonstração com dados fictícios");
 		}
 	}
 
@@ -115,7 +120,10 @@ public sealed partial class HomePage : Page, IReloadablePage
 		}
 		finally
 		{
-			_initialLoad.TrySetResult();
+			if (_initialLoad.TrySetResult())
+			{
+				App.Diagnose("Home loaded");
+			}
 		}
 	}
 
@@ -133,6 +141,8 @@ public sealed partial class HomePage : Page, IReloadablePage
 		Featured.Clear();
 		Quick.Clear();
 		Albums.Clear();
+		ForYou.Clear();
+		_upgrading.Clear();
 		LoadMessage.Text = "";
 		LoadMessage.Visibility = Visibility.Collapsed;
 		if (_shell.IsDemo)
@@ -142,33 +152,37 @@ public sealed partial class HomePage : Page, IReloadablePage
 		}
 		foreach (Track item in _history.Items.Take(6))
 		{
-			Recent.Add(new HomeCard(item.Id, item.Title, item.Artist, "Ouvido neste computador", item.ArtworkUrl, item));
+			Recent.Add(new HomeCard(item.Id, item.Title, item.Artist, L.T("Ouvido neste computador"), item.ArtworkUrl, item));
 		}
 		EmptyHistory.Visibility = ((Recent.Count != 0) ? Visibility.Collapsed : Visibility.Visible);
+		ShowForYou();
+		_ = RefreshForYouAsync(ct);
 		Busy.IsActive = true;
 		Busy.Visibility = Visibility.Visible;
 		try
 		{
 			ILibraryProvider library = App.GetService<ILibraryProvider>();
-			IReadOnlyList<PlaylistSummary> readOnlyList = ((!(library is IMusicLibraryProvider musicLibraryProvider)) ? (await library.GetPlaylistsAsync(null, ct)).Items : (await musicLibraryProvider.GetHomeAsync(null, ct)).Items);
-			IReadOnlyList<PlaylistSummary> source = readOnlyList;
-			foreach (PlaylistSummary item2 in source.Where((PlaylistSummary x) => !x.Id.StartsWith("MP")).Take(12))
+			List<PlaylistSummary> source = await LoadPoolAsync(library, ct);
+			// a different selection every time the home opens: the pool is the first two pages of recommendations,
+			// shuffled, so the same handful of mixes doesn't sit on top forever
+			foreach (PlaylistSummary item2 in Shuffle(source.Where((PlaylistSummary x) => !x.Id.StartsWith("MP"))).Take(12))
 			{
-				AddMix(new HomeCard(item2.Id, item2.Title, "YouTube Music", "Mix e playlist", item2.ArtworkUrl));
+				AddMix(new HomeCard(item2.Id, item2.Title, L.T("Em alta"), L.T("Playlist em alta"), KnownCovers.TryGetValue(item2.Id, out string? known) ? known : UiHelpers.MixCoverUrl(item2.Id)));
 			}
-			PlaylistSummary[] array = source.Where((PlaylistSummary x) => x.Id.StartsWith("MP")).Take(8).ToArray();
-			if (array.Length == 0)
+			List<PlaylistSummary> albums = source.Where((PlaylistSummary x) => x.Id.StartsWith("MP")).ToList();
+			if (albums.Count < 8)
 			{
-				array = (await library.SearchAsync("álbuns populares", SearchKind.Albums, ct)).Playlists.Take(8).ToArray();
+				string query = AlbumQueries[Random.Shared.Next(AlbumQueries.Length)];
+				albums.AddRange((await library.SearchAsync(query, SearchKind.Albums, ct)).Playlists.Where((PlaylistSummary a) => albums.All((PlaylistSummary b) => b.Id != a.Id)));
 			}
-			PlaylistSummary[] array2 = array;
+			PlaylistSummary[] array2 = Shuffle(albums).Take(8).ToArray();
 			foreach (PlaylistSummary playlistSummary in array2)
 			{
-				Albums.Add(new HomeCard(playlistSummary.Id, playlistSummary.Title, "YouTube Music", "Álbum", playlistSummary.ArtworkUrl));
+				Albums.Add(new HomeCard(playlistSummary.Id, playlistSummary.Title, L.T("Em alta"), L.T("Álbum"), playlistSummary.ArtworkUrl));
 			}
 			if (Featured.Count == 0 && Albums.Count == 0)
 			{
-				LoadMessage.Text = "Nenhuma recomendação disponível agora. Explore a busca para escolher uma música.";
+				LoadMessage.Text = L.T("Nenhuma recomendação disponível agora. Explore a busca para escolher uma música.");
 			}
 		}
 		catch (OperationCanceledException)
@@ -178,7 +192,7 @@ public sealed partial class HomePage : Page, IReloadablePage
 		{
 			if (!ct.IsCancellationRequested)
 			{
-				LoadMessage.Text = "Não foi possível carregar as recomendações. Tente novamente pela busca.";
+				LoadMessage.Text = L.T("Não foi possível carregar as recomendações. Tente novamente pela busca.");
 			}
 		}
 		finally
@@ -189,6 +203,125 @@ public sealed partial class HomePage : Page, IReloadablePage
 				Busy.Visibility = Visibility.Collapsed;
 				LoadMessage.Visibility = ((LoadMessage.Text.Length <= 0) ? Visibility.Collapsed : Visibility.Visible);
 			}
+		}
+	}
+
+	/// <summary>When the recommendations have few albums, one of these searches (picked at random) fills the shelf.</summary>
+	private static readonly string[] AlbumQueries = new string[8]
+	{
+		L.T("álbuns populares"), L.T("lançamentos da semana"), L.T("álbuns brasileiros em alta"), L.T("pop internacional álbum"),
+		L.T("rap nacional álbum"), L.T("rock álbum clássico"), L.T("eletrônica álbum"), L.T("sertanejo álbum")
+	};
+
+	/// <summary>The first page of recommendations and, when there is one, the second: a bigger pool to pick from.</summary>
+	private static async Task<List<PlaylistSummary>> LoadPoolAsync(ILibraryProvider library, CancellationToken ct)
+	{
+		if (!(library is IMusicLibraryProvider music))
+		{
+			return (await library.GetPlaylistsAsync(null, ct)).Items.ToList();
+		}
+		Page<PlaylistSummary> first = await music.GetHomeAsync(null, ct);
+		List<PlaylistSummary> pool = first.Items.ToList();
+		if (!string.IsNullOrEmpty(first.NextPageToken))
+		{
+			try
+			{
+				foreach (PlaylistSummary item in (await music.GetHomeAsync(first.NextPageToken, ct)).Items)
+				{
+					if (pool.All((PlaylistSummary p) => p.Id != item.Id))
+					{
+						pool.Add(item);
+					}
+				}
+			}
+			catch (Exception ex) when (!(ex is OperationCanceledException) && !(ex is OutOfMemoryException))
+			{
+				// the second page is a bonus: the first one is enough
+			}
+		}
+		return pool;
+	}
+
+	private static List<T> Shuffle<T>(IEnumerable<T> items)
+	{
+		List<T> list = items.ToList();
+		for (int i = list.Count - 1; i > 0; i--)
+		{
+			int j = Random.Shared.Next(i + 1);
+			(list[i], list[j]) = (list[j], list[i]);
+		}
+		return list;
+	}
+
+	// the mosaic of each catalogue mix seen in this run of the app, so coming back to the Home shows it at once
+	private static readonly Dictionary<string, string> KnownCovers = new Dictionary<string, string>();
+
+	// the songs of at most two mixes are fetched at a time
+	private static readonly SemaphoreSlim MixGate = new SemaphoreSlim(2, 2);
+
+	// mixes whose mosaic is being made in this load of the page
+	private readonly HashSet<string> _upgrading = new HashSet<string>();
+
+	/// <summary>A mix card came on screen: it shows Audial's cover until the mosaic of its albums is ready.</summary>
+	private void OnMixPrepared(ItemsRepeater sender, ItemsRepeaterElementPreparedEventArgs args)
+	{
+		if (sender.ItemsSourceView?.GetAt(args.Index) is HomeCard card)
+		{
+			UpgradeCover(card);
+		}
+	}
+
+	private async void UpgradeCover(HomeCard card)
+	{
+		if (_shell.IsDemo || card.Artwork == null || !card.Artwork.StartsWith("audial-cover://", StringComparison.Ordinal) || !_upgrading.Add(card.Id))
+		{
+			return;
+		}
+		CancellationToken ct = _load?.Token ?? CancellationToken.None;
+		try
+		{
+			IReadOnlyList<Track> tracks;
+			bool generated = card.Id.StartsWith("audial:", StringComparison.Ordinal);
+			if (generated)
+			{
+				tracks = App.GetService<Recommender>().Get(card.Id) ?? Array.Empty<Track>();
+			}
+			else
+			{
+				await MixGate.WaitAsync(ct);
+				try
+				{
+					tracks = (await App.GetService<ILibraryProvider>().GetPlaylistTracksAsync(card.Id, null, ct)).Items;
+				}
+				finally
+				{
+					MixGate.Release();
+				}
+			}
+			string? cover = await MosaicCovers.GetAsync(card.Id, MosaicCovers.Pick(tracks));
+			if (cover == null || ct.IsCancellationRequested)
+			{
+				return;
+			}
+			if (!generated)
+			{
+				KnownCovers[card.Id] = cover;
+			}
+			foreach (ObservableCollection<HomeCard> list in new[] { Featured, Quick, ForYou })
+			{
+				int index = list.IndexOf(card);
+				if (index >= 0)
+				{
+					list[index] = new HomeCard(card.Id, card.Title, card.Subtitle, card.Detail, cover, card.Track);
+				}
+			}
+		}
+		catch (OperationCanceledException)
+		{
+		}
+		catch (Exception ex) when (!(ex is OutOfMemoryException))
+		{
+			App.Diagnose("Mix cover failed: " + ex.GetType().Name);
 		}
 	}
 
@@ -209,19 +342,19 @@ public sealed partial class HomePage : Page, IReloadablePage
 		for (int i = 0; i < 6; i++)
 		{
 			Track track = new Track($"demo-ref-{i}", array[i], array2[i], null, TimeSpan.FromSeconds(225.0), Art(i + 1), IsDemo: true);
-			Recent.Add(new HomeCard(track.Id, track.Title, track.Artist, "Demonstração", track.ArtworkUrl, track));
+			Recent.Add(new HomeCard(track.Id, track.Title, track.Artist, L.T("Demonstração"), track.ArtworkUrl, track));
 		}
-		string[] array3 = new string[5] { "Meu Supermix", "Mix de Descobertas", "Mix de Energia", "Mix Acústico", "Nostalgia 2010s" };
-		string[] array4 = new string[5] { "Solaris Drift, Cyber Chill, Clara Mendes e mais", "Faixas inéditas para descobrir", "Synthwave, Electro e Basslines intensos", "Sessões desplugadas, folk e timbres orgânicos", "Os maiores sucessos que marcaram uma década" };
+		string[] array3 = new string[5] { L.T("Meu Supermix"), L.T("Mix de Descobertas"), L.T("Mix de Energia"), L.T("Mix Acústico"), "Nostalgia 2010s" };
+		string[] array4 = new string[5] { L.T("Solaris Drift, Cyber Chill, Clara Mendes e mais"), L.T("Faixas inéditas para descobrir"), L.T("Synthwave, Electro e Basslines intensos"), L.T("Sessões desplugadas, folk e timbres orgânicos"), L.T("Os maiores sucessos que marcaram uma década") };
 		for (int j = 0; j < 5; j++)
 		{
-			AddMix(new HomeCard($"demo-mix-{j}", array3[j], array4[j], "Demonstração", Art(j + 7)));
+			AddMix(new HomeCard($"demo-mix-{j}", array3[j], array4[j], L.T("Demonstração"), Art(j + 7)));
 		}
 		string[] array5 = new string[4] { "Chroma Dreams", "Atmospheres & Glass", "Urban Solitude", "Veloce" };
 		string[] array6 = new string[4] { "Kaelen Brooks", "The Ambient Collective", "Sarah Jenkins", "Hyperdrive" };
 		for (int k = 0; k < 4; k++)
 		{
-			Albums.Add(new HomeCard($"demo-album-{k}", array5[k], array6[k], "Álbum de demonstração", Art(k + 12)));
+			Albums.Add(new HomeCard($"demo-album-{k}", array5[k], array6[k], L.T("Álbum de demonstração"), Art(k + 12)));
 		}
 	}
 
@@ -233,22 +366,22 @@ public sealed partial class HomePage : Page, IReloadablePage
 		}
 		if (_shell.IsDemo)
 		{
-			_shell.StatusMessage = "Este mix faz parte da demonstração visual e não contém áudio.";
+			_shell.StatusMessage = L.T("Este mix faz parte da demonstração visual e não contém áudio.");
 			return;
 		}
 		try
 		{
-			IReadOnlyList<Track> items = (await App.GetService<ILibraryProvider>().GetPlaylistTracksAsync(tag.Id, null, CancellationToken.None)).Items;
+			IReadOnlyList<Track> items = tag.Id.StartsWith("audial:", StringComparison.Ordinal) ? (App.GetService<Recommender>().Get(tag.Id) ?? Array.Empty<Track>()) : (await App.GetService<ILibraryProvider>().GetPlaylistTracksAsync(tag.Id, null, CancellationToken.None)).Items;
 			if (items.Count == 0)
 			{
-				_shell.StatusMessage = "Este mix não tem faixas disponíveis.";
+				_shell.StatusMessage = L.T("Este mix não tem faixas disponíveis.");
 				return;
 			}
-			await App.GetService<PlaybackCoordinator>().PlayQueueAsync(items, 0);
+			await App.GetService<PlaybackCoordinator>().PlayQueueAsync(items, 0, new PlaySource(PlaySourceKind.Mix, tag.Title, tag.Id));
 		}
 		catch (Exception ex) when (!(ex is OutOfMemoryException))
 		{
-			_shell.StatusMessage = "Não foi possível tocar este mix. Abra o mix e escolha uma faixa.";
+			_shell.StatusMessage = L.T("Não foi possível tocar este mix. Abra o mix e escolha uma faixa.");
 		}
 	}
 
@@ -292,7 +425,7 @@ public sealed partial class HomePage : Page, IReloadablePage
 			MenuFlyout menuFlyout = new MenuFlyout();
 			MenuFlyoutItem menuFlyoutItem = new MenuFlyoutItem
 			{
-				Text = "Tocar agora",
+				Text = L.T("Tocar agora"),
 				Icon = new FontIcon
 				{
 					Glyph = "\ue768"
@@ -305,7 +438,7 @@ public sealed partial class HomePage : Page, IReloadablePage
 			menuFlyout.Items.Add(menuFlyoutItem);
 			MenuFlyoutItem menuFlyoutItem2 = new MenuFlyoutItem
 			{
-				Text = "Adicionar à fila",
+				Text = L.T("Adicionar à fila"),
 				Icon = new FontIcon
 				{
 					Glyph = "\ue710"
@@ -319,7 +452,7 @@ public sealed partial class HomePage : Page, IReloadablePage
 			menuFlyout.Items.Add(menuFlyoutItem2);
 			MenuFlyoutItem menuFlyoutItem3 = new MenuFlyoutItem
 			{
-				Text = "Abrir artista",
+				Text = L.T("Abrir artista"),
 				Icon = new FontIcon
 				{
 					Glyph = "\ue8d4"
@@ -343,7 +476,7 @@ public sealed partial class HomePage : Page, IReloadablePage
 		}
 		if (track.IsDemo)
 		{
-			_shell.StatusMessage = "Esta é uma faixa de demonstração visual e não contém áudio. Conecte o catálogo para reproduzir músicas.";
+			_shell.StatusMessage = L.T("Esta é uma faixa de demonstração visual e não contém áudio. Conecte o catálogo para reproduzir músicas.");
 			return;
 		}
 		Track[] array = (from item in Recent.Where(delegate(HomeCard item)
@@ -360,11 +493,11 @@ public sealed partial class HomePage : Page, IReloadablePage
 		}
 		try
 		{
-			await App.GetService<PlaybackCoordinator>().PlayQueueAsync(array, num);
+			await App.GetService<PlaybackCoordinator>().PlayQueueAsync(array, num, new PlaySource(PlaySourceKind.Recent, L.T("Tocadas recentemente")));
 		}
 		catch (Exception ex) when (!(ex is OutOfMemoryException))
 		{
-			_shell.StatusMessage = "Não foi possível iniciar esta faixa. Tente novamente ou escolha outra música.";
+			_shell.StatusMessage = L.T("Não foi possível iniciar esta faixa. Tente novamente ou escolha outra música.");
 		}
 	}
 
@@ -385,7 +518,40 @@ public sealed partial class HomePage : Page, IReloadablePage
 		Recent.Clear();
 		foreach (Track item in _history.Items)
 		{
-			Recent.Add(new HomeCard(item.Id, item.Title, item.Artist, "Ouvido neste computador", item.ArtworkUrl, item));
+			Recent.Add(new HomeCard(item.Id, item.Title, item.Artist, L.T("Ouvido neste computador"), item.ArtworkUrl, item));
+		}
+	}
+
+	/// <summary>Shows the discoveries and the mixes already saved for this week and day.</summary>
+	private void ShowForYou()
+	{
+		Recommender recommender = App.GetService<Recommender>();
+		ForYou.Clear();
+		GeneratedList? discover = recommender.Discoveries;
+		if (discover != null)
+		{
+			ForYou.Add(new HomeCard(discover.Id, discover.Title, discover.Subtitle, L.T("NOVA TODA SEGUNDA"), MosaicCovers.Ready(discover.Id, MosaicCovers.Pick(recommender.Get(discover.Id))) ?? UiHelpers.MixCoverUrl("descobertas-" + discover.Id)));
+		}
+		foreach (GeneratedList mix in recommender.DailyMixes)
+		{
+			ForYou.Add(new HomeCard(mix.Id, mix.Title, mix.Subtitle, L.T("MIX DO DIA"), MosaicCovers.Ready(mix.Id, MosaicCovers.Pick(recommender.Get(mix.Id))) ?? UiHelpers.MixCoverUrl(mix.Id)));
+		}
+		ForYouSection.Visibility = ForYou.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+	}
+
+	/// <summary>Makes this week's discoveries and today's mixes when they are missing (in the background).</summary>
+	private async Task RefreshForYouAsync(CancellationToken ct)
+	{
+		try
+		{
+			if (await App.GetService<Recommender>().RefreshAsync(ct) && !ct.IsCancellationRequested)
+			{
+				ShowForYou();
+			}
+		}
+		catch (Exception ex) when (!(ex is OutOfMemoryException))
+		{
+			App.Diagnose("For you failed: " + ex.GetType().Name);
 		}
 	}
 

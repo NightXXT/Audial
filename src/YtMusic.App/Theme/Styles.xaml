@@ -15,11 +15,12 @@
 
     <!-- Cartões: superfície elevada com borda fina "de vidro" -->
     <Style x:Key="Card.Border" TargetType="Border">
-        <Setter Property="Background" Value="{StaticResource Brush.SurfaceRaised}" />
+        <!-- Stitch: section cards are Surface with 24 px corners and 24 px padding -->
+        <Setter Property="Background" Value="{StaticResource Brush.Surface}" />
         <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="{StaticResource Radius.Card}" />
-        <Setter Property="Padding" Value="{StaticResource Padding.Card}" />
+        <Setter Property="CornerRadius" Value="24" />
+        <Setter Property="Padding" Value="24" />
     </Style>
 
     <!-- Botão principal: rosa, texto branco, formato de pílula -->

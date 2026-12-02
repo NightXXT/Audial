@@ -1,0 +1,65 @@
+<UserControl x:Class="YtMusic.Linux.PlayerBar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Grid Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,1,0,0"
+        Padding="24,0" ColumnDefinitions="3*,4*,3*" ColumnSpacing="24">
+
+    <!-- Tocando -->
+    <Button Style="{StaticResource PlainButton}" Padding="0" CornerRadius="12" HorizontalAlignment="Left"
+            Click="OnOpenNowPlaying" ToolTipService.ToolTip="Abrir Tocando agora">
+      <StackPanel Orientation="Horizontal" Spacing="14">
+        <Border x:Name="CoverHost" Width="56" Height="56" CornerRadius="12" Background="{StaticResource SelectedBrush}" />
+        <StackPanel VerticalAlignment="Center" Spacing="2" MaxWidth="260">
+          <TextBlock x:Name="Title" Style="{StaticResource Title}" Text="Pronto para tocar" FontSize="14" />
+          <TextBlock x:Name="Artist" Style="{StaticResource Body}" FontSize="13" Text="Audial para Linux" />
+        </StackPanel>
+      </StackPanel>
+    </Button>
+
+    <!-- Controles + progresso -->
+    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="10">
+        <Button x:Name="ShuffleButton" Style="{StaticResource PlainButton}" Click="OnShuffle" ToolTipService.ToolTip="Aleatório">
+          <FontIcon Style="{StaticResource Glyph}" Glyph="&#xE8B1;" FontSize="16" />
+        </Button>
+        <Button Style="{StaticResource PlainButton}" Click="OnPrevious" ToolTipService.ToolTip="Anterior">
+          <FontIcon Style="{StaticResource Glyph}" Glyph="&#xE892;" FontSize="16" />
+        </Button>
+        <Button Style="{StaticResource PrimaryPill}" Width="44" Height="44" Padding="0" Click="OnPlayPause" ToolTipService.ToolTip="Tocar / pausar">
+          <FontIcon x:Name="PlayGlyph" Style="{StaticResource Glyph}" Glyph="&#xE768;" FontSize="18" Foreground="White" />
+        </Button>
+        <Button Style="{StaticResource PlainButton}" Click="OnNext" ToolTipService.ToolTip="Próxima">
+          <FontIcon Style="{StaticResource Glyph}" Glyph="&#xE893;" FontSize="16" />
+        </Button>
+        <Button x:Name="RepeatButton" Style="{StaticResource PlainButton}" Click="OnRepeat" ToolTipService.ToolTip="Repetir">
+          <FontIcon x:Name="RepeatGlyph" Style="{StaticResource Glyph}" Glyph="&#xE8EE;" FontSize="16" />
+        </Button>
+      </StackPanel>
+      <Grid ColumnDefinitions="44,*,44" ColumnSpacing="10">
+        <TextBlock x:Name="Elapsed" Style="{StaticResource Small}" FontSize="12" Text="0:00" HorizontalAlignment="Right" VerticalAlignment="Center" />
+        <Slider x:Name="Progress" Grid.Column="1" Minimum="0" Maximum="1" StepFrequency="0.001" IsThumbToolTipEnabled="False"
+                VerticalAlignment="Center" Margin="0,-6" />
+        <TextBlock x:Name="Total" Grid.Column="2" Style="{StaticResource Small}" FontSize="12" Text="0:00" VerticalAlignment="Center" />
+      </Grid>
+    </StackPanel>
+
+    <!-- Qualidade, fila, volume -->
+    <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="8">
+      <Border x:Name="QualityBadge" Background="{StaticResource SelectedBrush}" CornerRadius="4" Padding="6,2" VerticalAlignment="Center" Visibility="Collapsed"
+              ToolTipService.ToolTip="Qualidade do áudio que está tocando">
+        <TextBlock x:Name="Quality" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AccentLightBrush}" />
+      </Border>
+      <Button Style="{StaticResource PlainButton}" Click="OnSound" ToolTipService.ToolTip="Som e efeitos">
+        <FontIcon Style="{StaticResource Glyph}" Glyph="&#xE9E9;" FontSize="16" />
+      </Button>
+      <Button Style="{StaticResource PlainButton}" Click="OnMini" ToolTipService.ToolTip="Mini player">
+        <FontIcon Style="{StaticResource Glyph}" Glyph="&#xE8A7;" FontSize="16" />
+      </Button>
+      <Button Style="{StaticResource PlainButton}" Click="OnQueue" ToolTipService.ToolTip="Fila de reprodução">
+        <FontIcon Style="{StaticResource Glyph}" Glyph="&#xE90B;" FontSize="16" />
+      </Button>
+      <FontIcon Style="{StaticResource Glyph}" Glyph="&#xE767;" FontSize="16" Foreground="{StaticResource TextSecondaryBrush}" />
+      <Slider x:Name="Volume" Width="110" Minimum="0" Maximum="100" Value="80" IsThumbToolTipEnabled="False" VerticalAlignment="Center" />
+    </StackPanel>
+  </Grid>
+</UserControl>

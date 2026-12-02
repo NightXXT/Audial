@@ -10,6 +10,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using YtMusic.Core.Abstractions;
 using YtMusic.Core.Models;
+using YtMusic.Core.Localization;
 
 namespace YtMusic.Presentation.ViewModels;
 
@@ -37,11 +38,11 @@ public sealed class ShellViewModel : ObservableObject
 
 	public string AccountText => _auth.State switch
 	{
-		AuthState.SignedIn => IsDemo ? "Conta de demonstração" : "Google conectado · catálogo público", 
-		AuthState.SigningIn => "Entrando… conclua no navegador", 
-		AuthState.SessionExpired => "Sessão expirada", 
-		AuthState.PublicAccess => "Catálogo público • YouTube Music", 
-		_ => "Não conectado", 
+		AuthState.SignedIn => IsDemo ? L.T("Conta de demonstração") : L.T("Google conectado · catálogo público"), 
+		AuthState.SigningIn => L.T("Entrando… conclua no navegador"), 
+		AuthState.SessionExpired => L.T("Sessão expirada"), 
+		AuthState.PublicAccess => L.T("Catálogo público"), 
+		_ => L.T("Não conectado"), 
 	};
 
 	public string StatusMessage
@@ -116,15 +117,15 @@ public sealed class ShellViewModel : ObservableObject
 		}
 		catch (TimeoutException)
 		{
-			StatusMessage = "Tempo esgotado esperando o login.";
+			StatusMessage = L.T("Tempo esgotado esperando o login.");
 		}
 		catch (OperationCanceledException)
 		{
-			StatusMessage = "Login cancelado.";
+			StatusMessage = L.T("Login cancelado.");
 		}
 		catch (Exception ex4) when (((ex4 is HttpRequestException || ex4 is IOException || ex4 is HttpListenerException || ex4 is CryptographicException) ? 1 : 0) != 0)
 		{
-			StatusMessage = "Não foi possível concluir o acesso. Confira sua conexão e tente novamente.";
+			StatusMessage = L.T("Não foi possível concluir o acesso. Confira sua conexão e tente novamente.");
 		}
 	}
 

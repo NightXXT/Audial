@@ -67,6 +67,27 @@
     <SolidColorBrush x:Key="Brush.TextMuted" Color="{StaticResource Color.TextMuted}" />
     <SolidColorBrush x:Key="Brush.Selected" Color="{StaticResource Color.Selected}" />
     <SolidColorBrush x:Key="Brush.Hover" Color="#0AFFFFFF" />
+    <!-- Tons derivados da cor de destaque. Theme/ThemeService.cs reescreve todos quando o usuário escolhe outra cor -->
+    <Color x:Key="Color.AccentLight">#FFFB7185</Color>
+    <Color x:Key="Color.AccentDark">#FFE11D48</Color>
+    <Color x:Key="Color.AccentWarm">#FFF751A1</Color>
+    <Color x:Key="Color.AccentGlow">#3DF43F5E</Color>
+    <Color x:Key="Color.AccentFaint">#00F43F5E</Color>
+    <Color x:Key="Color.AccentSoft">#33F43F5E</Color>
+    <Color x:Key="Color.SecondaryGlow">#338B5CF6</Color>
+    <Color x:Key="Color.SecondaryFaint">#108B5CF6</Color>
+    <Color x:Key="Color.SecondaryClear">#008B5CF6</Color>
+    <Color x:Key="Color.WarmGlow">#14F751A1</Color>
+    <Color x:Key="Color.WarmClear">#00F751A1</Color>
+    <SolidColorBrush x:Key="Brush.AccentSoft" Color="#33F43F5E" />
+    <LinearGradientBrush x:Key="Brush.PlayGradientHover" StartPoint="0,1" EndPoint="1,0">
+        <GradientStop Color="#FFFB7185" Offset="0" />
+        <GradientStop Color="#FFF751A1" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Brush.PlayGradientPressed" StartPoint="0,1" EndPoint="1,0">
+        <GradientStop Color="#FFE11D48" Offset="0" />
+        <GradientStop Color="#FFDB2777" Offset="1" />
+    </LinearGradientBrush>
     <LinearGradientBrush x:Key="Brush.PlayGradient" StartPoint="0,1" EndPoint="1,0">
         <GradientStop Color="#FFF43F5E" Offset="0" />
         <GradientStop Color="#FFF751A1" Offset="1" />

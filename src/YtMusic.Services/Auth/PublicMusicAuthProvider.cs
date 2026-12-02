@@ -27,7 +27,7 @@ public sealed class PublicMusicAuthProvider : IAuthProvider
 
 	public Task SignInAsync(CancellationToken ct)
 	{
-		throw new ProviderConfigurationException("Use Conectar conta para abrir a autorização do YouTube Music.");
+		throw new ProviderConfigurationException("Use Conectar conta para entrar com sua conta Google.");
 	}
 
 	public Task SignOutAsync(CancellationToken ct)

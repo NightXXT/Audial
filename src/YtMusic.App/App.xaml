@@ -11,6 +11,13 @@
             </ResourceDictionary.MergedDictionaries>
             <Color x:Key="SystemAccentColor">#FFFF4659</Color>
             <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="#FFFF4659" />
+            <!-- chaves e caixas ligadas: bolinha/visto branco em vez do preto padrão do tema escuro -->
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#FFF2F2F2" />
+            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Color="#FFF2F2F2" />
             <FontFamily x:Key="ContentControlThemeFontFamily">ms-appx:///Assets/Fonts/Inter.ttf#Inter</FontFamily>
         </ResourceDictionary>
     </Application.Resources>

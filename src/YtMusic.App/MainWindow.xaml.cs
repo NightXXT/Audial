@@ -32,6 +32,7 @@ using Windows.System;
 using Windows.UI;
 using Windows.UI.ViewManagement;
 using YtMusic.App.Platform;
+using YtMusic.App.Platform.Lighting;
 using YtMusic.App.Views;
 using YtMusic.Core.Abstractions;
 using YtMusic.Core.Models;
@@ -41,6 +42,8 @@ using YtMusic.Presentation.ViewModels;
 using YtMusic.Services.Auth;
 using YtMusic.Services.Library;
 using YtMusic.Services.Settings;
+using YtMusic.Services.Updates;
+using YtMusic.Core.Localization;
 
 namespace YtMusic.App;
 public sealed partial class MainWindow : Window
@@ -107,6 +110,10 @@ public sealed partial class MainWindow : Window
 
 	public IRelayCommand ExitCommand { get; }
 
+	// The container this window was built with: App.OpenSession builds the next one before closing this window,
+	// so App.GetService in PersistAndDispose would dispose the new session's services instead of ours.
+	private readonly IServiceProvider _ownServices = App.Services;
+
 	public MainWindow(bool enterDemo = false)
 	{
 		_enterDemo = enterDemo;
@@ -115,15 +122,37 @@ public sealed partial class MainWindow : Window
 		_settingsStore = App.GetService<ISettingsStore>();
 		_appearance = App.GetService<SettingsViewModel>();
 		App.GetService<ListeningHistory>();
+		// the local library answers the player for files on this PC (a restored queue may start with one)
+		App.GetService<ILocalMusicLibrary>();
+		TrackListViewModel.GeneratedLists = App.GetService<Platform.Recommendations.Recommender>().Get;
 		ShowWindowCommand = new RelayCommand(ShowFromTray);
 		ExitCommand = new RelayCommand(ExitApp);
 		App.Diagnose("MainWindow initialize XAML");
 		InitializeComponent();
 		App.Diagnose("MainWindow XAML ready");
+		SearchSuggestionsPopup.Attach(GlobalSearch, _ => NavigateTo("search"));
+		// the startup screen's motion; with "Reduzir animações" it stays still (everything already visible)
+		// (each part starts hidden in the XAML and appears on its own cue, so nothing blinks before its turn)
+		if (!_settings.ReduceMotion && new UISettings().AnimationsEnabled)
+		{
+			((Storyboard)StartupLoading.Resources["StartupMotion"]).Begin();
+		}
+		else
+		{
+			StartupLogo.Opacity = StartupTitle.Opacity = StartupSlogan.Opacity = StartupEq.Opacity = 1.0;
+			StartupStatus.Opacity = 0.75;
+		}
 		ApplyAppearance();
 		_appearance.PropertyChanged += OnAppearanceChanged;
+		App.Diagnose("Startup: appearance applied");
 		App.GetService<DiscordPresenceService>().ApplySettings();
 		App.GetService<LiveOverlayService>().ApplySettings();
+		App.GetService<LightingService>().ApplySettings();
+		App.GetService<Platform.Games.GameRadioServer>().ApplySettings();
+		App.GetService<Platform.Games.CabinMode>().ApplySettings();
+		App.GetService<Platform.Games.GameButtons>().ApplySettings();
+		AddImportIndicator();
+		App.Diagnose("Startup: integrations applied (" + (Platform.LivesBuild.On ? "lives" : "public") + " build)");
 		Shell.PropertyChanged += OnShellChanged;
 		base.ExtendsContentIntoTitleBar = true;
 		SetTitleBar(TitleBar);
@@ -138,10 +167,79 @@ public sealed partial class MainWindow : Window
 		};
 		App.Diagnose("Creating tray");
 		Tray.ForceCreate();
-		App.Diagnose("Creating media transport");
-		_mediaTransport = new MediaTransportService(this, App.GetService<PlaybackCoordinator>(), App.GetService<IUiDispatcher>());
+		// AUDIAL_NO_MEDIA_KEYS keeps a test copy away from the keyboard's media keys (Windows sends them to the newest session)
+		if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_NO_MEDIA_KEYS")))
+		{
+			App.Diagnose("Creating media transport");
+			_mediaTransport = new MediaTransportService(this, App.GetService<PlaybackCoordinator>(), App.GetService<IUiDispatcher>());
+		}
 		base.Activated += OnFirstActivated;
+		base.Activated += delegate(object _, WindowActivatedEventArgs e)
+		{
+			if (e.WindowActivationState != WindowActivationState.Deactivated)
+			{
+				Controls.FriendsPanel.CatchUpCurrent();
+			}
+		};
 		App.Diagnose("Window initialization complete");
+	}
+
+	/// <summary>
+	/// "Importando do Spotify" in the sidebar while an import searches in the background (the person may be anywhere
+	/// else in the app), then "Importação pronta" until it is reviewed; a click opens the import page.
+	/// </summary>
+	private void AddImportIndicator()
+	{
+		TextBlock title = new TextBlock { FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+		TextBlock detail = new TextBlock { FontSize = 12, Foreground = (Brush)Application.Current.Resources["Brush.TextSecondary"], TextTrimming = TextTrimming.CharacterEllipsis };
+		ProgressBar bar = new ProgressBar { Height = 4, Margin = new Thickness(0, 4, 0, 0) };
+		StackPanel text = new StackPanel { Spacing = 1 };
+		text.Children.Add(title);
+		text.Children.Add(detail);
+		text.Children.Add(bar);
+		Grid row = new Grid { ColumnSpacing = 12 };
+		row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+		row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+		FontIcon icon = new FontIcon { Glyph = "", FontSize = 18, Foreground = (Brush)Application.Current.Resources["Brush.Rose"], VerticalAlignment = VerticalAlignment.Top };
+		row.Children.Add(icon);
+		Grid.SetColumn(text, 1);
+		row.Children.Add(text);
+		Button indicator = new Button
+		{
+			Content = row,
+			Style = (Style)Application.Current.Resources["Button.Nav"],
+			HorizontalAlignment = HorizontalAlignment.Stretch,
+			HorizontalContentAlignment = HorizontalAlignment.Stretch,
+			Visibility = Visibility.Collapsed
+		};
+		Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(indicator, L.T("Importação do Spotify"));
+		indicator.Click += delegate
+		{
+			if (ContentFrame.Content is not SpotifyImportPage)
+			{
+				ContentFrame.Navigate(typeof(SpotifyImportPage));
+			}
+		};
+		void Update()
+		{
+			SpotifyImportJob? job = SpotifyImportJob.Current;
+			if (job == null)
+			{
+				indicator.Visibility = Visibility.Collapsed;
+				return;
+			}
+			indicator.Visibility = Visibility.Visible;
+			bool running = job.State == SpotifyImportJob.JobState.Running;
+			title.Text = running ? L.T("Importando do Spotify…") : L.T("Importação pronta");
+			detail.Text = running ? L.F("{0} de {1} músicas", job.Done, job.Total) : L.T("Clique para revisar e criar");
+			bar.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
+			bar.Maximum = Math.Max(1, job.Total);
+			bar.Value = job.Done;
+			ToolTipService.SetToolTip(indicator, running ? L.T("A busca continua enquanto você usa o Audial. Clique para ver.") : L.T("Abrir o resultado da importação"));
+		}
+		SpotifyImportJob.Changed += (_, _) => Update();
+		SidebarFooter.Children.Insert(0, indicator);
+		Update();
 	}
 
 	private Button CreateNavButton(string tag, string label, string glyph)
@@ -171,16 +269,36 @@ public sealed partial class MainWindow : Window
 
 	private void RegisterShortcuts()
 	{
-		AddShortcut(VirtualKey.Space, VirtualKeyModifiers.None, delegate
+		// Space and Ctrl+arrows belong to the text while something is being typed (a space in the search, jumping a word),
+		// so these three only control the music when no text box has the focus.
+		AddShortcut(VirtualKey.Space, VirtualKeyModifiers.None, delegate(KeyboardAccelerator _, KeyboardAcceleratorInvokedEventArgs args)
 		{
+			if (IsTyping())
+			{
+				args.Handled = false;
+				return;
+			}
+			args.Handled = true;
 			Shell.Player.PlayPauseCommand.ExecuteAsync(null);
 		});
-		AddShortcut(VirtualKey.Right, VirtualKeyModifiers.Control, delegate
+		AddShortcut(VirtualKey.Right, VirtualKeyModifiers.Control, delegate(KeyboardAccelerator _, KeyboardAcceleratorInvokedEventArgs args)
 		{
+			if (IsTyping())
+			{
+				args.Handled = false;
+				return;
+			}
+			args.Handled = true;
 			Shell.Player.NextCommand.ExecuteAsync(null);
 		});
-		AddShortcut(VirtualKey.Left, VirtualKeyModifiers.Control, delegate
+		AddShortcut(VirtualKey.Left, VirtualKeyModifiers.Control, delegate(KeyboardAccelerator _, KeyboardAcceleratorInvokedEventArgs args)
 		{
+			if (IsTyping())
+			{
+				args.Handled = false;
+				return;
+			}
+			args.Handled = true;
 			Shell.Player.PreviousCommand.ExecuteAsync(null);
 		});
 		AddShortcut(VirtualKey.Q, VirtualKeyModifiers.Control, delegate
@@ -197,6 +315,13 @@ public sealed partial class MainWindow : Window
 		});
 	}
 
+	/// <summary>True when the keyboard focus is in a place where keys become text (the search boxes, the room code, names).</summary>
+	private bool IsTyping()
+	{
+		object? focused = (Root.XamlRoot == null) ? null : FocusManager.GetFocusedElement(Root.XamlRoot);
+		return focused is TextBox || focused is PasswordBox || focused is RichEditBox || focused is AutoSuggestBox;
+	}
+
 	private void AddShortcut(VirtualKey key, VirtualKeyModifiers modifiers, TypedEventHandler<KeyboardAccelerator, KeyboardAcceleratorInvokedEventArgs> handler)
 	{
 		KeyboardAccelerator keyboardAccelerator = new KeyboardAccelerator
@@ -207,6 +332,11 @@ public sealed partial class MainWindow : Window
 		keyboardAccelerator.Invoked += handler;
 		Root.KeyboardAccelerators.Add(keyboardAccelerator);
 	}
+
+	private readonly TaskCompletionSource _started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+	/// <summary>Done once the startup screen is gone and the workspace is in place (an audial:// link waits for it).</summary>
+	internal Task Started => _started.Task;
 
 	public void ShowMiniPlayer()
 	{
@@ -224,32 +354,147 @@ public sealed partial class MainWindow : Window
 	private async void OnFirstActivated(object sender, WindowActivatedEventArgs args)
 	{
 		base.Activated -= OnFirstActivated;
-		Task minimumDisplay = Task.Delay(1750);
+		App.Diagnose("Window shown");
 		await Task.Yield();
 		try
 		{
 			await Shell.InitializeAsync();
+			App.Diagnose("Startup: session restored");
 			if (Shell.IsPublicMusic || (Shell.IsSignedIn && (!Shell.IsDemo || _enterDemo)))
 			{
 				EnterWorkspace();
+				App.Diagnose("Startup: workspace in place");
 				if (ContentFrame.Content is HomePage homePage)
 				{
-					await Task.WhenAny(homePage.InitialLoadCompleted, Task.Delay(TimeSpan.FromSeconds(5.0)));
+					// The recent tracks are already there; the recommendations get a moment to arrive and then
+					// keep loading on the page itself, with its own spinner, instead of holding the startup screen.
+					// (measured 30/11/2026: the recommendations never made it in 400 ms, so that wait was pure delay)
+					await Task.WhenAny(homePage.InitialLoadCompleted, Task.Delay(TimeSpan.FromMilliseconds(150.0)));
+					App.Diagnose(homePage.InitialLoadCompleted.IsCompleted ? "Startup: home ready" : "Startup: home still loading");
 				}
 			}
 			if (Shell.IsPublicMusic && Environment.GetCommandLineArgs().Contains("--audio-test") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")))
 			{
 				await AudioSmokeTest.RunAsync();
 			}
-			if (Shell.IsPublicMusic && Environment.GetCommandLineArgs().Contains("--receiver-test") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")))
+			if (Shell.IsPublicMusic && Environment.GetCommandLineArgs().Contains("--automix-test") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")))
+			{
+				string? query = Environment.GetEnvironmentVariable("AUDIAL_AUTOMIX_QUERY");
+				_ = AudioSmokeTest.RunAutomixAsync(string.IsNullOrWhiteSpace(query) ? "Alok" : query);
+			}
+			if (Shell.IsPublicMusic && Environment.GetCommandLineArgs().Contains("--search-test") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")))
+			{
+				string? query = Environment.GetEnvironmentVariable("AUDIAL_SEARCH_QUERY");
+				if (!string.IsNullOrWhiteSpace(query))
+				{
+					OpenSearch(query);
+					App.Diagnose("SEARCH TEST opened");
+				}
+			}
+			if (Shell.IsPublicMusic && Environment.GetCommandLineArgs().Contains("--pause-eq-test") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")))
+			{
+				string? query = Environment.GetEnvironmentVariable("AUDIAL_AUTOMIX_QUERY");
+				_ = AudioSmokeTest.RunPauseEqualizerAsync(string.IsNullOrWhiteSpace(query) ? "Alok" : query);
+			}
+			if (Shell.IsPublicMusic && Environment.GetCommandLineArgs().Contains("--playlist-test") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")))
+			{
+				string? query = Environment.GetEnvironmentVariable("AUDIAL_SEARCH_QUERY");
+				_ = RunPlaylistTestAsync(string.IsNullOrWhiteSpace(query) ? "Coldplay" : query);
+			}
+			if (Shell.IsPublicMusic && Environment.GetCommandLineArgs().Contains("--clip-test") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")))
+			{
+				_ = RunClipTestAsync();
+			}
+			if (Shell.IsPublicMusic && Environment.GetCommandLineArgs().Contains("--spotify-import-test") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")) && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_IMPORT_SAMPLES")))
+			{
+				_ = RunSpotifyImportTestAsync(Environment.GetEnvironmentVariable("AUDIAL_IMPORT_SAMPLES")!);
+			}
+			if (Environment.GetCommandLineArgs().Contains("--local-music-test") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")) && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_LOCAL_TEST_DIR")))
+			{
+				_ = RunLocalMusicTestAsync(Environment.GetEnvironmentVariable("AUDIAL_LOCAL_TEST_DIR")!);
+			}
+			if (Shell.IsPublicMusic && Environment.GetCommandLineArgs().Contains("--room-test") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")))
+			{
+				_ = RunRoomTestAsync();
+			}
+			if (Shell.IsPublicMusic && Environment.GetCommandLineArgs().Contains("--recs-test") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")))
+			{
+				string? query = Environment.GetEnvironmentVariable("AUDIAL_RECS_QUERY");
+				_ = RecommendationsTest.RunAsync(string.IsNullOrWhiteSpace(query) ? "Jorge e Mateus" : query, NavigateTo, () => Content);
+			}
+			if (Shell.IsPublicMusic && Environment.GetCommandLineArgs().Contains("--shuffle-repeat-test") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")))
+			{
+				string? query = Environment.GetEnvironmentVariable("AUDIAL_AUTOMIX_QUERY");
+				_ = AudioSmokeTest.RunShuffleRepeatAsync(string.IsNullOrWhiteSpace(query) ? "Alok" : query);
+			}
+			if (Shell.IsPublicMusic && Environment.GetCommandLineArgs().Contains("--perf-test")&& !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")))
+			{
+				string? query = Environment.GetEnvironmentVariable("AUDIAL_AUTOMIX_QUERY");
+				_ = AudioSmokeTest.RunPerfAsync(string.IsNullOrWhiteSpace(query) ? "Alok" : query, NavigateTo, delegate(bool minimize)
+				{
+					if (base.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
+					{
+						if (minimize)
+						{
+							presenter.Minimize();
+						}
+						else
+						{
+							presenter.Restore();
+						}
+					}
+				});
+			}
+			if (Shell.IsPublicMusic && Environment.GetCommandLineArgs().Contains("--cpu-probe") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")))
+			{
+				_ = UiLagTest.RunCpuAsync("Alok", this, Root);
+			}
+			if (Shell.IsPublicMusic && Environment.GetCommandLineArgs().Contains("--ui-lag-test") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")))
+			{
+				string? query = Environment.GetEnvironmentVariable("AUDIAL_AUTOMIX_QUERY");
+				_ = UiLagTest.RunAsync(string.IsNullOrWhiteSpace(query) ? "Alok" : query, NavigateTo, () => ContentFrame.Content as UIElement, base.AppWindow);
+			}
+			if (Shell.IsPublicMusic && Environment.GetCommandLineArgs().Contains("--memory-test") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")))
+			{
+				_ = RunMemoryTestAsync();
+			}
+			if (Shell.IsPublicMusic && Environment.GetCommandLineArgs().Contains("--receiver-test") &&!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")))
 			{
 				await App.GetService<GoogleMusicReceiver>().StartAsync("Audial diagnóstico");
+				NavigateTo("devices");
 			}
 		}
 		finally
 		{
-			await minimumDisplay;
+			// test hook: AUDIAL_TEST_HOLD_STARTUP=<seconds> keeps the startup screen up to look at its motion
+			if (int.TryParse(Environment.GetEnvironmentVariable("AUDIAL_TEST_HOLD_STARTUP"), out int hold) && hold > 0)
+			{
+				await Task.Delay(TimeSpan.FromSeconds(Math.Min(hold, 30)));
+			}
 			await HideStartupLoadingAsync();
+			App.Diagnose("Startup screen hidden");
+			if (Welcome.Visibility == Visibility.Visible)
+			{
+				StartWelcomeMotion();
+			}
+			Welcome.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (_, _) =>
+			{
+				if (Welcome.Visibility == Visibility.Visible)
+				{
+					StartWelcomeMotion();
+				}
+				else
+				{
+					WelcomeIntro.Stop();
+					WelcomeLoop.Stop();
+				}
+			});
+			_started.TrySetResult();
+			string? shots = Environment.GetEnvironmentVariable("AUDIAL_SHOTS_DIR");
+			if (Environment.GetCommandLineArgs().Contains("--shots") && Shell.IsDemo && !string.IsNullOrWhiteSpace(shots))
+			{
+				_ = RunShotsAsync(shots);
+			}
 		}
 		await CheckForUpdatesAsync();
 	}
@@ -259,28 +504,28 @@ public sealed partial class MainWindow : Window
 		UpdateService updates = App.GetService<UpdateService>();
 		if (!updates.IsInstalled)
 		{
-			return "A atualização automática só funciona na versão instalada.";
+			return L.T("A atualização automática só funciona na versão instalada.");
 		}
 		try
 		{
 			AppUpdate update = await updates.CheckAsync(CancellationToken.None);
 			if ((object)update == null)
 			{
-				return "Você já está na versão mais recente.";
+				return L.T("Você já está na versão mais recente.");
 			}
 			string path = await updates.DownloadAsync(update, CancellationToken.None);
 			if (await new ContentDialog
 			{
 				XamlRoot = Root.XamlRoot,
 				RequestedTheme = ElementTheme.Dark,
-				Title = "Atualização pronta",
-				Content = $"O Audial {update.Version} já foi baixado. O app fecha, atualiza e abre de novo sozinho.",
-				PrimaryButtonText = "Atualizar agora",
-				CloseButtonText = "Depois",
+				Title = L.T("Atualização pronta"),
+				Content = L.F("O Audial {0} já foi baixado. O app fecha, atualiza e abre de novo sozinho.", update.Version),
+				PrimaryButtonText = L.T("Atualizar agora"),
+				CloseButtonText = L.T("Depois"),
 				DefaultButton = ContentDialogButton.Primary
 			}.ShowAsync() != ContentDialogResult.Primary)
 			{
-				return $"O Audial {update.Version} será oferecido de novo na próxima abertura.";
+				return L.F("O Audial {0} será oferecido de novo na próxima abertura.", update.Version);
 			}
 			updates.StartInstaller(path);
 			ExitApp();
@@ -289,7 +534,7 @@ public sealed partial class MainWindow : Window
 		catch (Exception ex) when (!(ex is OutOfMemoryException))
 		{
 			App.Diagnose("Update check failed: " + ex.GetType().Name);
-			return "Não foi possível procurar atualizações agora.";
+			return L.T("Não foi possível procurar atualizações agora.");
 		}
 	}
 
@@ -304,7 +549,7 @@ public sealed partial class MainWindow : Window
 		{
 			From = 1.0,
 			To = 0.0,
-			Duration = new Duration(TimeSpan.FromMilliseconds(320.0))
+			Duration = new Duration(TimeSpan.FromMilliseconds(200.0))
 		};
 		Storyboard.SetTarget(doubleAnimation, StartupLoading);
 		Storyboard.SetTargetProperty(doubleAnimation, "Opacity");
@@ -321,6 +566,7 @@ public sealed partial class MainWindow : Window
 		await completion.Task;
 		StartupLoading.Visibility = Visibility.Collapsed;
 		StartupLoading.Opacity = 1.0;
+		((Storyboard)StartupLoading.Resources["StartupMotion"]).Stop();
 	}
 
 	private void UpdateAlbumsVisibility()
@@ -344,6 +590,8 @@ public sealed partial class MainWindow : Window
 		UpdateSidebar("home");
 		LoadSidebarAsync();
 		ContentFrame.Navigate(typeof(HomePage));
+		// the last song of the previous session, ready in the player bar
+		App.GetService<PlaybackMemory>().Restore();
 		if (!_settings.ReduceMotion && new UISettings().AnimationsEnabled)
 		{
 			DoubleAnimation doubleAnimation = new DoubleAnimation
@@ -364,13 +612,13 @@ public sealed partial class MainWindow : Window
 	{
 		if (Shell.IsDemo)
 		{
-			Shell.StatusMessage = "A demonstração usa uma conta fictícia. Abra o aplicativo sem --demo para conectar uma conta Google.";
+			Shell.StatusMessage = L.T("A demonstração usa uma conta fictícia. Abra o aplicativo sem --demo para conectar uma conta Google.");
 		}
 		else if ((object)GoogleOAuthOptions.Load() == null)
 		{
 			if (await ConfigureGoogleAsync())
 			{
-				Shell.StatusMessage = "Configuração importada. Clique em Continuar com Google para autorizar sua conta.";
+				Shell.StatusMessage = L.T("Configuração importada. Clique em Continuar com Google para autorizar sua conta.");
 			}
 		}
 		else
@@ -434,23 +682,23 @@ public sealed partial class MainWindow : Window
 		bool builtIn = (object)GoogleOAuthOptions.BuiltIn != null;
 		stackPanel.Children.Add(new TextBlock
 		{
-			Text = builtIn ? "Opção avançada. O Audial já entra com Google sem configurar nada; use isto só se quiser usar o cliente OAuth do seu próprio projeto do Google Cloud. Ele identifica o aplicativo perante o Google; não é sua senha nem uma chave da assinatura Premium." : "Este protótipo precisa de um cliente OAuth próprio para iniciar o acesso. Ele identifica o aplicativo perante o Google; não é sua senha nem uma chave da assinatura Premium.",
+			Text = builtIn ? L.T("Opção avançada. O Audial já entra com Google sem configurar nada; use isto só se quiser usar o cliente OAuth do seu próprio projeto do Google Cloud. Ele identifica o aplicativo perante o Google; não é sua senha nem uma chave da assinatura Premium.") : L.T("Este protótipo precisa de um cliente OAuth próprio para iniciar o acesso. Ele identifica o aplicativo perante o Google; não é sua senha nem uma chave da assinatura Premium."),
 			TextWrapping = TextWrapping.Wrap
 		});
 		stackPanel.Children.Add(new TextBlock
 		{
-			Text = "1. Crie ou selecione um projeto no Google Cloud.\n2. Ative a YouTube Data API v3.\n3. Configure o consentimento OAuth e adicione sua conta como usuário de teste.\n4. Crie um cliente OAuth do tipo App para computador.\n5. Baixe o arquivo JSON e importe aqui.",
+			Text = L.T("1. Crie ou selecione um projeto no Google Cloud.\n2. Ative a YouTube Data API v3.\n3. Configure o consentimento OAuth e adicione sua conta como usuário de teste.\n4. Crie um cliente OAuth do tipo App para computador.\n5. Baixe o arquivo JSON e importe aqui."),
 			TextWrapping = TextWrapping.Wrap,
 			LineHeight = 24.0
 		});
 		stackPanel.Children.Add(new HyperlinkButton
 		{
-			Content = "Abrir Google Cloud",
+			Content = L.T("Abrir Google Cloud"),
 			NavigateUri = new Uri("https://console.cloud.google.com/apis/credentials")
 		});
 		stackPanel.Children.Add(new TextBlock
 		{
-			Text = "O arquivo fica apenas neste computador. O catálogo do Music usa uma integração experimental não oficial; os benefícios Premium ainda não estão validados.",
+			Text = L.T("O arquivo fica apenas neste computador. O catálogo do Music usa uma integração experimental não oficial; os benefícios Premium ainda não estão validados."),
 			TextWrapping = TextWrapping.Wrap,
 			FontSize = 12.0
 		});
@@ -458,11 +706,11 @@ public sealed partial class MainWindow : Window
 		{
 			XamlRoot = Root.XamlRoot,
 			RequestedTheme = ElementTheme.Dark,
-			Title = "Configurar acesso ao Google",
+			Title = L.T("Configurar acesso ao Google"),
 			Content = stackPanel,
-			PrimaryButtonText = "Importar arquivo JSON",
-			SecondaryButtonText = (builtIn && GoogleOAuthOptions.HasImportedFile) ? "Voltar ao padrão do Audial" : "",
-			CloseButtonText = "Agora não",
+			PrimaryButtonText = L.T("Importar arquivo JSON"),
+			SecondaryButtonText = (builtIn && GoogleOAuthOptions.HasImportedFile) ? L.T("Voltar ao padrão do Audial") : "",
+			CloseButtonText = L.T("Agora não"),
 			DefaultButton = ContentDialogButton.Primary
 		}.ShowAsync();
 		if (choice == ContentDialogResult.Secondary)
@@ -470,11 +718,11 @@ public sealed partial class MainWindow : Window
 			try
 			{
 				GoogleOAuthOptions.RemoveImportedFile();
-				Shell.StatusMessage = "Arquivo importado removido. O Audial volta a usar o acesso padrão.";
+				Shell.StatusMessage = L.T("Arquivo importado removido. O Audial volta a usar o acesso padrão.");
 			}
 			catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
 			{
-				Shell.StatusMessage = "Não foi possível remover o arquivo importado.";
+				Shell.StatusMessage = L.T("Não foi possível remover o arquivo importado.");
 			}
 			return false;
 		}
@@ -497,22 +745,22 @@ public sealed partial class MainWindow : Window
 			await GoogleOAuthOptions.ImportAsync(storageFile.Path);
 			if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("YTMUSIC_GOOGLE_CLIENT_ID")))
 			{
-				Shell.StatusMessage = "Arquivo importado. Uma configuração por variável de ambiente está ativa e tem prioridade.";
+				Shell.StatusMessage = L.T("Arquivo importado. Uma configuração por variável de ambiente está ativa e tem prioridade.");
 			}
 			else
 			{
-				Shell.StatusMessage = "Arquivo importado. Agora você pode continuar com Google.";
+				Shell.StatusMessage = L.T("Arquivo importado. Agora você pode continuar com Google.");
 			}
 			return true;
 		}
 		catch (Exception ex) when (((ex is JsonException || ex is FormatException) ? 1 : 0) != 0)
 		{
-			Shell.StatusMessage = ((ex is FormatException) ? ex.Message : "O arquivo não é um JSON válido. Importe o arquivo original baixado do Google Cloud.");
+			Shell.StatusMessage = ((ex is FormatException) ? ex.Message : L.T("O arquivo não é um JSON válido. Importe o arquivo original baixado do Google Cloud."));
 			return false;
 		}
 		catch (Exception ex2) when (((ex2 is IOException || ex2 is UnauthorizedAccessException || ex2 is COMException) ? 1 : 0) != 0)
 		{
-			Shell.StatusMessage = "Não foi possível importar o arquivo. Selecione um JSON salvo neste computador e tente novamente.";
+			Shell.StatusMessage = L.T("Não foi possível importar o arquivo. Selecione um JSON salvo neste computador e tente novamente.");
 			return false;
 		}
 	}
@@ -572,7 +820,16 @@ public sealed partial class MainWindow : Window
 		{
 			ApplyAppearance();
 		}
-		if (e.PropertyName == "LiveOverlayEnabled")
+		if (e.PropertyName == "GameRadioEnabled" || e.PropertyName == "GameRadioPort" || e.PropertyName == "GameRadioMuteLocal")
+		{
+			App.GetService<Platform.Games.GameRadioServer>().ApplySettings();
+		}
+		if (e.PropertyName == "CabinModeEnabled" || e.PropertyName == "CabinSpeakerTone" || e.PropertyName == "CabinInside")
+		{
+			App.GetService<Platform.Games.CabinMode>().ApplySettings();
+			App.GetService<Platform.Games.GameButtons>().ApplySettings();
+		}
+		if (e.PropertyName == "LiveOverlayEnabled" || e.PropertyName == "LiveAlertsEnabled" || e.PropertyName == "SongRequestsEnabled" || e.PropertyName == "LiveOverlayChristmas" || e.PropertyName == "LiveOverlayThemeIndex" || e.PropertyName == "LiveAlertsSourceIndex" || e.PropertyName == "LiveAlertsPort")
 		{
 			App.GetService<LiveOverlayService>().ApplySettings();
 		}
@@ -580,6 +837,14 @@ public sealed partial class MainWindow : Window
 		if ((propertyName == "DiscordPresenceEnabled" || propertyName == "DiscordApplicationId") ? true : false)
 		{
 			App.GetService<DiscordPresenceService>().ApplySettings();
+		}
+		if (SettingsViewModel.SoundProperties.Contains(propertyName))
+		{
+			(App.GetService<IPlayer>() as NativeAudioPlayer)?.ApplySoundSettings();
+		}
+		if (propertyName == "LightsEnabled")
+		{
+			App.GetService<LightingService>().ApplySettings();
 		}
 	}
 
@@ -602,6 +867,18 @@ public sealed partial class MainWindow : Window
 			Workspace.Visibility = Visibility.Collapsed;
 			Welcome.Visibility = Visibility.Visible;
 		}
+	}
+
+	/// <summary>The welcome comes in and then keeps breathing slowly (rings turning, glow, the logo and the tags
+	/// floating), only while it is on screen and never with "reduce motion" on in the app or in Windows.</summary>
+	private void StartWelcomeMotion()
+	{
+		if (_settings.ReduceMotion || !new UISettings().AnimationsEnabled)
+		{
+			return;
+		}
+		WelcomeIntro.Begin();
+		WelcomeLoop.Begin();
 	}
 
 	private void OnWelcomeSizeChanged(object sender, SizeChangedEventArgs e)
@@ -627,8 +904,11 @@ public sealed partial class MainWindow : Window
 	public void CloseForRestart()
 	{
 		_exiting = true;
+		_restarting = true;
 		Close();
 	}
+
+	private bool _restarting;
 
 	private async void OnSidebarClick(object sender, RoutedEventArgs e)
 	{
@@ -652,7 +932,7 @@ public sealed partial class MainWindow : Window
 			{
 				XamlRoot = Root.XamlRoot,
 				RequestedTheme = ElementTheme.Dark,
-				Title = "Não foi possível abrir esta página",
+				Title = L.T("Não foi possível abrir esta página"),
 				Content = ex.Message,
 				CloseButtonText = "OK"
 			}.ShowAsync();
@@ -675,11 +955,43 @@ public sealed partial class MainWindow : Window
 		}
 	}
 
+	/// <summary>The player bar's queue button: opens the queue, and a second click closes it (back to where you were).</summary>
+	public void ToggleQueue()
+	{
+		if (ContentFrame.Content is not QueuePage)
+		{
+			NavigateTo("queue");
+		}
+		else if (ContentFrame.CanGoBack)
+		{
+			ContentFrame.GoBack();
+		}
+		else
+		{
+			NavigateTo("home");
+		}
+	}
+
 	public void NavigateTo(string tag)
 	{
 		UpdateSidebar(tag);
 		if (tag == null)
 		{
+			return;
+		}
+		if (tag == "community")
+		{
+			ContentFrame.Navigate(typeof(CommunityPage));
+			return;
+		}
+		if (tag == "playlists")
+		{
+			ContentFrame.Navigate(typeof(PlaylistsPage));
+			return;
+		}
+		if (tag == "pc")
+		{
+			ContentFrame.Navigate(typeof(TrackListPage), new TrackListRequest(TrackListKind.Computer, null, L.T("Músicas do PC")));
 			return;
 		}
 		switch (tag.Length)
@@ -753,7 +1065,7 @@ public sealed partial class MainWindow : Window
 			case 'l':
 				if (tag == "liked")
 				{
-					ContentFrame.Navigate(typeof(TrackListPage), new TrackListRequest(TrackListKind.Liked, null, "Músicas curtidas"));
+					ContentFrame.Navigate(typeof(TrackListPage), new TrackListRequest(TrackListKind.Liked, null, L.T("Músicas curtidas")));
 				}
 				break;
 			case 'q':
@@ -777,7 +1089,7 @@ public sealed partial class MainWindow : Window
 	{
 		// Back, forward and links inside pages also change the page, so the sidebar follows the frame.
 		object content = ContentFrame.Content;
-		UpdateSidebar((content is HomePage) ? "home" : ((content is SearchPage) ? "search" : ((content is ArtistPage) ? "artist" : ((content is LibraryPage) ? ((e.Parameter as string == "albums") ? "albums" : "library") : ((content is QueuePage) ? "queue" : ((content is DevicesPage) ? "devices" : ((content is NowPlayingPage) ? "playing" : ((content is ListenTogetherPage) ? "together" : ((content is SettingsPage) ? "settings" : ((e.Parameter is TrackListRequest { Kind: TrackListKind.Liked }) ? "liked" : ""))))))))));
+		UpdateSidebar((content is CommunityPage) ? "community" : (content is HomePage) ? "home" : ((content is SearchPage) ? "search" : ((content is ArtistPage) ? "artist" : ((content is LibraryPage) ? ((e.Parameter as string == "albums") ? "albums" : "library") : ((content is QueuePage) ? "queue" : ((content is DevicesPage) ? "devices" : ((content is NowPlayingPage) ? "playing" : ((content is ListenTogetherPage) ? "together" : ((content is SettingsPage) ? "settings" : ((content is PlaylistsPage || e.Parameter is TrackListRequest { Kind: TrackListKind.Local }) ? "playlists" : ((e.Parameter is TrackListRequest { Kind: TrackListKind.Liked }) ? "liked" : ((e.Parameter is TrackListRequest { Kind: TrackListKind.Computer }) ? "pc" : ""))))))))))));
 	}
 
 	public void OpenSearch(string query)
@@ -786,13 +1098,64 @@ public sealed partial class MainWindow : Window
 		NavigateTo("search");
 	}
 
+	/// <summary>The page the queue came from: the playlist, the artist, the search…</summary>
+	public void OpenSource(YtMusic.Core.Playback.PlaySource source)
+	{
+		switch (source.Kind)
+		{
+		case YtMusic.Core.Playback.PlaySourceKind.Playlist:
+		case YtMusic.Core.Playback.PlaySourceKind.Album:
+			if (source.Id != null)
+			{
+				ContentFrame.Navigate(typeof(TrackListPage), new TrackListRequest(TrackListKind.Playlist, source.Id, source.Name));
+			}
+			break;
+		case YtMusic.Core.Playback.PlaySourceKind.Mix:
+			if (source.Id != null && !source.Id.StartsWith("audial:", StringComparison.Ordinal))
+			{
+				ContentFrame.Navigate(typeof(TrackListPage), new TrackListRequest(TrackListKind.Playlist, source.Id, source.Name));
+			}
+			else
+			{
+				NavigateTo("home");
+			}
+			break;
+		case YtMusic.Core.Playback.PlaySourceKind.LocalPlaylist:
+			ContentFrame.Navigate(typeof(TrackListPage), new TrackListRequest(TrackListKind.Local, source.Id, source.Name));
+			break;
+		case YtMusic.Core.Playback.PlaySourceKind.Liked:
+			NavigateTo("liked");
+			break;
+		case YtMusic.Core.Playback.PlaySourceKind.Computer:
+			ContentFrame.Navigate(typeof(TrackListPage), new TrackListRequest(TrackListKind.Computer, null, L.T("Músicas do PC")));
+			break;
+		case YtMusic.Core.Playback.PlaySourceKind.Artist:
+			if (source.Id != null)
+			{
+				ContentFrame.Navigate(typeof(ArtistPage), new ChannelSummary(source.Id, source.Name, null));
+			}
+			else
+			{
+				NavigateTo("artist");
+			}
+			break;
+		case YtMusic.Core.Playback.PlaySourceKind.Search:
+			OpenSearch(source.Name);
+			break;
+		case YtMusic.Core.Playback.PlaySourceKind.Recent:
+			NavigateTo("home");
+			break;
+		}
+	}
+
 	private void UpdateSidebar(string tag)
 	{
-		foreach (Button item in Sidebar.Children.OfType<Button>())
+		foreach (Button item in Sidebar.Children.OfType<Button>().Concat(SidebarFooter.Children.OfType<Button>()))
 		{
 			bool flag = item.Tag as string == tag;
-			item.Background = flag ? (Brush)Application.Current.Resources["Brush.Accent"] : new SolidColorBrush(Color.FromArgb(0, 0, 0, 0));
-			item.Foreground = (Brush)Application.Current.Resources[flag ? "Brush.AccentText" : "Brush.TextSecondary"];
+			item.Background = flag ? (Brush)Application.Current.Resources["Brush.Selected"] : new SolidColorBrush(Color.FromArgb(0, 0, 0, 0));
+			item.Foreground = (Brush)Application.Current.Resources[flag ? "Brush.Rose" : "Brush.TextSecondary"];
+			item.FontWeight = flag ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
 		}
 	}
 
@@ -802,9 +1165,9 @@ public sealed partial class MainWindow : Window
 		{
 			SidebarCollections.ItemsSource = new PlaylistSummary[4]
 			{
-				new PlaylistSummary("demo-pl-1", "Mix Relax", 6, null, IsDemo: true),
-				new PlaylistSummary("demo-pl-2", "Foco Profundo", 6, null, IsDemo: true),
-				new PlaylistSummary("demo-pl-3", "Descobertas da Semana", 6, null, IsDemo: true),
+				new PlaylistSummary("demo-pl-1", L.T("Mix Relax"), 6, null, IsDemo: true),
+				new PlaylistSummary("demo-pl-2", L.T("Foco Profundo"), 6, null, IsDemo: true),
+				new PlaylistSummary("demo-pl-3", L.T("Descobertas da Semana"), 6, null, IsDemo: true),
 				new PlaylistSummary("demo-pl-4", "Synthwave & Lo-Fi", 6, null, IsDemo: true)
 			};
 		}
@@ -851,6 +1214,25 @@ public sealed partial class MainWindow : Window
 		{
 			args.Cancel = true;
 			sender.Hide();
+			return;
+		}
+		// closing for real: the window goes away at once, the services are shut down behind it
+		sender.Hide();
+		if (!_restarting)
+		{
+			// and if one of them hangs (a device, a pipe, the player stopping), the app still ends: never a window
+			// that looks closed with the process left running
+			Thread watchdog = new Thread(() =>
+			{
+				Thread.Sleep(3000);
+				App.Diagnose("Exit watchdog: shutdown took over 3 s, ending the process");
+				Environment.Exit(0);
+			})
+			{
+				IsBackground = true,
+				Name = "Audial exit watchdog"
+			};
+			watchdog.Start();
 		}
 	}
 
@@ -871,22 +1253,67 @@ public sealed partial class MainWindow : Window
 		Close();
 	}
 
-	private void PersistAndDispose()
+	private T Own<T>() where T : notnull => (T)(_ownServices.GetService(typeof(T)) ?? throw new InvalidOperationException(typeof(T).Name));
+
+	private bool _servicesReleased;
+
+	/// <summary>
+	/// Stops this session's background services (radio port, cabin, wheel buttons, overlay...). App.OpenSession calls it
+	/// before building the next window, so the new session can take the same port and devices.
+	/// </summary>
+	internal void ReleaseSessionServices()
 	{
-		App.GetService<ListenRoom>().Dispose();
-		App.GetService<LiveOverlayService>().Dispose();
-		App.GetService<DiscordPresenceService>().Dispose();
-		App.GetService<GoogleMusicReceiver>().Dispose();
-		(Shell.Player.Playback.Player as IDisposable)?.Dispose();
+		if (_servicesReleased)
+		{
+			return;
+		}
+		_servicesReleased = true;
+		ShutdownStep("room", () => Own<ListenRoom>().Dispose());
+		ShutdownStep("overlay", () => Own<LiveOverlayService>().Dispose());
+		ShutdownStep("cabin", () => Own<Platform.Games.CabinMode>().Dispose());
+		ShutdownStep("game buttons", () => Own<Platform.Games.GameButtons>().Dispose());
+		ShutdownStep("game radio", () => Own<Platform.Games.GameRadioServer>().Dispose());
+		ShutdownStep("discord", () => Own<DiscordPresenceService>().Dispose());
+		ShutdownStep("receiver", () => Own<GoogleMusicReceiver>().Dispose());
+		ShutdownStep("lights", () => Own<LightingService>().Dispose());
+		ShutdownStep("playback memory", () => Own<PlaybackMemory>().Dispose());
+	}
+
+	/// <summary>One step of closing: one that fails doesn't stop the others; a slow one is logged.</summary>
+	private static void ShutdownStep(string name, Action step)
+	{
+		Stopwatch watch = Stopwatch.StartNew();
 		try
 		{
-			_settingsStore.Save(_settings);
+			step();
 		}
-		catch (IOException)
+		catch (Exception ex)
 		{
+			App.Diagnose($"Shutdown {name} failed: {ex.GetType().Name}: {ex.Message}");
 		}
-		Tray.Dispose();
-		_mediaTransport?.Dispose();
+		if (watch.ElapsedMilliseconds >= 50)
+		{
+			App.Diagnose($"Shutdown {name}: {watch.ElapsedMilliseconds} ms");
+		}
+	}
+
+	private void PersistAndDispose()
+	{
+		// what must not be lost first (the settings, the tray icon), then the rest, each step timed in the log
+		ShutdownStep("settings", () =>
+		{
+			try
+			{
+				_settingsStore.Save(_settings);
+			}
+			catch (IOException)
+			{
+			}
+		});
+		ShutdownStep("tray", () => Tray.Dispose());
+		ShutdownStep("services", ReleaseSessionServices);
+		ShutdownStep("player", () => (Shell.Player.Playback.Player as IDisposable)?.Dispose());
+		ShutdownStep("media keys", () => _mediaTransport?.Dispose());
 		_appearance.PropertyChanged -= OnAppearanceChanged;
 		Shell.PropertyChanged -= OnShellChanged;
 	}

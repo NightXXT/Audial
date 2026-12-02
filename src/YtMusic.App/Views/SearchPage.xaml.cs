@@ -53,6 +53,11 @@ public sealed partial class SearchPage : Page, IReloadablePage
 	{
 		ViewModel = App.GetService<SearchViewModel>();
 		InitializeComponent();
+		SearchSuggestionsPopup.Attach(QueryBox, text =>
+		{
+			ViewModel.Query = text;
+			ViewModel.SearchCommand.Execute(null);
+		});
 		UpdatePills("All");
 	}
 
@@ -120,6 +125,22 @@ public sealed partial class SearchPage : Page, IReloadablePage
 		if (UiHelpers.ItemOf(sender) is PlaylistSummary dataContext)
 		{
 			OpenPlaylist(dataContext);
+		}
+	}
+
+	private void OnTrackContext(UIElement sender, ContextRequestedEventArgs args)
+	{
+		if (UiHelpers.ItemOf(sender) is Track track)
+		{
+			PlaylistMenu.OnContextRequested(sender, args, track);
+		}
+	}
+
+	private void OnMoreClick(object sender, RoutedEventArgs e)
+	{
+		if (UiHelpers.ItemOf(sender) is Track track)
+		{
+			PlaylistMenu.ShowForTrack((FrameworkElement)sender, track);
 		}
 	}
 

@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using System.Xml;
 using YtMusic.Core.Abstractions;
 using YtMusic.Core.Models;
+using YtMusic.Core.Localization;
 
 namespace YtMusic.Services.Library;
 
@@ -42,7 +43,7 @@ public sealed class YouTubeDataApiLibraryProvider : ILibraryProvider
 			JsonElement value;
 			JsonElement value2;
 			int? itemCount = ((item.TryGetProperty("contentDetails", out value) && value.TryGetProperty("itemCount", out value2)) ? new int?(value2.GetInt32()) : null);
-			list.Add(new PlaylistSummary(@string, property.GetProperty("title").GetString() ?? "(sem título)", itemCount, Thumbnail(property)));
+			list.Add(new PlaylistSummary(@string, property.GetProperty("title").GetString() ?? L.T("(sem título)"), itemCount, Thumbnail(property)));
 		}
 		return new Page<PlaylistSummary>(list, NextToken(doc));
 	}
@@ -69,7 +70,7 @@ public sealed class YouTubeDataApiLibraryProvider : ILibraryProvider
 				string @string = item.GetProperty("contentDetails").GetProperty("videoId").GetString();
 				if (!string.IsNullOrEmpty(@string))
 				{
-					string name = StringOrNull(property, "videoOwnerChannelTitle") ?? StringOrNull(property, "channelTitle") ?? "Desconhecido";
+					string name = StringOrNull(property, "videoOwnerChannelTitle") ?? StringOrNull(property, "channelTitle") ?? L.T("Desconhecido");
 					drafts.Add((@string, text, CleanArtist(name), Thumbnail(property)));
 				}
 			}
@@ -97,7 +98,7 @@ public sealed class YouTubeDataApiLibraryProvider : ILibraryProvider
 				if (!string.IsNullOrEmpty(string3))
 				{
 					JsonElement property3 = item.GetProperty("snippet");
-					drafts.Add((string3, WebUtility.HtmlDecode(property3.GetProperty("title").GetString() ?? ""), CleanArtist(StringOrNull(property3, "channelTitle") ?? "Desconhecido"), Thumbnail(property3)));
+					drafts.Add((string3, WebUtility.HtmlDecode(property3.GetProperty("title").GetString() ?? ""), CleanArtist(StringOrNull(property3, "channelTitle") ?? L.T("Desconhecido")), Thumbnail(property3)));
 				}
 			}
 			Dictionary<string, TimeSpan> durations = await GetDurationsAsync(drafts.Select<(string, string, string, string), string>(((string Id, string Title, string Artist, string Art) d) => d.Id), ct);

@@ -14,6 +14,7 @@ using Windows.Devices.Enumeration;
 using Windows.Media.Devices;
 using YtMusic.App.Platform;
 using YtMusic.Presentation.ViewModels;
+using YtMusic.Core.Localization;
 
 namespace YtMusic.App.Views;
 public sealed partial class DevicesPage : Page
@@ -41,6 +42,7 @@ public sealed partial class DevicesPage : Page
 			_receiver.PropertyChanged += OnChanged;
 			Refresh();
 			_ = RefreshOutputAsync();
+			_ = RefreshFirewallAsync();
 		};
 		base.Unloaded += delegate
 		{
@@ -90,11 +92,59 @@ public sealed partial class DevicesPage : Page
 	{
 		if (App.GetService<ShellViewModel>().IsDemo)
 		{
-			StatusText.Text = "Abra o catálogo real para ativar o receptor. A demonstração não toca áudio.";
+			StatusText.Text = L.T("Abra o catálogo real para ativar o receptor. A demonstração não toca áudio.");
 		}
 		else
 		{
 			await _receiver.StartAsync(ReceiverName.Text);
+		}
+	}
+
+	private bool _firewallChecking;
+
+	/// <summary>Shows the "Liberar na rede" warning when the firewall would hide this PC from the phone.</summary>
+	private async Task RefreshFirewallAsync()
+	{
+		if (_firewallChecking)
+		{
+			return;
+		}
+		_firewallChecking = true;
+		try
+		{
+			ReceiverFirewall.State state = await Task.Run(ReceiverFirewall.Check);
+			App.Diagnose("Receiver firewall: " + state);
+			FirewallPanel.Visibility = state == ReceiverFirewall.State.Blocked ? Visibility.Visible : Visibility.Collapsed;
+		}
+		finally
+		{
+			_firewallChecking = false;
+		}
+	}
+
+	private async void OnAllowNetwork(object sender, RoutedEventArgs e)
+	{
+		FirewallButton.IsEnabled = false;
+		try
+		{
+			if (await ReceiverFirewall.AllowAsync())
+			{
+				FirewallPanel.Visibility = Visibility.Collapsed;
+				if (_receiver.IsRunning)
+				{
+					// announce again on the network now that it is open: restart the receiver
+					_receiver.Stop();
+					await _receiver.StartAsync(ReceiverName.Text);
+				}
+			}
+			else
+			{
+				FirewallText.Text = L.T("Não deu para liberar (a permissão do Windows foi negada ou o PC é gerenciado). Use o código de pareamento: ele funciona mesmo assim.");
+			}
+		}
+		finally
+		{
+			FirewallButton.IsEnabled = true;
 		}
 	}
 

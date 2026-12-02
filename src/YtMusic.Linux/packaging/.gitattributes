@@ -1,0 +1,3 @@
+# o AppRun e o script rodam no Linux: sempre com fim de linha LF
+* text eol=lf
+*.png binary

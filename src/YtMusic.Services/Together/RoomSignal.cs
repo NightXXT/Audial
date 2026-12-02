@@ -42,6 +42,13 @@ public sealed class RoomSignal : IDisposable
 
 	private readonly HashSet<string> _seen = new HashSet<string>(StringComparer.Ordinal);
 
+	private readonly Queue<string> _seenOrder = new Queue<string>();
+
+	private const int SeenLimit = 2048;
+
+	// A handshake is a few KB; anything that unpacks to more than this is refused instead of filling the memory.
+	private const int PlainLimit = 65536;
+
 	private readonly string _topic;
 
 	private readonly byte[] _key;
@@ -126,11 +133,26 @@ public sealed class RoomSignal : IDisposable
 		{
 			using JsonDocument jsonDocument = JsonDocument.Parse(line);
 			JsonElement root = jsonDocument.RootElement;
-			if (root.GetProperty("event").GetString() != "message" || !_seen.Add(root.GetProperty("id").GetString() ?? ""))
+			if (root.GetProperty("event").GetString() != "message")
 			{
 				return;
 			}
-			byte[] opened = Open(Convert.FromBase64String(root.GetProperty("message").GetString() ?? ""));
+			string id = root.GetProperty("id").GetString() ?? "";
+			if (!_seen.Add(id))
+			{
+				return;
+			}
+			_seenOrder.Enqueue(id);
+			if (_seenOrder.Count > SeenLimit)
+			{
+				_seen.Remove(_seenOrder.Dequeue());
+			}
+			string body = root.GetProperty("message").GetString() ?? "";
+			if (body.Length > PlainLimit)
+			{
+				return;
+			}
+			byte[] opened = Open(Convert.FromBase64String(body));
 			RoomSignalMessage? message = JsonSerializer.Deserialize<RoomSignalMessage>(opened);
 			if ((object?)message != null)
 			{
@@ -179,7 +201,16 @@ public sealed class RoomSignal : IDisposable
 	{
 		using DeflateStream deflateStream = new DeflateStream(new MemoryStream(data), CompressionMode.Decompress);
 		using MemoryStream memoryStream = new MemoryStream();
-		deflateStream.CopyTo(memoryStream);
+		byte[] buffer = new byte[8192];
+		int read;
+		while ((read = deflateStream.Read(buffer, 0, buffer.Length)) > 0)
+		{
+			if (memoryStream.Length + read > PlainLimit)
+			{
+				throw new InvalidDataException("Mensagem grande demais.");
+			}
+			memoryStream.Write(buffer, 0, read);
+		}
 		return memoryStream.ToArray();
 	}
 

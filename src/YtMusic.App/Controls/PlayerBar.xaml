@@ -1,87 +1,114 @@
 <?xml version="1.0" encoding="utf-8"?>
-<UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:platform="using:YtMusic.App.Platform" x:Class="YtMusic.App.Controls.PlayerBar">
-    <Border Background="{StaticResource Brush.Background}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,1,0,0" Height="{StaticResource Size.PlayerBar.Height}">
+<UserControl xmlns:l="using:YtMusic.App.Platform" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:platform="using:YtMusic.App.Platform" x:Class="YtMusic.App.Controls.PlayerBar">
+    <Border Background="{StaticResource Brush.SurfaceRaised}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,1,0,0" Height="{StaticResource Size.PlayerBar.Height}">
+        <Grid>
         <Grid Padding="24,0" ColumnSpacing="16">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" MinWidth="200" />
-                <ColumnDefinition Width="2*" MaxWidth="672" />
+                <ColumnDefinition Width="*" MinWidth="220" />
+                <ColumnDefinition Width="2*" MaxWidth="576" />
                 <ColumnDefinition Width="*" MinWidth="220" />
             </Grid.ColumnDefinitions>
             <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
-                <Grid Width="{StaticResource Size.Artwork.PlayerBar}" Height="{StaticResource Size.Artwork.PlayerBar}" CornerRadius="{StaticResource Radius.Artwork}" Background="{StaticResource Brush.AccentGradient}">
-                    <FontIcon Glyph="&#xE8D6;" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource Brush.AccentText}" />
-                    <Image Source="{x:Bind platform:UiHelpers.Image(ViewModel.ArtworkUrl), Mode=OneWay}" Stretch="UniformToFill" />
+                <Grid Width="{StaticResource Size.Artwork.PlayerBar}" Height="{StaticResource Size.Artwork.PlayerBar}" CornerRadius="12" Background="{StaticResource Brush.AccentGradient}">
+                    <FontIcon Glyph="&#xE93C;" FontSize="26" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource Brush.AccentText}" />
+                    <Image Source="{x:Bind platform:UiHelpers.ImageAt(ViewModel.ArtworkUrl, 64), Mode=OneWay}" Stretch="UniformToFill" />
                 </Grid>
-                <StackPanel VerticalAlignment="Center" MaxWidth="200">
-                    <Button Click="OnNowPlaying" Background="Transparent" BorderThickness="0" Padding="0" AutomationProperties.Name="Abrir Tocando agora">
-                        <TextBlock Text="{x:Bind ViewModel.Title, Mode=OneWay}" Style="{StaticResource Text.Body}" FontSize="13" FontWeight="SemiBold" />
+                <StackPanel VerticalAlignment="Center" MaxWidth="220">
+                    <Button Click="OnNowPlaying" Background="Transparent" BorderThickness="0" Padding="0" AutomationProperties.Name="{l:Tx T='Abrir Tocando agora'}">
+                        <TextBlock Text="{x:Bind ViewModel.Title, Mode=OneWay}" Style="{StaticResource Text.Body}" FontSize="16" LineHeight="24" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                     </Button>
-                    <TextBlock Text="{x:Bind ViewModel.Artist, Mode=OneWay}" Style="{StaticResource Text.Time}" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Visibility="{x:Bind ViewModel.IsDemoTrack, Mode=OneWay}" Text="DEMO — simulado" Foreground="{StaticResource Brush.Warning}" FontSize="{StaticResource FontSize.Label}" />
+                    <TextBlock Text="{x:Bind ViewModel.Artist, Mode=OneWay}" FontSize="12" LineHeight="16" Foreground="{StaticResource Brush.TextSecondary}" TextTrimming="CharacterEllipsis" />
+                    <HyperlinkButton Click="OnSource" Padding="0" Margin="0,1,0,0" Visibility="{x:Bind ViewModel.HasSource, Mode=OneWay}" ToolTipService.ToolTip="{l:Tx T='Voltar para onde está tocando'}" AutomationProperties.Name="{x:Bind ViewModel.SourceText, Mode=OneWay}">
+                        <TextBlock Text="{x:Bind ViewModel.SourceText, Mode=OneWay}" FontSize="11" LineHeight="14" Foreground="{StaticResource Brush.Rose}" TextTrimming="CharacterEllipsis" MaxWidth="220" />
+                    </HyperlinkButton>
+                    <TextBlock Visibility="{x:Bind ViewModel.IsDemoTrack, Mode=OneWay}" Text="{l:Tx T='DEMO — simulado'}" Foreground="{StaticResource Brush.Warning}" FontSize="{StaticResource FontSize.Label}" />
                 </StackPanel>
             </StackPanel>
-            <Grid Grid.Column="1" VerticalAlignment="Center" RowSpacing="2">
+            <Grid Grid.Column="1" VerticalAlignment="Center" RowSpacing="6">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16">
-                    <Button Command="{x:Bind ViewModel.PreviousCommand}" Style="{StaticResource Button.Icon}" AutomationProperties.Name="Anterior">
-                        <FontIcon Glyph="&#xE892;" FontSize="18" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="20">
+                    <Button Command="{x:Bind ViewModel.ShuffleCommand}" Style="{StaticResource Button.Icon}" AutomationProperties.Name="{x:Bind ViewModel.ShuffleLabel, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind ViewModel.ShuffleLabel, Mode=OneWay}">
+                        <Grid>
+                            <FontIcon Glyph="&#xE8B1;" FontSize="20" Visibility="{x:Bind platform:UiHelpers.Not(ViewModel.IsShuffleOn), Mode=OneWay}" />
+                            <FontIcon Glyph="&#xE8B1;" FontSize="20" Foreground="{StaticResource Brush.Accent}" Visibility="{x:Bind platform:UiHelpers.Visible(ViewModel.IsShuffleOn), Mode=OneWay}" />
+                            <Ellipse Width="4" Height="4" Fill="{StaticResource Brush.Accent}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,-7" Visibility="{x:Bind platform:UiHelpers.Visible(ViewModel.IsShuffleOn), Mode=OneWay}" />
+                            <FontIcon Glyph="&#xE735;" FontSize="9" Foreground="{StaticResource Brush.Rose}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-5,-7,0" Visibility="{x:Bind platform:UiHelpers.Visible(ViewModel.IsSmartShuffleOn), Mode=OneWay}" />
+                        </Grid>
                     </Button>
-                    <Button Command="{x:Bind ViewModel.PlayPauseCommand}" Style="{StaticResource Button.Play}" Background="{StaticResource Brush.PlayGradient}" Width="40" Height="40" MinWidth="40" MinHeight="40" CornerRadius="20" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" AutomationProperties.Name="Reproduzir ou pausar">
+                    <Button Command="{x:Bind ViewModel.PreviousCommand}" Style="{StaticResource Button.Icon}" AutomationProperties.Name="{l:Tx T='Anterior'}">
+                        <FontIcon Glyph="&#xE892;" FontSize="20" />
+                    </Button>
+                    <Button Command="{x:Bind ViewModel.PlayPauseCommand}" Style="{StaticResource Button.Play}" Background="{StaticResource Brush.PlayGradient}" Width="44" Height="44" MinWidth="44" MinHeight="44" CornerRadius="22" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" AutomationProperties.Name="{l:Tx T='Reproduzir ou pausar'}">
                         <Button.Resources>
-                            <LinearGradientBrush x:Key="ButtonBackgroundPointerOver" StartPoint="0,1" EndPoint="1,0">
-                                <GradientStop Color="#FFFB7185" Offset="0" />
-                                <GradientStop Color="#FFF751A1" Offset="1" />
-                            </LinearGradientBrush>
-                            <LinearGradientBrush x:Key="ButtonBackgroundPressed" StartPoint="0,1" EndPoint="1,0">
-                                <GradientStop Color="#FFE11D48" Offset="0" />
-                                <GradientStop Color="#FFDB2777" Offset="1" />
-                            </LinearGradientBrush>
+                            <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="Brush.PlayGradientHover" />
+                            <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="Brush.PlayGradientPressed" />
                         </Button.Resources>
                         <Grid Width="24" Height="24">
-                            <FontIcon Visibility="{x:Bind platform:UiHelpers.Not(ViewModel.IsLoading), Mode=OneWay}" Glyph="{x:Bind platform:UiHelpers.PlayGlyph(ViewModel.IsPlaying), Mode=OneWay}" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <FontIcon Visibility="{x:Bind platform:UiHelpers.Not(ViewModel.IsLoading), Mode=OneWay}" Glyph="{x:Bind platform:UiHelpers.PlayGlyph(ViewModel.IsPlaying), Mode=OneWay}" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             <ProgressRing IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}" Visibility="{x:Bind platform:UiHelpers.Visible(ViewModel.IsLoading), Mode=OneWay}" Width="20" Height="20" />
                         </Grid>
                     </Button>
-                    <Button Command="{x:Bind ViewModel.NextCommand}" Style="{StaticResource Button.Icon}" AutomationProperties.Name="Próxima">
-                        <FontIcon Glyph="&#xE893;" FontSize="18" />
+                    <Button Command="{x:Bind ViewModel.NextCommand}" Style="{StaticResource Button.Icon}" AutomationProperties.Name="{l:Tx T='Próxima'}">
+                        <FontIcon Glyph="&#xE893;" FontSize="20" />
+                    </Button>
+                    <Button Command="{x:Bind ViewModel.RepeatCommand}" Style="{StaticResource Button.Icon}" AutomationProperties.Name="{x:Bind ViewModel.RepeatLabel, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind ViewModel.RepeatLabel, Mode=OneWay}">
+                        <Grid>
+                            <FontIcon Glyph="{x:Bind ViewModel.RepeatGlyph, Mode=OneWay}" FontSize="20" Visibility="{x:Bind platform:UiHelpers.Not(ViewModel.IsRepeatOn), Mode=OneWay}" />
+                            <FontIcon Glyph="{x:Bind ViewModel.RepeatGlyph, Mode=OneWay}" FontSize="20" Foreground="{StaticResource Brush.Accent}" Visibility="{x:Bind platform:UiHelpers.Visible(ViewModel.IsRepeatOn), Mode=OneWay}" />
+                            <Ellipse Width="4" Height="4" Fill="{StaticResource Brush.Accent}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,-7" Visibility="{x:Bind platform:UiHelpers.Visible(ViewModel.IsRepeatOn), Mode=OneWay}" />
+                        </Grid>
                     </Button>
                 </StackPanel>
-                <Grid Grid.Row="1" ColumnSpacing="8" VerticalAlignment="Center">
+                <Grid Grid.Row="1" ColumnSpacing="12" VerticalAlignment="Center">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="40" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="40" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="{x:Bind ViewModel.ElapsedText, Mode=OneWay}" Style="{StaticResource Text.Time}" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                    <Slider Grid.Column="1" KeyUp="OnSeekKeyUp" PointerReleased="OnSeekPointerReleased" PointerPressed="OnSeekPointerPressed" IsEnabled="{x:Bind ViewModel.HasTrack, Mode=OneWay}" Value="{x:Bind ViewModel.PositionSeconds, Mode=OneWay}" Maximum="{x:Bind ViewModel.DurationSeconds, Mode=OneWay}" x:Name="SeekSlider" Minimum="0" IsThumbToolTipEnabled="False" VerticalAlignment="Center" AutomationProperties.Name="Progresso" />
-                    <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.DurationText, Mode=OneWay}" Style="{StaticResource Text.Time}" FontSize="11" VerticalAlignment="Center" />
+                    <TextBlock Text="{x:Bind ViewModel.ElapsedText, Mode=OneWay}" Style="{StaticResource Text.Time}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    <Slider Grid.Column="1" IsEnabled="{x:Bind ViewModel.HasTrack, Mode=OneWay}" Value="{x:Bind ViewModel.PositionSeconds, Mode=OneWay}" Maximum="{x:Bind ViewModel.DurationSeconds, Mode=OneWay}" x:Name="SeekSlider" Minimum="0" IsThumbToolTipEnabled="False" VerticalAlignment="Center" AutomationProperties.Name="{l:Tx T='Progresso'}" />
+                    <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.DurationText, Mode=OneWay}" Style="{StaticResource Text.Time}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
                 </Grid>
             </Grid>
             <StackPanel Grid.Column="2" Spacing="2" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Border x:Name="QualityBadge" Opacity="0" HorizontalAlignment="Right" Padding="8,1,8,2" CornerRadius="8" BorderThickness="1" BorderBrush="{StaticResource Brush.Border}" ToolTipService.ToolTip="{l:Tx T='Qualidade do áudio que está tocando'}">
+                    <TextBlock x:Name="QualityText" FontSize="10" FontWeight="SemiBold" CharacterSpacing="30" Foreground="{StaticResource Brush.TextSecondary}" />
+                </Border>
                 <StackPanel x:Name="RemoteDevice" Visibility="Collapsed" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
                     <FontIcon Glyph="&#xE8EA;" FontSize="12" Foreground="{StaticResource Brush.Rose}" />
                     <TextBlock x:Name="RemoteDeviceName" FontSize="11" FontWeight="SemiBold" MaxWidth="220" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Brush.Rose}" />
                 </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
-                <Button Click="OnQueue" Style="{StaticResource Button.Icon}" AutomationProperties.Name="Fila de reprodução" ToolTipService.ToolTip="Fila de reprodução">
-                    <FontIcon Glyph="&#xE8FD;" FontSize="17" />
+                <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right">
+                <Button x:Name="SoundButton" Style="{StaticResource Button.Icon}" Width="32" Height="32" CornerRadius="16" AutomationProperties.Name="{l:Tx T='Som e efeitos'}" ToolTipService.ToolTip="{l:Tx T='Som e efeitos'}">
+                    <FontIcon Glyph="&#xE9E9;" FontSize="20" />
+                    <Button.Flyout>
+                        <Flyout Placement="Top">
+                            <StackPanel Width="300" Spacing="10">
+                                <TextBlock Text="{l:Tx T='Som e efeitos'}" Style="{StaticResource Text.Heading}" />
+                                <ToggleSwitch OnContent="{l:Tx T='Ativado'}" OffContent="{l:Tx T='Desativado'}" IsOn="{x:Bind Sound.AutomixEnabled, Mode=TwoWay}" Header="{l:Tx T='Automix (transições de DJ)'}" />
+                                <ComboBox Header="{l:Tx T='Equalizador'}" ItemsSource="{x:Bind Sound.EqualizerPresetNames}" SelectedIndex="{x:Bind Sound.EqualizerPresetIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+                                <ToggleSwitch OnContent="{l:Tx T='Ativado'}" OffContent="{l:Tx T='Desativado'}" IsOn="{x:Bind Sound.EqualizerEnabled, Mode=TwoWay}" Header="{l:Tx T='Equalizador ligado'}" />
+                                <ComboBox Header="{l:Tx T='Som espacial'}" ItemsSource="{x:Bind Sound.SpatialModeNames}" SelectedIndex="{x:Bind Sound.SpatialModeIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+                                <ToggleSwitch OnContent="{l:Tx T='Ativado'}" OffContent="{l:Tx T='Desativado'}" IsOn="{x:Bind Sound.LightsEnabled, Mode=TwoWay}" Header="{l:Tx T='Luz que dança (aparelhos RGB)'}" />
+                                <HyperlinkButton Click="OnSoundSettings" Content="{l:Tx T='Mais ajustes de som'}" Padding="0" />
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
                 </Button>
-                <Button Click="OnDevices" Style="{StaticResource Button.Icon}" AutomationProperties.Name="Dispositivos" ToolTipService.ToolTip="Dispositivos">
-                    <FontIcon Glyph="&#xEC15;" FontSize="17" />
+                <Button Click="OnQueue" Style="{StaticResource Button.Icon}" Width="32" Height="32" CornerRadius="16" AutomationProperties.Name="{l:Tx T='Fila de reprodução'}" ToolTipService.ToolTip="{l:Tx T='Fila de reprodução'}">
+                    <FontIcon Glyph="&#xE90B;" FontSize="20" />
                 </Button>
-                <FontIcon Glyph="&#xE767;" FontSize="16" Foreground="{StaticResource Brush.TextSecondary}" />
-                <Slider Value="{x:Bind ViewModel.Volume, Mode=TwoWay}" Width="84" Minimum="0" Maximum="100" VerticalAlignment="Center" AutomationProperties.Name="Volume" />
-                <Button Click="OnMiniPlayer" Style="{StaticResource Button.Icon}" AutomationProperties.Name="Mini Player" ToolTipService.ToolTip="Mini Player">
-                    <FontIcon Glyph="&#xE8A7;" FontSize="16" />
-                </Button>
-                <Button Click="OnNowPlaying" Style="{StaticResource Button.Icon}" AutomationProperties.Name="Tocando agora" ToolTipService.ToolTip="Tocando agora">
-                    <FontIcon Glyph="&#xE740;" FontSize="16" />
+                <FontIcon Glyph="&#xE767;" FontSize="20" Margin="0,0,-4,0" Foreground="{StaticResource Brush.TextSecondary}" />
+                <Slider Value="{x:Bind ViewModel.Volume, Mode=TwoWay}" Width="80" Minimum="0" Maximum="100" VerticalAlignment="Center" AutomationProperties.Name="{l:Tx T='Volume'}" />
+                <Button Click="OnMiniPlayer" Style="{StaticResource Button.Icon}" Width="32" Height="32" CornerRadius="16" AutomationProperties.Name="{l:Tx T='Mini Player'}" ToolTipService.ToolTip="{l:Tx T='Mini Player'}">
+                    <FontIcon Glyph="&#xE8A7;" FontSize="20" />
                 </Button>
                 </StackPanel>
             </StackPanel>
+        </Grid>
         </Grid>
     </Border>
 </UserControl>

@@ -17,6 +17,7 @@ using YtMusic.Core.Models;
 using YtMusic.Presentation.ViewModels;
 using YtMusic.Services;
 using YtMusic.Services.Auth;
+using YtMusic.Core.Localization;
 
 namespace YtMusic.App.Platform;
 
@@ -42,7 +43,7 @@ public sealed class GoogleMusicReceiver : ObservableObject, IDisposable
 
 	private string _code = "";
 
-	private string _status = "Desativado";
+	private string _status = L.T("Desativado");
 
 	private string _device = "";
 
@@ -123,7 +124,7 @@ public sealed class GoogleMusicReceiver : ObservableObject, IDisposable
 		string node = Path.Combine(directory, "node.exe");
 		if (!File.Exists(node) || !File.Exists(Path.Combine(directory, "main.mjs")))
 		{
-			Status = "O componente receptor não está neste pacote. Extraia o ZIP completo.";
+			Status = L.T("O componente receptor não está neste pacote. Extraia o ZIP completo.");
 			return;
 		}
 		try
@@ -148,8 +149,9 @@ public sealed class GoogleMusicReceiver : ObservableObject, IDisposable
 			}
 			processStartInfo.Environment["AUDIAL_RECEIVER_NAME"] = (string.IsNullOrWhiteSpace(name) ? "Audial Windows" : name.Trim().Substring(0, Math.Min(name.Trim().Length, 60)));
 			_process = Process.Start(processStartInfo) ?? throw new IOException();
+			_ = Task.Run(() => App.Diagnose("Receiver firewall: " + ReceiverFirewall.Check()));
 			IsRunning = true;
-			Status = "Conectando ao Google…";
+			Status = L.T("Conectando ao Google…");
 			PairingCode = "";
 			ReadAsync(_process, _lifetime.Token);
 			DrainErrorsAsync(_process, _lifetime.Token);
@@ -158,7 +160,7 @@ public sealed class GoogleMusicReceiver : ObservableObject, IDisposable
 		catch (Exception ex) when (((ex is IOException || ex is JsonException || ex is Win32Exception) ? 1 : 0) != 0)
 		{
 			Stop();
-			Status = "Não foi possível iniciar o receptor. Verifique a conexão e tente novamente.";
+			Status = L.T("Não foi possível iniciar o receptor. Verifique a conexão e tente novamente.");
 		}
 	}
 
@@ -219,7 +221,7 @@ public sealed class GoogleMusicReceiver : ObservableObject, IDisposable
 				if (_process == process2 && !ct.IsCancellationRequested)
 				{
 					Stop();
-					Status = "O receptor foi encerrado. Ative novamente para reconectar.";
+					Status = L.T("O receptor foi encerrado. Ative novamente para reconectar.");
 				}
 			});
 		}
@@ -234,17 +236,17 @@ public sealed class GoogleMusicReceiver : ObservableObject, IDisposable
 		switch (value.GetString())
 		{
 		case "ready":
-			Status = "Aguardando controle. Vincule pelo código abaixo.";
+			Status = L.T("Aguardando controle. Vincule pelo código abaixo.");
 			break;
 		case "diagnostic":
 			App.Diagnose("RECEIVER TEST " + msg.GetProperty("stage").GetString());
 			break;
 		case "pairing":
 			PairingCode = msg.GetProperty("code").GetString() ?? "";
-			Status = "Código recebido do Google. Aguardando pareamento.";
+			Status = L.T("Código recebido do Google. Aguardando pareamento.");
 			break;
 		case "error":
-			Status = msg.GetProperty("message").GetString() ?? "A conexão do receptor falhou.";
+			Status = msg.GetProperty("message").GetString() ?? L.T("A conexão do receptor falhou.");
 			break;
 		case "connected":
 		{
@@ -255,7 +257,7 @@ public sealed class GoogleMusicReceiver : ObservableObject, IDisposable
 			{
 				App.Diagnose("Receiver connected: " + ConnectedDevice);
 			}
-			Status = ((@int > 0) ? "Controle conectado • áudio neste computador" : "Aguardando controle.");
+			Status = ((@int > 0) ? L.T("Controle conectado • áudio neste computador") : L.T("Aguardando controle."));
 			_vm.Playback.RemoteNext = ((@int > 0) ? ((Func<Task>)(() => SendControlAsync("next"))) : null);
 			_vm.Playback.RemotePrevious = ((@int > 0) ? ((Func<Task>)(() => SendControlAsync("previous"))) : null);
 			break;
@@ -282,7 +284,7 @@ public sealed class GoogleMusicReceiver : ObservableObject, IDisposable
 					id = id,
 					ok = false
 				});
-				Status = "Não foi possível executar um comando recebido. Tente outra faixa.";
+				Status = L.T("Não foi possível executar um comando recebido. Tente outra faixa.");
 				break;
 			}
 		}
@@ -299,7 +301,7 @@ public sealed class GoogleMusicReceiver : ObservableObject, IDisposable
 		{
 			return (array.Length == 1) ? array[0] : $"{array[0]} +{array.Length - 1}";
 		}
-		return (senders.GetArrayLength() > 0) ? "Celular" : "";
+		return (senders.GetArrayLength() > 0) ? L.T("Celular") : "";
 	}
 
 	private static string DeviceName(JsonElement sender)
@@ -453,7 +455,7 @@ public sealed class GoogleMusicReceiver : ObservableObject, IDisposable
 		catch (Exception ex) when (((ex is HttpRequestException || ex is JsonException || ex is InvalidOperationException || ex is TaskCanceledException) ? 1 : 0) != 0)
 		{
 		}
-		return new Track(id, "Faixa recebida do YouTube Music", "Controle remoto", null, null, "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg");
+		return new Track(id, L.T("Faixa enviada pelo celular"), L.T("Controle remoto"), null, null, "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg");
 		static string Text(JsonElement row, string key)
 		{
 			if (!row.TryGetProperty(key, out var value) || !value.TryGetProperty("runs", out var value2))
@@ -569,7 +571,7 @@ public sealed class GoogleMusicReceiver : ObservableObject, IDisposable
 		ConnectedDevice = "";
 		IsRunning = false;
 		PairingCode = "";
-		Status = "Desativado";
+		Status = L.T("Desativado");
 	}
 
 	private void OnTrackChanged(object? sender, EventArgs e)
@@ -579,7 +581,7 @@ public sealed class GoogleMusicReceiver : ObservableObject, IDisposable
 		if (_connected && (object)current != null && current.Id != _expectedRemoteTrack)
 		{
 			Stop();
-			Status = "Controle encerrado ao iniciar outra fila neste computador.";
+			Status = L.T("Controle encerrado ao iniciar outra fila neste computador.");
 		}
 	}
 

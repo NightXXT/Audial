@@ -18,6 +18,7 @@ using YtMusic.App.Controls;
 using YtMusic.App.Platform;
 using YtMusic.Core.Models;
 using YtMusic.Presentation.ViewModels;
+using YtMusic.Core.Localization;
 
 namespace YtMusic.App.Views;
 public sealed partial class LibraryPage : Page, IReloadablePage
@@ -60,7 +61,7 @@ public sealed partial class LibraryPage : Page, IReloadablePage
 			"recommendations" => LibraryCollection.Recommendations, 
 			_ => LibraryCollection.Playlists, 
 		};
-		PageTitle.Text = ((ViewModel.Collection == LibraryCollection.Recommendations) ? "Sugestões do Music" : ViewModel.Title);
+		PageTitle.Text = ((ViewModel.Collection == LibraryCollection.Recommendations) ? L.T("Playlists em alta") : ViewModel.Title);
 		await ViewModel.ReloadAsync();
 	}
 

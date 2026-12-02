@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<Page xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:platform="using:YtMusic.App.Platform" xmlns:dt0="using:YtMusic.Core.Models" x:Class="YtMusic.App.Views.NowPlayingPage">
+<Page xmlns:l="using:YtMusic.App.Platform" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:platform="using:YtMusic.App.Platform" xmlns:dt0="using:YtMusic.Core.Models" x:Class="YtMusic.App.Views.NowPlayingPage">
     <Page.KeyboardAccelerators>
         <KeyboardAccelerator Key="Escape" Invoked="OnEscape" />
     </Page.KeyboardAccelerators>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <Grid Padding="32,20,32,32" RowSpacing="20" SizeChanged="OnContentSizeChanged">
+        <Grid Padding="40,32,40,40" RowSpacing="32" SizeChanged="OnContentSizeChanged">
             <Grid.Background>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                    <GradientStop Color="#503E2038" Offset="0" />
-                    <GradientStop Color="#00111319" Offset="1" />
+                    <GradientStop Color="{StaticResource Color.AccentGlow}" Offset="0" />
+                    <GradientStop Color="{StaticResource Color.SecondaryFaint}" Offset="0.55" />
+                    <GradientStop Color="{StaticResource Color.SecondaryClear}" Offset="1" />
                 </LinearGradientBrush>
             </Grid.Background>
             <Grid.RowDefinitions>
@@ -21,22 +22,18 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Button Click="OnBack" Style="{StaticResource Button.Glass}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon Glyph="&#xE72B;" FontSize="14" />
-                        <TextBlock Text="Voltar à navegação" />
-                        <TextBlock Text="ESC" Style="{StaticResource Text.Label}" VerticalAlignment="Center" />
+                <Button Click="OnBack" Style="{StaticResource Button.Glass}" Height="44" Padding="20,0" CornerRadius="22">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <FontIcon Glyph="&#xE72B;" FontSize="16" />
+                        <TextBlock Text="{l:Tx T='Voltar à navegação'}" FontSize="16" FontWeight="Medium" />
+                        <TextBlock Text="{l:Tx T='ESC'}" Style="{StaticResource Text.Label}" VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>
-                <TextBlock Grid.Column="1" Text="TOCANDO AGORA" Style="{StaticResource Text.Label}" Foreground="{StaticResource Brush.Rose}" CharacterSpacing="180" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                <Button Grid.Column="2" Click="OnMiniPlayer" Style="{StaticResource Button.Glass}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon Glyph="&#xE8A7;" FontSize="14" />
-                        <TextBlock Text="Mini Player" />
-                    </StackPanel>
+                                <Button Grid.Column="2" Click="OnMiniPlayer" Style="{StaticResource Button.Glass}" Width="44" Height="44" Padding="0" CornerRadius="22" AutomationProperties.Name="{l:Tx T='Mini Player'}" ToolTipService.ToolTip="{l:Tx T='Mini Player'}">
+                    <FontIcon Glyph="&#xE8A7;" FontSize="18" />
                 </Button>
             </Grid>
-            <Grid x:Name="Columns" Grid.Row="1" ColumnSpacing="32" RowSpacing="24">
+            <Grid x:Name="Columns" Grid.Row="1" ColumnSpacing="48" RowSpacing="32">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition x:Name="LeftColumn" Width="*" />
                     <ColumnDefinition x:Name="RightColumn" Width="*" />
@@ -45,45 +42,59 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <StackPanel Spacing="12" MaxWidth="440" HorizontalAlignment="Center">
-                    <Grid Width="360" Height="360" CornerRadius="16" Background="{StaticResource Brush.SurfaceRaised}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" HorizontalAlignment="Center">
-                        <FontIcon Glyph="&#xE8D6;" FontSize="72" Foreground="{StaticResource Brush.Rose}" />
-                        <Image Source="{x:Bind platform:UiHelpers.Image(ViewModel.ArtworkUrl), Mode=OneWay}" Stretch="UniformToFill" />
+                <StackPanel Spacing="8" MaxWidth="520" HorizontalAlignment="Left">
+                    <Grid HorizontalAlignment="Left">
+                        <Grid Width="480" Height="480" CornerRadius="16" Background="{StaticResource Brush.SurfaceRaised}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" HorizontalAlignment="Left">
+                            <FontIcon Glyph="&#xE8D6;" FontSize="72" Foreground="{StaticResource Brush.Rose}" />
+                            <Image Source="{x:Bind platform:UiHelpers.ImageAt(ViewModel.ArtworkUrl, 480), Mode=OneWay}" Stretch="UniformToFill" />
+                        </Grid>
                     </Grid>
-                    <TextBlock Text="{x:Bind ViewModel.Title, Mode=OneWay}" Style="{StaticResource Text.Title}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" Margin="0,8,0,0" />
-                    <HyperlinkButton Click="OnArtist" Padding="0" Foreground="{StaticResource Brush.Rose}" Visibility="{x:Bind ViewModel.HasTrack, Mode=OneWay}">
-                        <TextBlock Text="{x:Bind ViewModel.Artist, Mode=OneWay}" FontSize="16" />
+                    <TextBlock Text="{x:Bind ViewModel.SourceKicker, Mode=OneWay}" FontSize="13" FontWeight="SemiBold" CharacterSpacing="80" Foreground="{StaticResource Brush.Rose}" Margin="0,24,0,0" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{x:Bind ViewModel.Title, Mode=OneWay}" FontSize="52" LineHeight="60" FontWeight="Bold" CharacterSpacing="-30" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                    <HyperlinkButton Click="OnArtist" Padding="0" Foreground="{StaticResource Brush.TextPrimary}" Visibility="{x:Bind ViewModel.HasTrack, Mode=OneWay}">
+                        <TextBlock Text="{x:Bind ViewModel.Artist, Mode=OneWay}" FontSize="24" LineHeight="32" />
                     </HyperlinkButton>
-                    <TextBlock Text="{x:Bind ViewModel.Album, Mode=OneWay}" Style="{StaticResource Text.Secondary}" />
-                    <TextBlock Visibility="{x:Bind platform:UiHelpers.Not(ViewModel.HasTrack), Mode=OneWay}" Text="Escolha uma faixa para começar." Style="{StaticResource Text.Secondary}" />
-                    <TextBlock Visibility="{x:Bind ViewModel.IsDemoTrack, Mode=OneWay}" Text="DEMONSTRAÇÃO • reprodução simulada, sem áudio" Foreground="{StaticResource Brush.Rose}" FontSize="12" />
-                    <Grid ColumnSpacing="8">
+                    <TextBlock Text="{x:Bind ViewModel.Album, Mode=OneWay}" FontSize="18" Foreground="{StaticResource Brush.TextSecondary}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Visibility="{x:Bind platform:UiHelpers.Not(ViewModel.HasTrack), Mode=OneWay}" Text="{l:Tx T='Escolha uma faixa para começar.'}" Style="{StaticResource Text.Secondary}" />
+                    <TextBlock Visibility="{x:Bind ViewModel.IsDemoTrack, Mode=OneWay}" Text="{l:Tx T='DEMONSTRAÇÃO • reprodução simulada, sem áudio'}" Foreground="{StaticResource Brush.Rose}" FontSize="12" />
+                    <Grid ColumnSpacing="12" Margin="0,16,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="40" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="40" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="{x:Bind ViewModel.ElapsedText, Mode=OneWay}" Style="{StaticResource Text.Time}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                        <Slider x:Name="Seek" Grid.Column="1" ValueChanged="OnSeekChanged" IsEnabled="{x:Bind ViewModel.HasTrack, Mode=OneWay}" Minimum="0" IsThumbToolTipEnabled="False" VerticalAlignment="Center" AutomationProperties.Name="Progresso" />
+                        <Slider x:Name="Seek" Grid.Column="1" IsEnabled="{x:Bind ViewModel.HasTrack, Mode=OneWay}" Minimum="0" IsThumbToolTipEnabled="False" VerticalAlignment="Center" AutomationProperties.Name="{l:Tx T='Progresso'}" />
                         <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.DurationText, Mode=OneWay}" Style="{StaticResource Text.Time}" VerticalAlignment="Center" />
                     </Grid>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="20">
-                        <Button Command="{x:Bind ViewModel.PreviousCommand}" Style="{StaticResource Button.Icon}" AutomationProperties.Name="Anterior">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Spacing="16" Margin="0,8,0,0">
+                        <Button Click="OnAddToPlaylist" IsEnabled="{x:Bind ViewModel.HasTrack, Mode=OneWay}" Style="{StaticResource Button.Glass}" Height="48" Padding="20,0" CornerRadius="24" AutomationProperties.Name="{l:Tx T='Adicionar à playlist'}">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <FontIcon Glyph="&#xE90B;" FontSize="18" />
+                                <TextBlock Text="{l:Tx T='Playlist'}" FontSize="16" FontWeight="Medium" />
+                            </StackPanel>
+                        </Button>
+                        <Rectangle Width="1" Height="28" Fill="{StaticResource Brush.Border}" />
+                        <Button Command="{x:Bind ViewModel.PreviousCommand}" Style="{StaticResource Button.Icon}" AutomationProperties.Name="{l:Tx T='Anterior'}">
                             <FontIcon Glyph="&#xE892;" FontSize="20" />
                         </Button>
-                        <Button Command="{x:Bind ViewModel.PlayPauseCommand}" Style="{StaticResource Button.Play}" Background="{StaticResource Brush.PlayGradient}" AutomationProperties.Name="Reproduzir ou pausar">
+                        <Button Command="{x:Bind ViewModel.PlayPauseCommand}" Style="{StaticResource Button.Play}" Background="{StaticResource Brush.PlayGradient}" AutomationProperties.Name="{l:Tx T='Reproduzir ou pausar'}">
+                            <Button.Resources>
+                                <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="Brush.PlayGradientHover" />
+                                <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="Brush.PlayGradientPressed" />
+                            </Button.Resources>
                             <FontIcon Glyph="{x:Bind platform:UiHelpers.PlayGlyph(ViewModel.IsPlaying), Mode=OneWay}" FontSize="20" />
                         </Button>
-                        <Button Command="{x:Bind ViewModel.NextCommand}" Style="{StaticResource Button.Icon}" AutomationProperties.Name="Próxima">
+                        <Button Command="{x:Bind ViewModel.NextCommand}" Style="{StaticResource Button.Icon}" AutomationProperties.Name="{l:Tx T='Próxima'}">
                             <FontIcon Glyph="&#xE893;" FontSize="20" />
                         </Button>
                     </StackPanel>
                 </StackPanel>
-                <Border x:Name="SidePanel" Grid.Column="1" Style="{StaticResource Card.Border}" MinHeight="520" VerticalAlignment="Top">
-                    <StackPanel Spacing="14">
+                <Border x:Name="SidePanel" Grid.Column="1" Style="{StaticResource Card.Border}" Background="{StaticResource Brush.Surface}" CornerRadius="24" Padding="40" MinHeight="560" VerticalAlignment="Top" Margin="0,80,0,0">
+                    <StackPanel Spacing="24">
                         <StackPanel x:Name="Tabs" Orientation="Horizontal" Spacing="8">
-                            <Button Click="OnTabClick" Tag="next" Content="A seguir" Style="{StaticResource Button.Chip}" />
-                            <Button Click="OnTabClick" Tag="lyrics" Content="Letra" Style="{StaticResource Button.Chip}" />
+                            <Button Click="OnTabClick" Tag="next" Content="{l:Tx T='A seguir'}" Style="{StaticResource Button.Chip}" />
+                            <Button Click="OnTabClick" Tag="lyrics" Content="{l:Tx T='Letra'}" Style="{StaticResource Button.Chip}" />
                         </StackPanel>
                         <StackPanel x:Name="NextPanel" Spacing="12">
                             <TextBlock Text="{x:Bind Queue.Summary, Mode=OneWay}" Style="{StaticResource Text.Secondary}" />
@@ -94,18 +105,18 @@
                                     </ItemsRepeater.Layout>
                                     <ItemsRepeater.ItemTemplate>
                                         <DataTemplate x:DataType="dt0:Track">
-                                            <Button Click="OnUpNextClick" Background="Transparent" BorderThickness="0" Padding="8" CornerRadius="8" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{x:Bind Title}">
+                                            <Button Click="OnUpNextClick" Background="Transparent" BorderThickness="0" Padding="12,8" CornerRadius="12" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{x:Bind Title}">
                                                 <Grid ColumnSpacing="12">
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="Auto" />
                                                         <ColumnDefinition Width="*" />
                                                         <ColumnDefinition Width="Auto" />
                                                     </Grid.ColumnDefinitions>
-                                                    <Border Width="{StaticResource Size.Artwork.Row}" Height="{StaticResource Size.Artwork.Row}" CornerRadius="6" Background="{StaticResource Brush.SurfaceRaised}">
-                                                        <Image Source="{x:Bind platform:UiHelpers.Image(ArtworkUrl)}" Stretch="UniformToFill" />
+                                                    <Border Width="{StaticResource Size.Artwork.Row}" Height="{StaticResource Size.Artwork.Row}" CornerRadius="8" Background="{StaticResource Brush.SurfaceRaised}">
+                                                        <Image Source="{x:Bind platform:UiHelpers.ImageAt(ArtworkUrl, 64)}" Stretch="UniformToFill" />
                                                     </Border>
                                                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                        <TextBlock Text="{x:Bind Title}" Style="{StaticResource Text.Body}" FontSize="13" FontWeight="SemiBold" />
+                                                        <TextBlock Text="{x:Bind Title}" Style="{StaticResource Text.Body}" FontSize="16" FontWeight="SemiBold" />
                                                         <TextBlock Text="{x:Bind Artist}" Style="{StaticResource Text.Time}" TextTrimming="CharacterEllipsis" />
                                                     </StackPanel>
                                                     <TextBlock Grid.Column="2" Text="{x:Bind platform:UiHelpers.Duration(Duration)}" Style="{StaticResource Text.Time}" VerticalAlignment="Center" />
@@ -115,12 +126,26 @@
                                     </ItemsRepeater.ItemTemplate>
                                 </ItemsRepeater>
                             </ScrollViewer>
-                            <Button Click="OnOpenQueue" Content="Abrir fila completa" Style="{StaticResource Button.Glass}" />
+                            <Button Click="OnOpenQueue" Content="{l:Tx T='Abrir fila completa'}" Style="{StaticResource Button.Glass}" Height="40" Padding="20,0" CornerRadius="20" />
                         </StackPanel>
-                        <StackPanel x:Name="LyricsPanel" Spacing="12" Visibility="Collapsed" Padding="0,48,0,0">
-                            <TextBlock Text="Letra indisponível" Style="{StaticResource Text.Heading}" HorizontalAlignment="Center" />
-                            <TextBlock Text="O Audial ainda não tem integração licenciada para mostrar letras." Style="{StaticResource Text.Secondary}" TextWrapping="Wrap" TextTrimming="None" TextAlignment="Center" />
-                        </StackPanel>
+                        <Grid x:Name="LyricsPanel" Visibility="Collapsed">
+                            <StackPanel x:Name="LyricsStatus" Spacing="12" Padding="0,48,0,0">
+                                <ProgressRing x:Name="LyricsRing" IsActive="False" Width="28" Height="28" />
+                                <TextBlock x:Name="LyricsHeading" Text="{l:Tx T='Letra indisponível'}" Style="{StaticResource Text.Heading}" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="LyricsNote" Style="{StaticResource Text.Secondary}" TextWrapping="Wrap" TextTrimming="None" TextAlignment="Center" />
+                                <Button x:Name="LyricsRetry" Click="OnLyricsRetry" Content="{l:Tx T='Tentar de novo'}" Style="{StaticResource Button.Glass}" HorizontalAlignment="Center" Visibility="Collapsed" />
+                            </StackPanel>
+                            <StackPanel x:Name="LyricsContent" Spacing="10" Visibility="Collapsed">
+                                <ScrollViewer x:Name="LyricsScroll" MaxHeight="440" VerticalScrollBarVisibility="Auto" Padding="0,0,12,0">
+                                    <StackPanel>
+                                        <TextBlock x:Name="LyricsText" FontSize="24" LineHeight="36" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="None" IsTextSelectionEnabled="True" />
+                                        <!-- timed lyrics (LRCLIB): one line per TextBlock, the one being sung lit up; click a line to jump there -->
+                                        <StackPanel x:Name="LyricsLines" Spacing="6" Padding="0,120,0,200" Visibility="Collapsed" />
+                                    </StackPanel>
+                                </ScrollViewer>
+                                <TextBlock x:Name="LyricsSource" Style="{StaticResource Text.Time}" />
+                            </StackPanel>
+                        </Grid>
                     </StackPanel>
                 </Border>
             </Grid>

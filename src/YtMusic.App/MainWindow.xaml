@@ -1,152 +1,180 @@
 <?xml version="1.0" encoding="utf-8"?>
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:YtMusic.App.Controls" xmlns:platform="using:YtMusic.App.Platform" xmlns:tb="using:H.NotifyIcon" x:Class="YtMusic.App.MainWindow" Title="Audial — YouTube Music Client">
+<Window xmlns:l="using:YtMusic.App.Platform" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:YtMusic.App.Controls" xmlns:platform="using:YtMusic.App.Platform" xmlns:tb="using:H.NotifyIcon" x:Class="YtMusic.App.MainWindow" Title="{l:Tx T='Audial'}">
     <Window.SystemBackdrop>
         <MicaBackdrop Kind="BaseAlt" />
     </Window.SystemBackdrop>
     <Window.Content>
         <Grid x:Name="Root" Background="{StaticResource Brush.Background}" RequestedTheme="Dark">
             <Grid.RowDefinitions>
-                <RowDefinition Height="40" />
+                <RowDefinition Height="32" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
             <Grid.Children>
-                <Grid x:Name="TitleBar" Padding="16,0,160,0" Background="{StaticResource Brush.Background}">
+                <Grid x:Name="TitleBar" Background="{StaticResource Brush.Background}">
                     <Grid.Children>
-<StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-    <Image Source="ms-appx:///Assets/Logo.png" Width="16" Height="16" />
-    <TextBlock Text="AUDIAL" FontSize="{StaticResource FontSize.Label}" FontWeight="SemiBold" CharacterSpacing="80" VerticalAlignment="Center" />
-    <TextBlock Text="—" FontSize="{StaticResource FontSize.Label}" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
-    <TextBlock Text="YouTube Music Client" FontSize="{StaticResource FontSize.Label}" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" />
-    <TextBlock Visibility="{x:Bind Shell.IsDemo}" Text="DEMO VISUAL • SEM ÁUDIO" Foreground="{StaticResource Brush.Rose}" FontSize="10" VerticalAlignment="Center" Margin="18,0,0,0" />
+<Border Width="240" HorizontalAlignment="Left" Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,0,1,0" Visibility="{x:Bind Workspace.Visibility, Mode=OneWay}" />
+<StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="16,0,160,0">
+    <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind Welcome.Visibility, Mode=OneWay}">
+        <Image Source="ms-appx:///Assets/Logo.png" Width="16" Height="16" />
+        <TextBlock Text="{l:Tx T='AUDIAL'}" FontSize="{StaticResource FontSize.Label}" FontWeight="SemiBold" CharacterSpacing="80" VerticalAlignment="Center" />
+    </StackPanel>
+    <TextBlock Visibility="{x:Bind Shell.IsDemo}" Text="{l:Tx T='DEMO VISUAL • SEM ÁUDIO'}" Foreground="{StaticResource Brush.Rose}" FontSize="10" VerticalAlignment="Center" Margin="18,0,0,0" />
 </StackPanel>
                     </Grid.Children>
                 </Grid>
-                <Grid SizeChanged="OnWelcomeSizeChanged" x:Name="Welcome" Grid.Row="1" Padding="40,24,40,20">
+                <Grid SizeChanged="OnWelcomeSizeChanged" x:Name="Welcome" Grid.Row="1" Padding="56,24,56,20">
+                    <!-- the welcome in motion (MainWindow.StartWelcomeMotion): it comes in, then breathes; off with "reduce motion" -->
+                    <Grid.Resources>
+                        <Storyboard x:Name="WelcomeIntro">
+                            <DoubleAnimation Storyboard.TargetName="WelcomeArt" Storyboard.TargetProperty="(UIElement.Opacity)" From="0" To="1" Duration="0:0:0.700" BeginTime="0:0:0.000">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="WelcomeArt" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.ScaleX)" From="0.92" To="1" Duration="0:0:0.700" BeginTime="0:0:0.000">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="WelcomeArt" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.ScaleY)" From="0.92" To="1" Duration="0:0:0.700" BeginTime="0:0:0.000">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="WelcomeCopy" Storyboard.TargetProperty="(UIElement.Opacity)" From="0" To="1" Duration="0:0:0.600" BeginTime="0:0:0.120">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="WelcomeCopy" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.TranslateY)" From="22" To="0" Duration="0:0:0.600" BeginTime="0:0:0.120">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                        </Storyboard>
+                        <Storyboard x:Name="WelcomeLoop">
+                            <DoubleAnimation Storyboard.TargetName="WelcomeDash" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.Rotation)" From="0" To="360" Duration="0:0:40" RepeatBehavior="Forever" />
+                            <DoubleAnimation Storyboard.TargetName="WelcomeRing" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.Rotation)" From="360" To="0" Duration="0:1:10" RepeatBehavior="Forever" />
+                            <DoubleAnimation Storyboard.TargetName="WelcomeGlow" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.ScaleX)" From="0.9" To="1.08" Duration="0:0:4" BeginTime="0:0:0" AutoReverse="True" RepeatBehavior="Forever" EnableDependentAnimation="False">
+                                <DoubleAnimation.EasingFunction><SineEase EasingMode="EaseInOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="WelcomeGlow" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.ScaleY)" From="0.9" To="1.08" Duration="0:0:4" BeginTime="0:0:0" AutoReverse="True" RepeatBehavior="Forever" EnableDependentAnimation="False">
+                                <DoubleAnimation.EasingFunction><SineEase EasingMode="EaseInOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="WelcomeGlow" Storyboard.TargetProperty="(UIElement.Opacity)" From="0.65" To="1" Duration="0:0:4" BeginTime="0:0:0" AutoReverse="True" RepeatBehavior="Forever" EnableDependentAnimation="False">
+                                <DoubleAnimation.EasingFunction><SineEase EasingMode="EaseInOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="WelcomeLogo" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.TranslateY)" From="0" To="-10" Duration="0:0:3.2" BeginTime="0:0:0" AutoReverse="True" RepeatBehavior="Forever" EnableDependentAnimation="False">
+                                <DoubleAnimation.EasingFunction><SineEase EasingMode="EaseInOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="TagMini" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.TranslateY)" From="0" To="-9" Duration="0:0:2.8" BeginTime="0:0:0" AutoReverse="True" RepeatBehavior="Forever" EnableDependentAnimation="False">
+                                <DoubleAnimation.EasingFunction><SineEase EasingMode="EaseInOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="TagRoom" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.TranslateY)" From="0" To="9" Duration="0:0:3.4" BeginTime="0:0:0.4" AutoReverse="True" RepeatBehavior="Forever" EnableDependentAnimation="False">
+                                <DoubleAnimation.EasingFunction><SineEase EasingMode="EaseInOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="TagSound" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.TranslateY)" From="0" To="-7" Duration="0:0:3.0" BeginTime="0:0:0.8" AutoReverse="True" RepeatBehavior="Forever" EnableDependentAnimation="False">
+                                <DoubleAnimation.EasingFunction><SineEase EasingMode="EaseInOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                        </Storyboard>
+                    </Grid.Resources>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <Grid.Children>
-                        <Grid ColumnSpacing="36" VerticalAlignment="Center">
+                        <!-- the first screen: the same face as the site (logo in its glow, one clear way in) -->
+                        <Grid ColumnSpacing="48" VerticalAlignment="Center" MaxWidth="1180">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition x:Name="ArtColumn" Width="*" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <Grid.Children>
-                                <Grid x:Name="WelcomeArt" Height="460" MaxWidth="500">
+                                <Grid x:Name="WelcomeArt" Height="480" MaxWidth="520" RenderTransformOrigin="0.5,0.5">
+                                    <Grid.RenderTransform><CompositeTransform /></Grid.RenderTransform>
                                     <Grid.Children>
-                                        <Ellipse Width="400" Height="400" Stroke="#25E9BCB9" StrokeThickness="1" />
-                                        <Ellipse Width="332" Height="332" Stroke="#25E9BCB9" StrokeThickness="1" StrokeDashArray="5,6" />
-                                        <Ellipse Width="244" Height="244" Stroke="#20E9BCB9" StrokeThickness="1" />
-                                        <Border Width="198" Height="198" CornerRadius="14" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,36,0,0" Opacity="0,55">
-                                            <Border.RenderTransform>
-                                                <RotateTransform Angle="-12" CenterX="99" CenterY="99" />
-                                            </Border.RenderTransform>
-                                            <Border.Child>
-                                                <Image Source="ms-appx:///Assets/Artwork/ruby.png" Stretch="UniformToFill" />
-                                            </Border.Child>
+                                        <Ellipse x:Name="WelcomeGlow" Width="460" Height="460" RenderTransformOrigin="0.5,0.5">
+                                            <Ellipse.RenderTransform><CompositeTransform /></Ellipse.RenderTransform>
+                                            <Ellipse.Fill>
+                                                <RadialGradientBrush>
+                                                    <GradientStop Color="#40F43F5E" Offset="0" />
+                                                    <GradientStop Color="#1A8B5CF6" Offset="0.55" />
+                                                    <GradientStop Color="#008B5CF6" Offset="1" />
+                                                </RadialGradientBrush>
+                                            </Ellipse.Fill>
+                                        </Ellipse>
+                                        <Ellipse x:Name="WelcomeRing" Width="400" Height="400" StrokeThickness="1" StrokeDashArray="60,8" RenderTransformOrigin="0.5,0.5">
+                                            <Ellipse.Stroke>
+                                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                    <GradientStop Color="#55F43F5E" Offset="0" />
+                                                    <GradientStop Color="#118B5CF6" Offset="0.5" />
+                                                    <GradientStop Color="#448B5CF6" Offset="1" />
+                                                </LinearGradientBrush>
+                                            </Ellipse.Stroke>
+                                            <Ellipse.RenderTransform><CompositeTransform /></Ellipse.RenderTransform>
+                                        </Ellipse>
+                                        <Ellipse x:Name="WelcomeDash" Width="320" Height="320" Stroke="#40F751A1" StrokeThickness="1" StrokeDashArray="4,7" RenderTransformOrigin="0.5,0.5">
+                                            <Ellipse.RenderTransform><CompositeTransform /></Ellipse.RenderTransform>
+                                        </Ellipse>
+                                        <Ellipse Width="236" Height="236" Stroke="#2EFFFFFF" StrokeThickness="1" />
+                                        <Image x:Name="WelcomeLogo" Source="ms-appx:///Assets/Logo.png" Width="168" Height="168">
+                                            <Image.RenderTransform><CompositeTransform /></Image.RenderTransform>
+                                        </Image>
+                                        <!-- what the app does, as small glass tags around the logo -->
+                                        <Border x:Name="TagMini" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="28,64,0,0" Padding="14,9" CornerRadius="12" Background="{StaticResource Brush.Glass}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1">
+                                            <Border.RenderTransform><CompositeTransform /></Border.RenderTransform>
+                                            <StackPanel Orientation="Horizontal" Spacing="9">
+                                                <FontIcon Glyph="&#xE8A7;" FontSize="14" Foreground="{StaticResource Brush.Rose}" />
+                                                <TextBlock Text="{l:Tx T='Mini player'}" FontSize="13" FontWeight="SemiBold" />
+                                            </StackPanel>
                                         </Border>
-                                        <Border Width="204" Height="204" CornerRadius="14" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,12,28" Opacity="0,8">
-                                            <Border.RenderTransform>
-                                                <RotateTransform Angle="12" CenterX="102" CenterY="102" />
-                                            </Border.RenderTransform>
-                                            <Border.Child>
-                                                <Image Source="ms-appx:///Assets/Artwork/night.png" Stretch="UniformToFill" />
-                                            </Border.Child>
+                                        <Border x:Name="TagRoom" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,40" Padding="14,9" CornerRadius="12" Background="{StaticResource Brush.Glass}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1">
+                                            <Border.RenderTransform><CompositeTransform /></Border.RenderTransform>
+                                            <StackPanel Orientation="Horizontal" Spacing="9">
+                                                <FontIcon Glyph="&#xE716;" FontSize="14" Foreground="{StaticResource Brush.Rose}" />
+                                                <TextBlock Text="{l:Tx T='Ouvir junto'}" FontSize="13" FontWeight="SemiBold" />
+                                            </StackPanel>
                                         </Border>
-                                        <Border Width="246" Height="270" CornerRadius="16" Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1">
-                                            <Border.RenderTransform>
-                                                <RotateTransform Angle="-3" CenterX="123" CenterY="135" />
-                                            </Border.RenderTransform>
-                                            <Border.Child>
-                                                <Grid>
-                                                    <Grid.Children>
-                                                        <Image Source="ms-appx:///Assets/Artwork/prism.png" Stretch="UniformToFill" />
-                                                        <Border Margin="12" Padding="12,10" VerticalAlignment="Bottom" CornerRadius="10" Background="#EB111319">
-                                                            <Border.Child>
-                                                                <StackPanel Spacing="3">
-                                                                    <StackPanel.Children>
-                                                                        <TextBlock Text="Spectral Horizons" FontWeight="SemiBold" />
-                                                                        <TextBlock Text="Arte de demonstração" Style="{StaticResource Text.Secondary}" />
-                                                                    </StackPanel.Children>
-                                                                </StackPanel>
-                                                            </Border.Child>
-                                                        </Border>
-                                                    </Grid.Children>
-                                                </Grid>
-                                            </Border.Child>
+                                        <Border x:Name="TagSound" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="56,0,0,62" Padding="14,9" CornerRadius="12" Background="{StaticResource Brush.Glass}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1">
+                                            <Border.RenderTransform><CompositeTransform /></Border.RenderTransform>
+                                            <StackPanel Orientation="Horizontal" Spacing="9">
+                                                <FontIcon Glyph="&#xE7F6;" FontSize="14" Foreground="{StaticResource Brush.Rose}" />
+                                                <TextBlock Text="{l:Tx T='Som espacial'}" FontSize="13" FontWeight="SemiBold" />
+                                            </StackPanel>
                                         </Border>
                                     </Grid.Children>
                                 </Grid>
-                                <StackPanel Grid.Column="1" MaxWidth="490" HorizontalAlignment="Stretch" VerticalAlignment="Center" Spacing="20">
+                                <StackPanel x:Name="WelcomeCopy" Grid.Column="1" MaxWidth="480" HorizontalAlignment="Stretch" VerticalAlignment="Center" Spacing="26">
+                                    <StackPanel.RenderTransform><CompositeTransform /></StackPanel.RenderTransform>
                                     <StackPanel.Children>
                                         <StackPanel Orientation="Horizontal" Spacing="12">
-                                            <StackPanel.Children>
-                                                <Border Width="44" Height="44" Background="{StaticResource Brush.SurfaceRaised}" CornerRadius="13">
-                                                    <Border.Child>
-                                                        <FontIcon Glyph="" Foreground="{StaticResource Brush.Rose}" />
-                                                    </Border.Child>
-                                                </Border>
-                                                <StackPanel VerticalAlignment="Center" Spacing="2">
-                                                    <StackPanel.Children>
-                                                        <TextBlock Text="AUDIAL" FontSize="17" FontWeight="SemiBold" CharacterSpacing="140" />
-                                                        <TextBlock Text="Seu espaço para a música" Style="{StaticResource Text.Secondary}" />
-                                                    </StackPanel.Children>
-                                                </StackPanel>
-                                            </StackPanel.Children>
+                                            <Image Source="ms-appx:///Assets/Logo.png" Width="40" Height="40" />
+                                            <StackPanel VerticalAlignment="Center" Spacing="1">
+                                                <TextBlock Text="{l:Tx T='AUDIAL'}" FontSize="16" FontWeight="SemiBold" CharacterSpacing="160" />
+                                                <TextBlock Text="{l:Tx T='Música de verdade no Windows'}" Style="{StaticResource Text.Secondary}" />
+                                            </StackPanel>
                                         </StackPanel>
-                                        <StackPanel Spacing="10">
-                                            <StackPanel.Children>
-                                                <TextBlock Text="Sua música, em um
-novo ambiente." FontSize="36" FontWeight="SemiBold" LineHeight="43" TextWrapping="Wrap" />
-                                                <TextBlock Text="Uma experiência pensada para o seu desktop.
-Mais espaço para descobrir, ouvir e se encontrar." Foreground="{StaticResource Brush.TextSecondary}" FontSize="14" LineHeight="22" TextWrapping="Wrap" />
-                                            </StackPanel.Children>
+                                        <StackPanel Spacing="12">
+                                            <TextBlock FontSize="40" FontWeight="SemiBold" LineHeight="48" TextWrapping="Wrap">
+                                                <Run Text="{l:Tx T='Ouça suas músicas num app '}" /><Run Text="{l:Tx T='de verdade.'}" Foreground="{StaticResource Brush.Rose}" />
+                                            </TextBlock>
+                                            <TextBlock Text="{l:Tx T='Busque qualquer música, álbum ou artista e já sai tocando. Grátis, sem conta, sem anúncio e sem rastreamento.'}" Foreground="{StaticResource Brush.TextSecondary}" FontSize="15" LineHeight="23" TextWrapping="Wrap" />
                                         </StackPanel>
-                                        <Border Padding="24" Background="{StaticResource Brush.Glass}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" CornerRadius="16">
-                                            <Border.Child>
-                                                <StackPanel Spacing="14">
-                                                    <StackPanel.Children>
-                                                        <TextBlock Text="COMECE POR AQUI" Foreground="{StaticResource Brush.Rose}" FontSize="11" CharacterSpacing="140" FontWeight="SemiBold" />
-                                                        <TextBlock Text="Conecte sua conta ou conheça o conceito." TextWrapping="Wrap" />
-                                                        <Button Click="OnWelcomeSignIn" x:Name="LoginButton" Style="{StaticResource Button.Accent}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" AutomationProperties.Name="Continuar com Google">
-                                                            <Button.Content>
-                                                                <StackPanel Orientation="Horizontal" Spacing="12">
-                                                                    <StackPanel.Children>
-                                                                        <TextBlock Text="G" FontWeight="Bold" FontSize="18" />
-                                                                        <TextBlock Text="Continuar com Google" VerticalAlignment="Center" />
-                                                                    </StackPanel.Children>
-                                                                </StackPanel>
-                                                            </Button.Content>
-                                                        </Button>
-                                                        <Button Click="OnConfigureGoogle" Content="Avançado: usar meu próprio cliente OAuth" Background="#00FFFFFF" BorderThickness="0" HorizontalAlignment="Center" FontSize="12" Padding="8,2" />
-                                                        <Button Click="OnPublicMusic" Content="Explorar catálogo do Music" Style="{StaticResource Button.Glass}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
-                                                        <Button Click="OnExploreDemo" x:Name="DemoButton" Content="Ver demonstração visual (sem áudio)" Style="{StaticResource Button.Glass}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
-                                                        <StackPanel x:Name="LoginProgress" Orientation="Horizontal" Spacing="10" Visibility="Collapsed">
-                                                            <StackPanel.Children>
-                                                                <ProgressRing Width="20" Height="20" IsActive="True" />
-                                                                <TextBlock Text="Conclua no navegador…" VerticalAlignment="Center" FontSize="12" />
-                                                                <Button Click="OnCancelLogin" Content="Cancelar" Padding="8,4" />
-                                                            </StackPanel.Children>
-                                                        </StackPanel>
-                                                        <TextBlock Text="{x:Bind Shell.StatusMessage, Mode=OneWay}" TextWrapping="Wrap" Foreground="{StaticResource Brush.Danger}" FontSize="12" />
-                                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                                            <StackPanel.Children>
-                                                                <FontIcon Glyph="" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}" />
-                                                                <TextBlock Text="Autorização no navegador. Sua senha fica com o Google." TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource Brush.TextSecondary}" MaxWidth="330" />
-                                                            </StackPanel.Children>
-                                                        </StackPanel>
-                                                    </StackPanel.Children>
+                                        <StackPanel Spacing="12">
+                                            <Button Click="OnPublicMusic" Style="{StaticResource Button.Accent}" HorizontalAlignment="Left" MinWidth="240" Padding="28,13" AutomationProperties.Name="{l:Tx T='Começar a ouvir'}">
+                                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                                    <FontIcon Glyph="&#xE768;" FontSize="15" />
+                                                    <TextBlock Text="{l:Tx T='Começar a ouvir'}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
                                                 </StackPanel>
-                                            </Border.Child>
-                                        </Border>
+                                            </Button>
+                                            <TextBlock Text="{x:Bind Shell.StatusMessage, Mode=OneWay}" TextWrapping="Wrap" Foreground="{StaticResource Brush.Danger}" FontSize="12" />
+                                        </StackPanel>
+                                        <!-- the old ways in, kept for the code behind them but no longer shown -->
+                                        <StackPanel Visibility="Collapsed">
+                                            <Button Click="OnWelcomeSignIn" x:Name="LoginButton" Content="{l:Tx T='Google'}" />
+                                            <Button Click="OnExploreDemo" x:Name="DemoButton" Content="{l:Tx T='Demo'}" />
+                                            <StackPanel x:Name="LoginProgress" Orientation="Horizontal" Spacing="10" Visibility="Collapsed">
+                                                <ProgressRing Width="20" Height="20" IsActive="False" />
+                                                <Button Click="OnCancelLogin" Content="{l:Tx T='Cancelar'}" Padding="8,4" />
+                                            </StackPanel>
+                                        </StackPanel>
                                     </StackPanel.Children>
                                 </StackPanel>
                             </Grid.Children>
                         </Grid>
                         <Border Grid.Row="1" Margin="0,24,0,0" BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,1,0,0" Padding="0,16,0,0">
                             <Border.Child>
-                                <TextBlock Text="Conceito independente • Sem afiliação com Google ou YouTube" Foreground="{StaticResource Brush.TextSecondary}" FontSize="11" TextWrapping="Wrap" />
+                                <TextBlock Text="{l:Tx T='Grátis para Windows 10 e 11 · Não é afiliado ao YouTube nem ao Google'}" Foreground="{StaticResource Brush.TextSecondary}" FontSize="11" TextWrapping="Wrap" />
                             </Border.Child>
                         </Border>
                     </Grid.Children>
@@ -154,47 +182,61 @@ Mais espaço para descobrir, ouvir e se encontrar." Foreground="{StaticResource 
                 <Grid x:Name="Workspace" Grid.Row="1" Visibility="Collapsed">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*" />
-                        <RowDefinition Height="88" />
+                        <RowDefinition Height="96" />
                     </Grid.RowDefinitions>
                     <Grid.Children>
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="240" />
                                 <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <Grid.Children>
 <Grid Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,0,1,0">
     <Grid.RowDefinitions>
-        <RowDefinition Height="Auto" />
+        <RowDefinition Height="56" />
         <RowDefinition Height="*" />
         <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
-    <StackPanel Orientation="Horizontal" Spacing="8" Padding="16">
+    <StackPanel Orientation="Horizontal" Spacing="12" Padding="20,0" VerticalAlignment="Center">
         <Image Source="ms-appx:///Assets/Logo.png" Width="32" Height="32" />
         <StackPanel VerticalAlignment="Center">
-            <TextBlock Text="Audial" FontSize="{StaticResource FontSize.Heading}" FontWeight="Bold" CharacterSpacing="-5" />
-            <TextBlock Text="YT MUSIC" FontSize="10" FontWeight="SemiBold" CharacterSpacing="40" Foreground="{StaticResource Brush.Rose}" />
+            <TextBlock Text="{l:Tx T='Audial'}" FontSize="20" LineHeight="24" FontWeight="Bold" CharacterSpacing="-5" />
+            <TextBlock Text="{l:Tx T='HI-FI DESKTOP'}" FontSize="11" FontWeight="SemiBold" CharacterSpacing="60" Foreground="{StaticResource Brush.TextSecondary}" />
         </StackPanel>
     </StackPanel>
-    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Hidden" Padding="8,0">
-        <StackPanel x:Name="Sidebar" Spacing="2">
-            <Button Click="OnSidebarClick" Tag="home" Content="Início" Style="{StaticResource Button.Nav}" />
-<Button Click="OnSidebarClick" Tag="search" Content="Buscar" Style="{StaticResource Button.Nav}" />
-<Button Click="OnSidebarClick" Tag="artist" Content="Artista" Style="{StaticResource Button.Nav}" />
-<Button Click="OnSidebarClick" Tag="library" Content="Biblioteca" Style="{StaticResource Button.Nav}" />
-<Button Click="OnSidebarClick" Tag="queue" Content="Fila" Style="{StaticResource Button.Nav}" />
-<Button Click="OnSidebarClick" Tag="devices" Content="Dispositivos" Style="{StaticResource Button.Nav}" />
-<Button Click="OnSidebarClick" Tag="playing" Content="Tocando Agora" Style="{StaticResource Button.Nav}" />
-<Button Click="OnSidebarClick" Tag="mini" Content="Mini Player" Style="{StaticResource Button.Nav}" />
-<Button Click="OnSidebarClick" Tag="together" Content="Ouvir junto" Style="{StaticResource Button.Nav}" />
-<Button Click="OnSidebarClick" Tag="settings" Content="Configurações" Style="{StaticResource Button.Nav}" />
-            <Rectangle Height="1" Fill="{StaticResource Brush.Border}" Margin="8,8" />
-            <TextBlock Text="PLAYLISTS EM DESTAQUE" Style="{StaticResource Text.Label}" Margin="12,4,12,4" />
-            <Button Click="OnSidebarClick" Tag="liked" Content="Músicas Curtidas" Style="{StaticResource Button.Nav}" FontSize="12" />
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Hidden" Padding="12,0">
+        <StackPanel x:Name="Sidebar" Spacing="2" Padding="0,12,0,8">
+            <TextBlock Text="{l:Tx T='PRINCIPAL'}" Style="{StaticResource Text.Label}" Margin="12,0,12,8" />
+            <Button Click="OnSidebarClick" Tag="home" Style="{StaticResource Button.Nav}" AutomationProperties.Name="{l:Tx T='Início'}">
+                <StackPanel Orientation="Horizontal" Spacing="12"><FontIcon Glyph="&#xE80F;" FontSize="18" /><TextBlock Text="{l:Tx T='Início'}" FontSize="14" /></StackPanel>
+            </Button>
+            <Button Click="OnSidebarClick" Tag="search" Style="{StaticResource Button.Nav}" AutomationProperties.Name="{l:Tx T='Buscar'}">
+                <StackPanel Orientation="Horizontal" Spacing="12"><FontIcon Glyph="&#xE721;" FontSize="18" /><TextBlock Text="{l:Tx T='Buscar'}" FontSize="14" /></StackPanel>
+            </Button>
+            <Button Click="OnSidebarClick" Tag="library" Style="{StaticResource Button.Nav}" AutomationProperties.Name="{l:Tx T='Biblioteca'}">
+                <StackPanel Orientation="Horizontal" Spacing="12"><FontIcon Glyph="&#xE8F1;" FontSize="18" /><TextBlock Text="{l:Tx T='Biblioteca'}" FontSize="14" /></StackPanel>
+            </Button>
+            <TextBlock Text="{l:Tx T='COLEÇÃO'}" Style="{StaticResource Text.Label}" Margin="12,20,12,8" />
+            <Button Click="OnSidebarClick" Tag="playlists" Style="{StaticResource Button.Nav}" AutomationProperties.Name="{l:Tx T='Playlists'}">
+                <StackPanel Orientation="Horizontal" Spacing="12"><FontIcon Glyph="&#xE90B;" FontSize="18" /><TextBlock Text="{l:Tx T='Playlists'}" FontSize="14" /></StackPanel>
+            </Button>
+            <Button Click="OnSidebarClick" Tag="liked" Style="{StaticResource Button.Nav}" AutomationProperties.Name="{l:Tx T='Curtidas'}">
+                <StackPanel Orientation="Horizontal" Spacing="12"><FontIcon Glyph="&#xEB51;" FontSize="18" /><TextBlock Text="{l:Tx T='Curtidas'}" FontSize="14" /></StackPanel>
+            </Button>
+            <Button Click="OnSidebarClick" Tag="pc" Style="{StaticResource Button.Nav}" AutomationProperties.Name="{l:Tx T='Músicas do PC'}">
+                <StackPanel Orientation="Horizontal" Spacing="12"><FontIcon Glyph="&#xE7F8;" FontSize="18" /><TextBlock Text="{l:Tx T='Músicas do PC'}" FontSize="14" /></StackPanel>
+            </Button>
+            <Button Click="OnSidebarClick" Tag="queue" Style="{StaticResource Button.Nav}" AutomationProperties.Name="{l:Tx T='Fila de Reprodução'}">
+                <StackPanel Orientation="Horizontal" Spacing="12"><FontIcon Glyph="&#xE8FD;" FontSize="18" /><TextBlock Text="{l:Tx T='Fila de Reprodução'}" FontSize="14" /></StackPanel>
+            </Button>
+            <Button Click="OnSidebarClick" Tag="albums" Style="{StaticResource Button.Nav}" AutomationProperties.Name="{l:Tx T='Seus álbuns'}">
+                <StackPanel Orientation="Horizontal" Spacing="12"><FontIcon Glyph="&#xE93C;" FontSize="18" /><TextBlock Text="{l:Tx T='Seus álbuns'}" FontSize="14" /></StackPanel>
+            </Button>
             <ItemsControl x:Name="SidebarCollections">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Button Click="OnCollectionClick" Style="{StaticResource Button.Nav}" FontSize="12">
+                        <Button Click="OnCollectionClick" Style="{StaticResource Button.Nav}" FontSize="13" Padding="44,6,12,6">
                             <Button.Content>
                                 <Binding Path="Title" />
                             </Button.Content>
@@ -205,27 +247,40 @@ Mais espaço para descobrir, ouvir e se encontrar." Foreground="{StaticResource 
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <Button Click="OnSidebarClick" Tag="albums" Content="Seus álbuns" Style="{StaticResource Button.Nav}" FontSize="12" />
+            <TextBlock Text="{l:Tx T='SOCIAL &amp; CONEXÃO'}" Style="{StaticResource Text.Label}" Margin="12,20,12,8" />
+            <Button Click="OnSidebarClick" Tag="together" Style="{StaticResource Button.Nav}" AutomationProperties.Name="{l:Tx T='Ouvir junto'}">
+                <StackPanel Orientation="Horizontal" Spacing="12"><FontIcon Glyph="&#xE716;" FontSize="18" /><TextBlock Text="{l:Tx T='Ouvir junto'}" FontSize="14" /></StackPanel>
+            </Button>
+            <Button Click="OnSidebarClick" Tag="devices" Style="{StaticResource Button.Nav}" AutomationProperties.Name="{l:Tx T='Dispositivos'}">
+                <StackPanel Orientation="Horizontal" Spacing="12"><FontIcon Glyph="&#xE7F4;" FontSize="18" /><TextBlock Text="{l:Tx T='Dispositivos'}" FontSize="14" /></StackPanel>
+            </Button>
+            <!-- Comunidade saiu no lançamento -->
+            <Button Click="OnSidebarClick" Tag="community" Visibility="Collapsed" Style="{StaticResource Button.Nav}" AutomationProperties.Name="{l:Tx T='Comunidade'}">
+                <StackPanel Orientation="Horizontal" Spacing="12"><FontIcon Glyph="&#xE8F2;" FontSize="18" /><TextBlock Text="{l:Tx T='Comunidade'}" FontSize="14" /></StackPanel>
+            </Button>
         </StackPanel>
     </ScrollViewer>
-    <Grid Grid.Row="2" Padding="12,8" ColumnSpacing="8" BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,1,0,0">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="32" />
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="Auto" />
-        </Grid.ColumnDefinitions>
-        <Border Width="32" Height="32" CornerRadius="16" Background="{StaticResource Brush.AccentGradient}" VerticalAlignment="Center">
-            <TextBlock Text="AU" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
-        </Border>
-        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-            <TextBlock Text="{x:Bind Shell.AccountText, Mode=OneWay}" FontSize="12" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
-            <Button Click="OnConnectAccount" Visibility="{x:Bind platform:UiHelpers.Not(Shell.IsSignedIn), Mode=OneWay}" Content="Conectar conta" FontSize="11" Background="#00FFFFFF" BorderThickness="0" Padding="0,1" Foreground="{StaticResource Brush.Rose}" />
-            <Button Click="OnSignOut" Visibility="{x:Bind Shell.IsSignedIn, Mode=OneWay}" Content="Sair da conta" FontSize="11" Background="#00FFFFFF" BorderThickness="0" Padding="0,1" Foreground="{StaticResource Brush.TextSecondary}" />
+    <StackPanel Grid.Row="2" Padding="12" Spacing="12">
+        <StackPanel x:Name="SidebarFooter" Spacing="2">
+            <Button Click="OnSidebarClick" Tag="settings" Style="{StaticResource Button.Nav}" AutomationProperties.Name="{l:Tx T='Configurações'}">
+                <StackPanel Orientation="Horizontal" Spacing="12"><FontIcon Glyph="&#xE713;" FontSize="18" /><TextBlock Text="{l:Tx T='Configurações'}" FontSize="14" /></StackPanel>
+            </Button>
         </StackPanel>
-        <Button Click="OnSidebarClick" Grid.Column="2" Tag="settings" Style="{StaticResource Button.Icon}" AutomationProperties.Name="Configurações">
-            <FontIcon Glyph="&#xE713;" FontSize="18" />
-        </Button>
-    </Grid>
+        <Grid Padding="12" ColumnSpacing="10" CornerRadius="12" Background="{StaticResource Brush.Subtle}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="32" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border Width="32" Height="32" CornerRadius="16" Background="{StaticResource Brush.Rose}" VerticalAlignment="Center">
+                <FontIcon Glyph="&#xE77B;" FontSize="16" Foreground="{StaticResource Brush.AccentText}" />
+            </Border>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock Text="{x:Bind Shell.AccountText, Mode=OneWay}" FontSize="13" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
+                <Button Click="OnConnectAccount" Visibility="Collapsed" Content="{l:Tx T='Conectar conta'}" FontSize="11" FontWeight="SemiBold" Background="#00FFFFFF" BorderThickness="0" Padding="0,1" Foreground="{StaticResource Brush.Rose}" />
+                <Button Click="OnSignOut" Visibility="{x:Bind Shell.IsSignedIn, Mode=OneWay}" Content="{l:Tx T='Sair da conta'}" FontSize="11" FontWeight="SemiBold" Background="#00FFFFFF" BorderThickness="0" Padding="0,1" Foreground="{StaticResource Brush.Rose}" />
+            </StackPanel>
+        </Grid>
+    </StackPanel>
 </Grid>
                                 <Grid Grid.Column="1">
 <Grid.Background>
@@ -241,43 +296,41 @@ Mais espaço para descobrir, ouvir e se encontrar." Foreground="{StaticResource 
                                         <RowDefinition Height="*" />
                                     </Grid.RowDefinitions>
                                     <Grid.Children>
-<Grid Padding="24,0" ColumnSpacing="16" BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,0,0,1">
+<Grid Padding="20,0" ColumnSpacing="16">
     <Grid.ColumnDefinitions>
         <ColumnDefinition Width="Auto" />
         <ColumnDefinition Width="*" />
         <ColumnDefinition Width="Auto" />
     </Grid.ColumnDefinitions>
-    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-        <Button Click="OnNavigateBack" Style="{StaticResource Button.Icon}" Width="32" Height="32" CornerRadius="16" AutomationProperties.Name="Voltar">
-            <FontIcon Glyph="&#xE72B;" FontSize="14" />
+    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+        <Button Click="OnNavigateBack" Style="{StaticResource Button.Icon}" Width="32" Height="32" CornerRadius="16" AutomationProperties.Name="{l:Tx T='Voltar'}" ToolTipService.ToolTip="{l:Tx T='Voltar'}">
+            <FontIcon Glyph="&#xE72B;" FontSize="16" />
         </Button>
-        <Button Click="OnNavigateForward" Style="{StaticResource Button.Icon}" Width="32" Height="32" CornerRadius="16" AutomationProperties.Name="Avançar">
-            <FontIcon Glyph="&#xE72A;" FontSize="14" />
+        <Button Click="OnNavigateForward" Style="{StaticResource Button.Icon}" Width="32" Height="32" CornerRadius="16" AutomationProperties.Name="{l:Tx T='Avançar'}" ToolTipService.ToolTip="{l:Tx T='Avançar'}">
+            <FontIcon Glyph="&#xE72A;" FontSize="16" />
         </Button>
     </StackPanel>
-    <Grid Grid.Column="1" MaxWidth="576" VerticalAlignment="Center">
-        <TextBox KeyDown="OnGlobalSearchKeyDown" x:Name="GlobalSearch" PlaceholderText="Buscar músicas, álbuns ou artistas no YouTube Music" Height="36" MinHeight="36" CornerRadius="8" Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" Padding="36,7,64,7" FontSize="12" VerticalAlignment="Center" AutomationProperties.Name="Busca global">
+    <Grid Grid.Column="1" MaxWidth="600" HorizontalAlignment="Stretch" VerticalAlignment="Center">
+        <TextBox KeyDown="OnGlobalSearchKeyDown" x:Name="GlobalSearch" PlaceholderText="{l:Tx T='Buscar músicas, álbuns, artistas ou colar um link...'}" Height="32" MinHeight="32" CornerRadius="16" Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" Padding="38,6,70,6" FontSize="12" VerticalAlignment="Center" AutomationProperties.Name="{l:Tx T='Busca global'}">
             <TextBox.KeyboardAccelerators>
                 <KeyboardAccelerator Invoked="OnFocusSearch" Key="K" Modifiers="Control" />
             </TextBox.KeyboardAccelerators>
         </TextBox>
-        <FontIcon Glyph="&#xE721;" FontSize="14" HorizontalAlignment="Left" Margin="12,0,0,0" Foreground="{StaticResource Brush.TextSecondary}" IsHitTestVisible="False" />
-        <Border HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" Padding="6,2" CornerRadius="4" Background="{StaticResource Brush.SurfaceRaised}" IsHitTestVisible="False">
-            <TextBlock Text="Ctrl+K" FontSize="10" Foreground="{StaticResource Brush.TextSecondary}" />
+        <FontIcon Glyph="&#xE721;" FontSize="16" HorizontalAlignment="Left" Margin="14,0,0,0" Foreground="{StaticResource Brush.TextSecondary}" IsHitTestVisible="False" />
+        <Border HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" Padding="8,2" CornerRadius="10" Background="{StaticResource Brush.Selected}" IsHitTestVisible="False">
+            <TextBlock Text="{l:Tx T='Ctrl+K'}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextSecondary}" />
         </Border>
     </Grid>
-    <Button Click="OnSidebarClick" Grid.Column="2" Tag="devices" Style="{StaticResource Button.Icon}" Width="32" Height="32" CornerRadius="16" AutomationProperties.Name="Dispositivos">
-        <FontIcon Glyph="&#xEC15;" FontSize="16" />
-    </Button>
 </Grid>
                                         <StackPanel Grid.Row="1">
                                             <StackPanel.Children>
-                                                <InfoBar Closed="OnStatusClosed" Message="{x:Bind Shell.StatusMessage, Mode=OneWay}" IsOpen="{x:Bind Shell.HasStatusMessage, Mode=OneWay}" Margin="12,0" Title="Reprodução" Severity="Informational" />
+                                                <InfoBar Closed="OnStatusClosed" Message="{x:Bind Shell.StatusMessage, Mode=OneWay}" IsOpen="{x:Bind Shell.HasStatusMessage, Mode=OneWay}" Margin="12,0" Title="{l:Tx T='Reprodução'}" Severity="Informational" />
                                             </StackPanel.Children>
                                         </StackPanel>
                                         <Frame x:Name="ContentFrame" Grid.Row="2" />
                                     </Grid.Children>
                                 </Grid>
+                                <!-- amigos ("ouvindo agora") saíram no lançamento: Controls/FriendsPanel.cs fica no código, fora da tela -->
                             </Grid.Children>
                         </Grid>
                         <controls:PlayerBar Grid.Row="1" />
@@ -290,39 +343,142 @@ Mais espaço para descobrir, ouvir e se encontrar." Foreground="{StaticResource 
                     <tb:TaskbarIcon.ContextFlyout>
                         <MenuFlyout>
                             <MenuFlyout.Items>
-                                <MenuFlyoutItem Command="{x:Bind ShowWindowCommand}" Text="Abrir Audial" />
-                                <MenuFlyoutItem Command="{x:Bind Shell.Player.PlayPauseCommand}" Text="Reproduzir / Pausar" />
-                                <MenuFlyoutItem Command="{x:Bind Shell.Player.NextCommand}" Text="Próxima" />
+                                <MenuFlyoutItem Command="{x:Bind ShowWindowCommand}" Text="{l:Tx T='Abrir Audial'}" />
+                                <MenuFlyoutItem Command="{x:Bind Shell.Player.PlayPauseCommand}" Text="{l:Tx T='Reproduzir / Pausar'}" />
+                                <MenuFlyoutItem Command="{x:Bind Shell.Player.NextCommand}" Text="{l:Tx T='Próxima'}" />
                                 <MenuFlyoutSeparator />
-                                <MenuFlyoutItem Command="{x:Bind ExitCommand}" Text="Sair" />
+                                <MenuFlyoutItem Command="{x:Bind ExitCommand}" Text="{l:Tx T='Sair'}" />
                             </MenuFlyout.Items>
                         </MenuFlyout>
                     </tb:TaskbarIcon.ContextFlyout>
                 </tb:TaskbarIcon>
-                <Grid x:Name="StartupLoading" Grid.RowSpan="2" Background="#FF111319" IsHitTestVisible="True">
+                <!-- Startup screen: two slow glows (rose and violet) drifting behind, the logo popping in and breathing with a
+                     ring of light, name and slogan rising, and an equalizer instead of a spinner. StartupMotion is started by
+                     MainWindow (not with "Reduzir animações", which leaves everything still and visible). -->
+                <Grid x:Name="StartupLoading" Grid.RowSpan="2" Background="#FF0A0B0F" IsHitTestVisible="True">
+                    <Grid.Resources>
+                        <Storyboard x:Key="StartupMotion">
+                            <!-- glows -->
+                            <DoubleAnimation Storyboard.TargetName="GlowRoseMove" Storyboard.TargetProperty="X" From="-140" To="40" Duration="0:0:7" AutoReverse="True" RepeatBehavior="Forever">
+                                <DoubleAnimation.EasingFunction><SineEase EasingMode="EaseInOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="GlowRoseMove" Storyboard.TargetProperty="Y" From="-90" To="10" Duration="0:0:9" AutoReverse="True" RepeatBehavior="Forever">
+                                <DoubleAnimation.EasingFunction><SineEase EasingMode="EaseInOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="GlowVioletMove" Storyboard.TargetProperty="X" From="150" To="-30" Duration="0:0:8" AutoReverse="True" RepeatBehavior="Forever">
+                                <DoubleAnimation.EasingFunction><SineEase EasingMode="EaseInOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="GlowVioletMove" Storyboard.TargetProperty="Y" From="100" To="-10" Duration="0:0:10" AutoReverse="True" RepeatBehavior="Forever">
+                                <DoubleAnimation.EasingFunction><SineEase EasingMode="EaseInOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="StartupGlows" Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:1.2" />
+                            <!-- logo: pops in, then breathes -->
+                            <DoubleAnimation Storyboard.TargetName="StartupLogo" Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.45" />
+                            <DoubleAnimation Storyboard.TargetName="LogoPop" Storyboard.TargetProperty="ScaleX" From="0.55" To="1" Duration="0:0:0.8">
+                                <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.45" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="LogoPop" Storyboard.TargetProperty="ScaleY" From="0.55" To="1" Duration="0:0:0.8">
+                                <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.45" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="LogoPop" Storyboard.TargetProperty="Rotation" From="-14" To="0" Duration="0:0:0.8">
+                                <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.45" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="LogoBreath" Storyboard.TargetProperty="ScaleX" From="1" To="1.06" BeginTime="0:0:0.8" Duration="0:0:1.1" AutoReverse="True" RepeatBehavior="Forever">
+                                <DoubleAnimation.EasingFunction><SineEase EasingMode="EaseInOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="LogoBreath" Storyboard.TargetProperty="ScaleY" From="1" To="1.06" BeginTime="0:0:0.8" Duration="0:0:1.1" AutoReverse="True" RepeatBehavior="Forever">
+                                <DoubleAnimation.EasingFunction><SineEase EasingMode="EaseInOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <!-- ring of light leaving the logo, over and over -->
+                            <DoubleAnimation Storyboard.TargetName="RingGrow" Storyboard.TargetProperty="ScaleX" From="0.85" To="1.9" BeginTime="0:0:0.35" Duration="0:0:2" RepeatBehavior="Forever">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="RingGrow" Storyboard.TargetProperty="ScaleY" From="0.85" To="1.9" BeginTime="0:0:0.35" Duration="0:0:2" RepeatBehavior="Forever">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="StartupRing" Storyboard.TargetProperty="Opacity" From="0.75" To="0" BeginTime="0:0:0.35" Duration="0:0:2" RepeatBehavior="Forever" />
+                            <!-- name, slogan and status rise in -->
+                            <DoubleAnimation Storyboard.TargetName="StartupTitle" Storyboard.TargetProperty="Opacity" From="0" To="1" BeginTime="0:0:0.25" Duration="0:0:0.6" />
+                            <DoubleAnimation Storyboard.TargetName="TitleRise" Storyboard.TargetProperty="Y" From="16" To="0" BeginTime="0:0:0.25" Duration="0:0:0.7">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="StartupSlogan" Storyboard.TargetProperty="Opacity" From="0" To="1" BeginTime="0:0:0.45" Duration="0:0:0.6" />
+                            <DoubleAnimation Storyboard.TargetName="SloganRise" Storyboard.TargetProperty="Y" From="14" To="0" BeginTime="0:0:0.45" Duration="0:0:0.7">
+                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="StartupEq" Storyboard.TargetProperty="Opacity" From="0" To="1" BeginTime="0:0:0.6" Duration="0:0:0.5" />
+                            <DoubleAnimation Storyboard.TargetName="StartupStatus" Storyboard.TargetProperty="Opacity" From="0" To="0.75" BeginTime="0:0:0.75" Duration="0:0:0.6" />
+                            <!-- equalizer -->
+                            <DoubleAnimation Storyboard.TargetName="Eq1" Storyboard.TargetProperty="ScaleY" From="0.25" To="1" Duration="0:0:0.45" AutoReverse="True" RepeatBehavior="Forever" />
+                            <DoubleAnimation Storyboard.TargetName="Eq2" Storyboard.TargetProperty="ScaleY" From="0.5" To="0.2" Duration="0:0:0.6" AutoReverse="True" RepeatBehavior="Forever" />
+                            <DoubleAnimation Storyboard.TargetName="Eq3" Storyboard.TargetProperty="ScaleY" From="0.3" To="1" Duration="0:0:0.38" AutoReverse="True" RepeatBehavior="Forever" />
+                            <DoubleAnimation Storyboard.TargetName="Eq4" Storyboard.TargetProperty="ScaleY" From="0.9" To="0.3" Duration="0:0:0.52" AutoReverse="True" RepeatBehavior="Forever" />
+                            <DoubleAnimation Storyboard.TargetName="Eq5" Storyboard.TargetProperty="ScaleY" From="0.2" To="0.8" Duration="0:0:0.66" AutoReverse="True" RepeatBehavior="Forever" />
+                        </Storyboard>
+                    </Grid.Resources>
                     <Grid.Children>
-                        <Grid>
-                            <Grid.Children>
-                                <Ellipse Width="520" Height="520" Fill="#18FF5357" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="18">
-                                    <StackPanel.Children>
-                                        <Border Width="64" Height="64" CornerRadius="20" Background="#FF24212A" BorderBrush="#40FF5357" BorderThickness="1" HorizontalAlignment="Center">
-                                            <Border.Child>
-                                                <FontIcon Glyph="" FontSize="28" Foreground="{StaticResource Brush.Accent}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                            </Border.Child>
-                                        </Border>
-                                        <StackPanel Spacing="5" HorizontalAlignment="Center">
-                                            <StackPanel.Children>
-                                                <TextBlock Text="AUDIAL" FontSize="20" FontWeight="SemiBold" CharacterSpacing="180" HorizontalAlignment="Center" />
-                                                <TextBlock Text="Seu espaço para a música" FontSize="13" Foreground="{StaticResource Brush.TextSecondary}" HorizontalAlignment="Center" />
-                                            </StackPanel.Children>
-                                        </StackPanel>
-                                        <ProgressRing Width="28" Height="28" IsActive="True" Foreground="{StaticResource Brush.Accent}" HorizontalAlignment="Center" />
-                                        <TextBlock Text="Preparando seu espaço…" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}" HorizontalAlignment="Center" />
-                                    </StackPanel.Children>
-                                </StackPanel>
-                            </Grid.Children>
+                        <Grid x:Name="StartupGlows" IsHitTestVisible="False">
+                            <Ellipse Width="760" Height="760" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Ellipse.RenderTransform><TranslateTransform x:Name="GlowRoseMove" X="-60" Y="-40" /></Ellipse.RenderTransform>
+                                <Ellipse.Fill>
+                                    <RadialGradientBrush>
+                                        <GradientStop Color="{StaticResource Color.AccentGlow}" Offset="0" />
+                                        <GradientStop Color="{StaticResource Color.WarmGlow}" Offset="0.45" />
+                                        <GradientStop Color="{StaticResource Color.WarmClear}" Offset="1" />
+                                    </RadialGradientBrush>
+                                </Ellipse.Fill>
+                            </Ellipse>
+                            <Ellipse Width="820" Height="820" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Ellipse.RenderTransform><TranslateTransform x:Name="GlowVioletMove" X="60" Y="50" /></Ellipse.RenderTransform>
+                                <Ellipse.Fill>
+                                    <RadialGradientBrush>
+                                        <GradientStop Color="{StaticResource Color.SecondaryGlow}" Offset="0" />
+                                        <GradientStop Color="{StaticResource Color.SecondaryFaint}" Offset="0.5" />
+                                        <GradientStop Color="{StaticResource Color.SecondaryClear}" Offset="1" />
+                                    </RadialGradientBrush>
+                                </Ellipse.Fill>
+                            </Ellipse>
                         </Grid>
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Grid Width="150" Height="150" HorizontalAlignment="Center">
+                                <Ellipse x:Name="StartupRing" Width="104" Height="104" StrokeThickness="2" Opacity="0" RenderTransformOrigin="0.5,0.5">
+                                    <Ellipse.RenderTransform><ScaleTransform x:Name="RingGrow" /></Ellipse.RenderTransform>
+                                    <Ellipse.Stroke>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Color="{StaticResource Color.Accent}" Offset="0" />
+                                            <GradientStop Color="{StaticResource Color.AccentSecondary}" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Ellipse.Stroke>
+                                </Ellipse>
+                                <Grid RenderTransformOrigin="0.5,0.5">
+                                    <Grid.RenderTransform><ScaleTransform x:Name="LogoBreath" /></Grid.RenderTransform>
+                                    <Image x:Name="StartupLogo" Opacity="0" Source="ms-appx:///Assets/Logo.png" Width="88" Height="88" RenderTransformOrigin="0.5,0.5">
+                                        <Image.RenderTransform><CompositeTransform x:Name="LogoPop" /></Image.RenderTransform>
+                                    </Image>
+                                </Grid>
+                            </Grid>
+                            <TextBlock x:Name="StartupTitle" Opacity="0" Text="{l:Tx T='AUDIAL'}" FontSize="30" FontWeight="Bold" CharacterSpacing="320" HorizontalAlignment="Center" Margin="12,6,0,0">
+                                <TextBlock.RenderTransform><TranslateTransform x:Name="TitleRise" /></TextBlock.RenderTransform>
+                            </TextBlock>
+                            <TextBlock x:Name="StartupSlogan" Opacity="0" Text="{l:Tx T='Música pra todos'}" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,8,0,0">
+                                <TextBlock.RenderTransform><TranslateTransform x:Name="SloganRise" /></TextBlock.RenderTransform>
+                                <TextBlock.Foreground>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                        <GradientStop Color="#FFFF8FA3" Offset="0" />
+                                        <GradientStop Color="#FFF751A1" Offset="0.5" />
+                                        <GradientStop Color="#FFB794F6" Offset="1" />
+                                    </LinearGradientBrush>
+                                </TextBlock.Foreground>
+                            </TextBlock>
+                            <StackPanel x:Name="StartupEq" Opacity="0" Orientation="Horizontal" Spacing="4" Height="22" HorizontalAlignment="Center" Margin="0,30,0,0">
+                                <Rectangle Width="4" Height="22" RadiusX="2" RadiusY="2" Fill="#FFF751A1" RenderTransformOrigin="0.5,1"><Rectangle.RenderTransform><ScaleTransform x:Name="Eq1" ScaleY="0.6" /></Rectangle.RenderTransform></Rectangle>
+                                <Rectangle Width="4" Height="22" RadiusX="2" RadiusY="2" Fill="#FFE85BC0" RenderTransformOrigin="0.5,1"><Rectangle.RenderTransform><ScaleTransform x:Name="Eq2" ScaleY="0.35" /></Rectangle.RenderTransform></Rectangle>
+                                <Rectangle Width="4" Height="22" RadiusX="2" RadiusY="2" Fill="#FFD066D6" RenderTransformOrigin="0.5,1"><Rectangle.RenderTransform><ScaleTransform x:Name="Eq3" ScaleY="0.9" /></Rectangle.RenderTransform></Rectangle>
+                                <Rectangle Width="4" Height="22" RadiusX="2" RadiusY="2" Fill="#FFB570E8" RenderTransformOrigin="0.5,1"><Rectangle.RenderTransform><ScaleTransform x:Name="Eq4" ScaleY="0.5" /></Rectangle.RenderTransform></Rectangle>
+                                <Rectangle Width="4" Height="22" RadiusX="2" RadiusY="2" Fill="#FF9B73F2" RenderTransformOrigin="0.5,1"><Rectangle.RenderTransform><ScaleTransform x:Name="Eq5" ScaleY="0.7" /></Rectangle.RenderTransform></Rectangle>
+                            </StackPanel>
+                            <TextBlock x:Name="StartupStatus" Text="{l:Tx T='Preparando seu espaço…'}" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}" HorizontalAlignment="Center" Margin="0,14,0,0" Opacity="0" />
+                        </StackPanel>
                     </Grid.Children>
                 </Grid>
             </Grid.Children>

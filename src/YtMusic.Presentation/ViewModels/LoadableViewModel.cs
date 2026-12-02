@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using YtMusic.Core.Abstractions;
 using YtMusic.Core.Models;
+using YtMusic.Core.Localization;
 
 namespace YtMusic.Presentation.ViewModels;
 
@@ -66,13 +67,13 @@ public abstract class LoadableViewModel : ObservableObject
 
 	public abstract Task ReloadAsync();
 
-	protected async Task RunAsync(Func<CancellationToken, Task<bool>> work, string emptyMessage = "Nada por aqui ainda.")
+	protected async Task RunAsync(Func<CancellationToken, Task<bool>> work, string? emptyMessage = null)
 	{
 		_cts?.Cancel();
 		CancellationTokenSource cts = (_cts = new CancellationTokenSource());
 		if (_auth.State == AuthState.SignedOut)
 		{
-			StateMessage = "Entre na sua conta para ver este conteúdo.";
+			StateMessage = L.T("Entre na sua conta para ver este conteúdo.");
 			State = ViewState.SignedOut;
 			return;
 		}
@@ -87,7 +88,7 @@ public abstract class LoadableViewModel : ObservableObject
 					State = ViewState.Content;
 					return;
 				}
-				StateMessage = emptyMessage;
+				StateMessage = emptyMessage ?? L.T("Nada por aqui ainda.");
 				State = ViewState.Empty;
 			}
 		}
@@ -106,7 +107,7 @@ public abstract class LoadableViewModel : ObservableObject
 		}
 		catch (Exception ex4) when (((ex4 is HttpRequestException || ex4 is IOException || ex4 is InvalidOperationException || ex4 is JsonException) ? 1 : 0) != 0)
 		{
-			StateMessage = "Algo deu errado ao carregar. Tente novamente.";
+			StateMessage = L.T("Algo deu errado ao carregar. Tente novamente.");
 			State = ViewState.Error;
 		}
 	}

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using YtMusic.Core.Abstractions;
@@ -10,7 +11,7 @@ namespace YtMusic.Services.Library;
 /// Reads the personal library through the official YouTube Data API, which accepts desktop OAuth,
 /// and keeps search and home on the public YouTube Music catalog.
 /// </summary>
-public sealed class HybridLibraryProvider : IMusicLibraryProvider, ILibraryProvider
+public sealed class HybridLibraryProvider : IMusicLibraryProvider, ILibraryProvider, ISearchSuggestions
 {
 	private readonly YouTubeMusicLibraryProvider _music;
 
@@ -80,5 +81,10 @@ public sealed class HybridLibraryProvider : IMusicLibraryProvider, ILibraryProvi
 	public Task<SearchResults> SearchAsync(string query, SearchKind kind, CancellationToken ct)
 	{
 		return _music.SearchAsync(query, kind, ct);
+	}
+
+	public Task<IReadOnlyList<string>> GetSearchSuggestionsAsync(string input, CancellationToken ct)
+	{
+		return _music.GetSearchSuggestionsAsync(input, ct);
 	}
 }

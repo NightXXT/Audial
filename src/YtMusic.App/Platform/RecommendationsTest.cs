@@ -1,0 +1,226 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using YtMusic.App.Platform.Recommendations;
+using YtMusic.Core.Abstractions;
+using YtMusic.Core.Models;
+using YtMusic.Core.Playback;
+
+namespace YtMusic.App.Platform;
+
+/// <summary>
+/// --recs-test (with AUDIAL_DIAGNOSTICS and --music-public; query in AUDIAL_RECS_QUERY): a short queue of one style
+/// plays to its end, "Continuar tocando" must carry on (logged track by track, some skipped, to see the genre hold),
+/// then the smart shuffle mixes suggestions into a list, then the weekly discoveries and daily mixes are made.
+/// Ends with "RECS TEST PASS" or "RECS TEST FAIL".
+/// </summary>
+internal static class RecommendationsTest
+{
+	private static Action<string> _navigate = delegate { };
+
+	private static Func<Microsoft.UI.Xaml.UIElement> _root = () => null!;
+
+	/// <summary>Saves what the app shows (or one element of it) as a PNG in AUDIAL_RECS_SHOTS, rendered by the app
+	/// itself: nothing on the screen is touched.</summary>
+	private static async Task ShotAsync(string name, Microsoft.UI.Xaml.UIElement? element = null)
+	{
+		string? folder = Environment.GetEnvironmentVariable("AUDIAL_RECS_SHOTS");
+		if (string.IsNullOrWhiteSpace(folder))
+		{
+			return;
+		}
+		try
+		{
+			Microsoft.UI.Xaml.UIElement target = element ?? _root();
+			Microsoft.UI.Xaml.Media.Imaging.RenderTargetBitmap bitmap = new Microsoft.UI.Xaml.Media.Imaging.RenderTargetBitmap();
+			await bitmap.RenderAsync(target);
+			Windows.Storage.Streams.IBuffer pixels = await bitmap.GetPixelsAsync();
+			System.IO.Directory.CreateDirectory(folder);
+			using System.IO.FileStream file = System.IO.File.Create(System.IO.Path.Combine(folder, name + ".png"));
+			using Windows.Storage.Streams.IRandomAccessStream stream = file.AsRandomAccessStream();
+			Windows.Graphics.Imaging.BitmapEncoder encoder = await Windows.Graphics.Imaging.BitmapEncoder.CreateAsync(Windows.Graphics.Imaging.BitmapEncoder.PngEncoderId, stream);
+			encoder.SetPixelData(Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8, Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied, (uint)bitmap.PixelWidth, (uint)bitmap.PixelHeight, 96, 96, System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.ToArray(pixels));
+			await encoder.FlushAsync();
+			App.Diagnose($"RECS TEST print {name}: {bitmap.PixelWidth}x{bitmap.PixelHeight}");
+		}
+		catch (Exception ex)
+		{
+			App.Diagnose($"RECS TEST print {name} falhou: {ex.GetType().Name} {ex.Message}");
+		}
+	}
+
+	/// <summary>The element whose TextBlock says this text, climbed up to its card (a Border) or section.</summary>
+	private static Microsoft.UI.Xaml.FrameworkElement? FindCard(Microsoft.UI.Xaml.DependencyObject node, string text, string? name = null)
+	{
+		if (node is Microsoft.UI.Xaml.FrameworkElement fe && name != null && fe.Name == name)
+		{
+			return fe;
+		}
+		if (name == null && node is Microsoft.UI.Xaml.Controls.TextBlock tb && tb.Text == text)
+		{
+			Microsoft.UI.Xaml.DependencyObject? up = tb;
+			while (up != null && !(up is Microsoft.UI.Xaml.Controls.Border b && b.Style != null))
+			{
+				up = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(up);
+			}
+			return up as Microsoft.UI.Xaml.FrameworkElement;
+		}
+		int count = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(node);
+		for (int i = 0; i < count; i++)
+		{
+			Microsoft.UI.Xaml.FrameworkElement? found = FindCard(Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(node, i), text, name);
+			if (found != null)
+			{
+				return found;
+			}
+		}
+		return null;
+	}
+
+	public static async Task RunAsync(string query, Action<string> navigate, Func<Microsoft.UI.Xaml.UIElement> root)
+	{
+		_navigate = navigate;
+		_root = root;
+		PlaybackCoordinator pc = App.GetService<PlaybackCoordinator>();
+		IPlayer player = pc.Player;
+		AppSettings settings = App.GetService<AppSettings>();
+		Recommender rec = App.GetService<Recommender>();
+		try
+		{
+			settings.ContinuePlaying = true;
+			pc.Repeat = RepeatMode.Off;
+			pc.SmartShuffle = false;
+			pc.Shuffle = false;
+			Track[] found = (await App.GetService<ILibraryProvider>().SearchAsync(query, SearchKind.Tracks, CancellationToken.None)).Tracks.ToArray();
+			Track[] queue = found.Take(3).ToArray();
+			App.Diagnose($"RECS TEST fila escolhida ({query}): " + string.Join(" | ", queue.Select(Line)));
+			await pc.PlayQueueAsync(queue, 0);
+			// the chosen songs play to their end
+			for (int i = 0; i < queue.Length; i++)
+			{
+				await FinishCurrentAsync(pc);
+			}
+			// the continuation: 12 songs, one in three skipped at 5 s
+			int suggested = 0;
+			for (int n = 1; n <= 12; n++)
+			{
+				await UntilAsync(() => player.State == PlayerState.Playing && player.Position.TotalSeconds > 1.0, 60);
+				Track current = pc.CurrentTrack!;
+				bool isSuggestion = pc.IsSuggested(current.Id);
+				suggested += isSuggestion ? 1 : 0;
+				bool skip = n % 3 == 0;
+				App.Diagnose($"RECS TEST continuar {n:00}: {Line(current)}{(isSuggestion ? " [sugerida]" : "")} — {rec.ReasonFor(current.Id)}{(skip ? " → PULADA" : "")} (fila {pc.Queue.CurrentIndex + 1}/{pc.Queue.Items.Count})");
+				if (skip)
+				{
+					await Task.Delay(4000);
+					await pc.NextAsync();
+					await Task.Delay(1500);
+				}
+				else
+				{
+					await FinishCurrentAsync(pc);
+				}
+			}
+			if (suggested < 10)
+			{
+				throw new InvalidOperationException($"Continuar tocando: só {suggested} sugestões");
+			}
+			App.Diagnose("RECS TEST continuar OK");
+			// smart shuffle on a list of 12
+			Track[] list = found.Skip(3).Take(12).ToArray();
+			if (list.Length < 8)
+			{
+				list = found.Take(12).ToArray();
+			}
+			pc.Shuffle = true;
+			pc.SmartShuffle = true;
+			await pc.PlayQueueAsync(list, 0);
+			await UntilAsync(() => pc.Queue.Items.Skip(pc.Queue.CurrentIndex + 1).Any(t => pc.IsSuggested(t.Id)), 40);
+			await Task.Delay(1500);
+			IReadOnlyList<Track> items = pc.Queue.Items.ToArray();
+			for (int i = 0; i < items.Count; i++)
+			{
+				App.Diagnose($"RECS TEST aleatório {i + 1:00}: {Line(items[i])}{(pc.IsSuggested(items[i].Id) ? " [SUGERIDA] " + rec.ReasonFor(items[i].Id) : "")}");
+			}
+			int marks = items.Count(t => pc.IsSuggested(t.Id));
+			bool adjacent = items.Zip(items.Skip(1)).Any(p => pc.IsSuggested(p.First.Id) && pc.IsSuggested(p.Second.Id));
+			if (marks == 0 || adjacent)
+			{
+				throw new InvalidOperationException($"Aleatório esperto: {marks} sugestões, seguidas={adjacent}");
+			}
+			App.Diagnose($"RECS TEST aleatório esperto OK ({marks} sugestões em {items.Count})");
+			await player.PauseAsync();
+			_navigate("queue");
+			await Task.Delay(3000);
+			await ShotAsync("fila-aleatorio-esperto");
+			_navigate("settings");
+			await Task.Delay(3000);
+			Microsoft.UI.Xaml.FrameworkElement? card = FindCard(_root(), "Recomendações");
+			await ShotAsync("configuracoes-recomendacoes", card);
+			// Home: weekly discoveries and daily mixes
+			await rec.RefreshAsync(CancellationToken.None);
+			GeneratedList? weekly = rec.Discoveries;
+			App.Diagnose($"RECS TEST descobertas: {weekly?.Tracks.Count ?? 0} — {weekly?.Subtitle}");
+			foreach (Track t in weekly?.Tracks.Take(10) ?? Enumerable.Empty<Track>())
+			{
+				App.Diagnose("RECS TEST   descoberta: " + Line(t));
+			}
+			foreach (GeneratedList mix in rec.DailyMixes)
+			{
+				App.Diagnose($"RECS TEST mix: {mix.Title} ({mix.Tracks.Count}) {mix.Subtitle}");
+			}
+			if ((weekly?.Tracks.Count ?? 0) == 0 || rec.DailyMixes.Count == 0)
+			{
+				throw new InvalidOperationException("Descobertas ou mixes vazios");
+			}
+			_navigate("home");
+			await Task.Delay(6000);
+			await ShotAsync("inicio");
+			Microsoft.UI.Xaml.FrameworkElement? forYou = FindCard(_root(), "", "ForYouSection");
+			if (forYou != null)
+			{
+				forYou.StartBringIntoView();
+				await Task.Delay(1500);
+				await ShotAsync("inicio-feito-para-voce", forYou);
+			}
+			App.Diagnose("RECS TEST PASS");
+		}
+		catch (Exception ex)
+		{
+			await player.PauseAsync();
+			App.Diagnose("RECS TEST FAIL " + ex.GetType().Name + ": " + ex.Message);
+		}
+	}
+
+	private static string Line(Track t)
+	{
+		return t.Artist + " – " + t.Title;
+	}
+
+	/// <summary>Lets the current song end by itself: jumps to 6 s before its end and waits for the next one.</summary>
+	private static async Task FinishCurrentAsync(PlaybackCoordinator pc)
+	{
+		IPlayer player = pc.Player;
+		await UntilAsync(() => player.State == PlayerState.Playing && player.Position.TotalSeconds > 1.0, 60);
+		Track current = pc.CurrentTrack!;
+		TimeSpan length = current.Duration ?? TimeSpan.FromMinutes(3.0);
+		await pc.SeekAsync(length - TimeSpan.FromSeconds(6.0));
+		await UntilAsync(() => (object?)pc.CurrentTrack != current && pc.CurrentTrack?.Id != current.Id, 60);
+	}
+
+	private static async Task UntilAsync(Func<bool> condition, double seconds)
+	{
+		DateTime deadline = DateTime.UtcNow.AddSeconds(seconds);
+		while (!condition())
+		{
+			if (DateTime.UtcNow > deadline)
+			{
+				throw new TimeoutException();
+			}
+			await Task.Delay(250);
+		}
+	}
+}

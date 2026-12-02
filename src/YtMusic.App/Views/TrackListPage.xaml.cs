@@ -10,16 +10,20 @@ using System.Windows.Input;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 using WinRT;
 using YtMusic.App.Controls;
 using YtMusic.App.Platform;
+using YtMusic.Core.Abstractions;
 using YtMusic.Core.Models;
 using YtMusic.Presentation.ViewModels;
+using YtMusic.Core.Localization;
 
 namespace YtMusic.App.Views;
 public sealed partial class TrackListPage : Page, IReloadablePage
@@ -34,7 +38,10 @@ public sealed partial class TrackListPage : Page, IReloadablePage
 
 
 
-	private TrackListRequest _request = new TrackListRequest(TrackListKind.Liked, null, "Músicas curtidas");
+	// what the hero cover was made from, so it is not made again for every song added while the list loads
+	private string? _heroKey;
+
+	private TrackListRequest _request = new TrackListRequest(TrackListKind.Liked, null, L.T("Músicas curtidas"));
 
 	private StackPanel? _queueTracks;
 
@@ -59,10 +66,19 @@ public sealed partial class TrackListPage : Page, IReloadablePage
 	private void UpdateHero()
 	{
 		int count = ViewModel.Tracks.Count;
-		TrackCount.Text = (count == 1) ? "1 faixa" : $"{count} faixas";
+		TrackCount.Text = (count == 1) ? L.T("1 faixa") : L.F("{0} faixas", count);
+		ReorderHint.Visibility = (_request.Kind == TrackListKind.Local && count > 1) ? Visibility.Visible : Visibility.Collapsed;
 		if (count > 0)
 		{
-			HeroImage.Source = UiHelpers.Image(ViewModel.Tracks[0].ArtworkUrl);
+			// albums and the liked songs keep the first song's cover; a playlist or mix shows the mosaic of its albums
+			bool mosaic = _request.Kind == TrackListKind.Local
+				|| (_request.Kind == TrackListKind.Playlist && _request.PlaylistId != null && !_request.PlaylistId.StartsWith("MP", StringComparison.Ordinal));
+			string key = mosaic ? "m|" + string.Join("|", MosaicCovers.Pick(ViewModel.Tracks)) : "t|" + ViewModel.Tracks[0].ArtworkUrl;
+			if (key != _heroKey)
+			{
+				_heroKey = key;
+				HeroImage.Source = mosaic ? UiHelpers.ListCover(_request.PlaylistId, ViewModel.Tracks, 200) : UiHelpers.ImageAt(ViewModel.Tracks[0].ArtworkUrl, 200);
+			}
 		}
 	}
 
@@ -93,7 +109,7 @@ public sealed partial class TrackListPage : Page, IReloadablePage
 			Grid grid2 = new Grid();
 			grid2.Children.Add(new TextBlock
 			{
-				Text = "Fila de reprodução",
+				Text = L.T("Fila de reprodução"),
 				FontSize = 18.0,
 				FontWeight = FontWeights.SemiBold
 			});
@@ -130,7 +146,7 @@ public sealed partial class TrackListPage : Page, IReloadablePage
 			};
 			Button button = new Button
 			{
-				Content = "Abrir fila",
+				Content = L.T("Abrir fila"),
 				Style = (Style)Application.Current.Resources["Button.Glass"],
 				HorizontalAlignment = HorizontalAlignment.Stretch
 			};
@@ -140,7 +156,7 @@ public sealed partial class TrackListPage : Page, IReloadablePage
 			};
 			Button button2 = new Button
 			{
-				Content = "Limpar",
+				Content = L.T("Limpar"),
 				Style = (Style)Application.Current.Resources["Button.Glass"]
 			};
 			button2.Click += async delegate
@@ -176,8 +192,8 @@ public sealed partial class TrackListPage : Page, IReloadablePage
 		void RefreshQueue()
 		{
 			_queueTracks.Children.Clear();
-			count.Text = $"{queue.Items.Count} faixas";
-			_queueCurrent.Text = (string.IsNullOrWhiteSpace(queue.CurrentTitle) ? "Nenhuma faixa tocando" : ("Tocando agora · " + queue.CurrentTitle));
+			count.Text = L.F("{0} faixas", queue.Items.Count);
+			_queueCurrent.Text = (string.IsNullOrWhiteSpace(queue.CurrentTitle) ? L.T("Nenhuma faixa tocando") : (L.T("Tocando agora · ") + queue.CurrentTitle));
 			foreach (Track track in queue.Items.Take(12))
 			{
 				Button button3 = new Button
@@ -205,7 +221,7 @@ public sealed partial class TrackListPage : Page, IReloadablePage
 					Width = 42.0,
 					Height = 42.0,
 					Stretch = Stretch.UniformToFill,
-					Source = UiHelpers.Image(track.ArtworkUrl)
+					Source = UiHelpers.ImageAt(track.ArtworkUrl, 64)
 				});
 				StackPanel stackPanel3 = new StackPanel
 				{
@@ -248,7 +264,20 @@ public sealed partial class TrackListPage : Page, IReloadablePage
 		{
 			_request = request;
 		}
+		if (_request.Kind == TrackListKind.Computer)
+		{
+			ViewModel.Computer.Changed += OnComputerChanged;
+		}
+		ApplyKind();
 		await ViewModel.LoadAsync(_request);
+		ApplyKind();
+	}
+
+	protected override void OnNavigatedFrom(NavigationEventArgs e)
+	{
+		base.OnNavigatedFrom(e);
+		ViewModel.Computer.Changed -= OnComputerChanged;
+		ViewModel.Detach();
 	}
 
 	private void OnTrackClick(object sender, ItemClickEventArgs e)
@@ -257,6 +286,182 @@ public sealed partial class TrackListPage : Page, IReloadablePage
 		{
 			ViewModel.PlayTrackCommand.Execute(parameter);
 		}
+	}
+
+	// ---------- Audial's own playlists ----------
+
+	private void ApplyKind()
+	{
+		bool local = _request.Kind == TrackListKind.Local;
+		bool computer = _request.Kind == TrackListKind.Computer;
+		KindLabel.Text = computer ? L.T("NO SEU PC") : local ? L.T("SUA PLAYLIST") : ((_request.Kind == TrackListKind.Liked) ? L.T("CURTIDAS") : L.T("PLAYLIST"));
+		FolderPanel.Visibility = computer ? Visibility.Visible : Visibility.Collapsed;
+		if (computer)
+		{
+			ShowFolders();
+		}
+		RenameButton.Visibility = local ? Visibility.Visible : Visibility.Collapsed;
+		DeleteButton.Visibility = local ? Visibility.Visible : Visibility.Collapsed;
+		SaveAllText.Text = local ? L.T("Copiar para outra playlist") : L.T("Salvar em playlist");
+		// Dragging a row reorders the ObservableCollection; OnDragCompleted saves the new order.
+		TrackList.CanDragItems = local;
+		TrackList.CanReorderItems = local;
+		TrackList.AllowDrop = local;
+		ReorderHint.Visibility = (local && ViewModel.Tracks.Count > 1) ? Visibility.Visible : Visibility.Collapsed;
+	}
+
+	// ---------- Músicas do PC ----------
+
+	private bool _computerQueued;
+
+	// the library reports from its own threads (and many times while a big folder is read): one refresh at a time on the UI
+	private void OnComputerChanged(object? sender, EventArgs e)
+	{
+		if (_computerQueued)
+		{
+			return;
+		}
+		_computerQueued = true;
+		DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, delegate
+		{
+			_computerQueued = false;
+			if (_request.Kind == TrackListKind.Computer)
+			{
+				ViewModel.ShowComputer();
+				ShowFolders();
+				_heroKey = null;
+				UpdateHero();
+			}
+		});
+	}
+
+	private void ShowFolders()
+	{
+		ILocalMusicLibrary library = ViewModel.Computer;
+		ScanRing.IsActive = library.IsScanning;
+		RescanButton.IsEnabled = !library.IsScanning && library.Folders.Count > 0;
+		List<UIElement> chips = new List<UIElement>();
+		foreach (string folder in library.Folders)
+		{
+			string path = folder;
+			StackPanel content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0 };
+			content.Children.Add(new FontIcon { Glyph = "", FontSize = 12.0 });
+			content.Children.Add(new TextBlock { Text = System.IO.Path.GetFileName(path) is { Length: > 0 } name ? name : path, FontSize = 12.0, VerticalAlignment = VerticalAlignment.Center });
+			content.Children.Add(new FontIcon { Glyph = "", FontSize = 10.0, Margin = new Thickness(4.0, 0.0, 0.0, 0.0) });
+			Button chip = new Button
+			{
+				Content = content,
+				Style = (Style)Application.Current.Resources["Button.Glass"],
+				Padding = new Thickness(10.0, 4.0, 10.0, 4.0)
+			};
+			ToolTipService.SetToolTip(chip, path + Environment.NewLine + L.T("Clique para tirar esta pasta (os arquivos continuam no PC)"));
+			AutomationProperties.SetName(chip, L.T("Tirar a pasta ") + path);
+			chip.Click += delegate
+			{
+				library.RemoveFolder(path);
+			};
+			chips.Add(chip);
+		}
+		FolderList.ItemsSource = chips;
+	}
+
+	private async void OnAddFolder(object sender, RoutedEventArgs e)
+	{
+		Windows.Storage.Pickers.FolderPicker picker = new Windows.Storage.Pickers.FolderPicker { SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.MusicLibrary };
+		picker.FileTypeFilter.Add("*");
+		WinRT.Interop.InitializeWithWindow.Initialize(picker, ((App)Application.Current).MainWindowHandle);
+		Windows.Storage.StorageFolder? folder = await picker.PickSingleFolderAsync();
+		if (folder != null && !string.IsNullOrEmpty(folder.Path))
+		{
+			ViewModel.Computer.AddFolder(folder.Path);
+		}
+	}
+
+	private async void OnRescan(object sender, RoutedEventArgs e)
+	{
+		await ViewModel.Computer.RescanAsync();
+	}
+
+	private void OnDragCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
+	{
+		if (_request.Kind == TrackListKind.Local && _request.PlaylistId != null)
+		{
+			App.GetService<ILocalPlaylists>().Reorder(_request.PlaylistId, ViewModel.Tracks.Select((Track t) => t.Id).ToArray());
+		}
+	}
+
+	private LocalPlaylist? CurrentLocal()
+	{
+		return (_request.Kind == TrackListKind.Local && _request.PlaylistId != null) ? App.GetService<ILocalPlaylists>().Get(_request.PlaylistId) : null;
+	}
+
+	private async void OnRename(object sender, RoutedEventArgs e)
+	{
+		LocalPlaylist? playlist = CurrentLocal();
+		if ((object?)playlist != null)
+		{
+			await PlaylistsPage.RenameAsync(XamlRoot, App.GetService<ILocalPlaylists>(), playlist);
+		}
+	}
+
+	private async void OnDelete(object sender, RoutedEventArgs e)
+	{
+		LocalPlaylist? playlist = CurrentLocal();
+		if ((object?)playlist != null && await PlaylistsPage.DeleteAsync(XamlRoot, App.GetService<ILocalPlaylists>(), playlist))
+		{
+			if (base.Frame.CanGoBack)
+			{
+				base.Frame.GoBack();
+			}
+			else
+			{
+				((App)Application.Current).NavigateTo("playlists");
+			}
+		}
+	}
+
+	private void OnSaveAll(object sender, RoutedEventArgs e)
+	{
+		Track[] tracks = ViewModel.Tracks.ToArray();
+		if (tracks.Length > 0)
+		{
+			PlaylistMenu.ShowAddMenu((FrameworkElement)sender, tracks);
+		}
+	}
+
+	private void OnTrackContext(UIElement sender, ContextRequestedEventArgs args)
+	{
+		if (UiHelpers.ItemOf(sender) is Track track)
+		{
+			PlaylistMenu.OnContextRequested(sender, args, track, RemoveItem(track));
+		}
+	}
+
+	private void OnMoreClick(object sender, RoutedEventArgs e)
+	{
+		if (UiHelpers.ItemOf(sender) is Track track)
+		{
+			PlaylistMenu.ShowForTrack((FrameworkElement)sender, track, null, RemoveItem(track));
+		}
+	}
+
+	private Action<MenuFlyout>? RemoveItem(Track track)
+	{
+		string? id = (_request.Kind == TrackListKind.Local) ? _request.PlaylistId : null;
+		if (id == null)
+		{
+			return null;
+		}
+		return delegate(MenuFlyout menu)
+		{
+			menu.Items.Add(new MenuFlyoutSeparator());
+			MenuFlyoutItem remove = new MenuFlyoutItem { Text = L.T("Remover desta playlist"), Icon = new FontIcon { Glyph = "\uE74D" } };
+			remove.Click += delegate
+			{
+				App.GetService<ILocalPlaylists>().Remove(id, track.Id);
+			};
+			menu.Items.Add(remove);
+		};
 	}
 
 	private void OnEnqueueClick(object sender, RoutedEventArgs e)

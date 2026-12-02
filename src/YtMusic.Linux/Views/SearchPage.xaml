@@ -1,0 +1,28 @@
+<Page x:Class="YtMusic.Linux.Views.SearchPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Background="Transparent">
+  <ScrollViewer>
+    <StackPanel Padding="32,28,32,32" Spacing="28">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel x:Name="Chips" Orientation="Horizontal" Spacing="10">
+          <Button Style="{StaticResource Chip}" Content="Tudo" Tag="all" Click="OnChip" />
+          <Button Style="{StaticResource Chip}" Content="Músicas" Tag="Tracks" Click="OnChip" />
+          <Button Style="{StaticResource Chip}" Content="Álbuns" Tag="Albums" Click="OnChip" />
+          <Button Style="{StaticResource Chip}" Content="Artistas" Tag="Artists" Click="OnChip" />
+          <Button Style="{StaticResource Chip}" Content="Playlists" Tag="Playlists" Click="OnChip" />
+        </StackPanel>
+        <TextBlock x:Name="ResultsFor" Grid.Column="1" Style="{StaticResource Body}" VerticalAlignment="Center" />
+      </Grid>
+
+      <!-- estados: vazio, carregando, erro -->
+      <StackPanel x:Name="StatePanel" Spacing="10" Margin="0,60,0,0" HorizontalAlignment="Center">
+        <FontIcon x:Name="StateIcon" Style="{StaticResource Glyph}" Glyph="&#xE721;" FontSize="40" Foreground="{StaticResource TextMutedBrush}" />
+        <TextBlock x:Name="StateText" Style="{StaticResource Body}" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" />
+        <ProgressRing x:Name="Loading" IsActive="False" Width="28" Height="28" Foreground="{StaticResource AccentBrush}" />
+      </StackPanel>
+
+      <StackPanel x:Name="Results" Spacing="36" />
+    </StackPanel>
+  </ScrollViewer>
+</Page>

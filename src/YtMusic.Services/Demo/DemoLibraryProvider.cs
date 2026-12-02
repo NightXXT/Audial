@@ -72,7 +72,7 @@ public sealed class DemoLibraryProvider : ILibraryProvider
 			{
 				Channels = new ChannelSummary[1]
 				{
-					new ChannelSummary("demo-ch", "[DEMO] Canal de exemplo", null)
+					new ChannelSummary("demo-ch", YtMusic.Core.Localization.L.T("[DEMO] Canal de exemplo"), null)
 				}
 			}, 
 		};

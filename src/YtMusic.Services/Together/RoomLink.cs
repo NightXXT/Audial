@@ -1,10 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using SIPSorcery.Net;
 
 namespace YtMusic.Services.Together;
+
+/// <summary>A TURN (or STUN) server for the rooms, with the short-lived login the Audial server hands out.</summary>
+public sealed record RoomIceServer(string Url, string? Username, string? Credential);
 
 /// <summary>A direct WebRTC data channel to one other person in the room.</summary>
 internal sealed class RoomLink : IDisposable
@@ -29,10 +33,33 @@ internal sealed class RoomLink : IDisposable
 
 	public event Action<string>? Received;
 
-	public RoomLink(Func<string, string, Task> signal)
+	private readonly Action<string>? _log;
+
+	public RoomLink(Func<string, string, Task> signal, IReadOnlyList<RoomIceServer>? relays = null, Action<string>? log = null)
 	{
 		_signal = signal;
+		_log = log;
 		List<RTCIceServer> servers = new List<RTCIceServer>();
+		// SIPSorcery talks to one ICE server at a time, the first that answers. A TURN server answers like a STUN server
+		// too (it also reports the public address), so with a relay it goes first and the plain STUN servers are the fallback.
+		// "turns:" (TLS) is left out; UDP first, then TCP for networks that block UDP.
+		if (relays != null)
+		{
+			foreach (RoomIceServer relay in relays)
+			{
+				if (relay.Url.StartsWith("turn:", StringComparison.OrdinalIgnoreCase) && !relay.Url.Contains("transport=tcp", StringComparison.OrdinalIgnoreCase))
+				{
+					servers.Add(new RTCIceServer { urls = relay.Url, username = relay.Username, credential = relay.Credential, credentialType = RTCIceCredentialType.password });
+				}
+			}
+			foreach (RoomIceServer relay in relays)
+			{
+				if (relay.Url.StartsWith("turn:", StringComparison.OrdinalIgnoreCase) && relay.Url.Contains("transport=tcp", StringComparison.OrdinalIgnoreCase))
+				{
+					servers.Add(new RTCIceServer { urls = relay.Url, username = relay.Username, credential = relay.Credential, credentialType = RTCIceCredentialType.password });
+				}
+			}
+		}
 		foreach (string url in StunServers)
 		{
 			servers.Add(new RTCIceServer
@@ -49,12 +76,20 @@ internal sealed class RoomLink : IDisposable
 		_connection.ondatachannel += Attach;
 	}
 
+	/// <summary>Test only: this link shares no network address with the other side, so it can never connect.</summary>
+	public bool Blind { get; init; }
+
+	private string Shared(string sdp)
+	{
+		return Blind ? string.Join("\r\n", sdp.Split("\r\n").Where((string line) => !line.StartsWith("a=candidate", StringComparison.Ordinal))) : sdp;
+	}
+
 	public async Task OfferAsync()
 	{
 		Attach(await _connection.createDataChannel("audial"));
 		RTCSessionDescriptionInit offer = _connection.createOffer();
 		await _connection.setLocalDescription(offer);
-		await _signal("offer", offer.sdp);
+		await _signal("offer", Shared(offer.sdp));
 	}
 
 	public async Task AnswerAsync(string sdp)
@@ -65,17 +100,17 @@ internal sealed class RoomLink : IDisposable
 		}
 		RTCSessionDescriptionInit answer = _connection.createAnswer();
 		await _connection.setLocalDescription(answer);
-		await _signal("answer", answer.sdp);
+		await _signal("answer", Shared(answer.sdp));
 	}
 
 	public void AcceptAnswer(string sdp)
 	{
-		SetRemote(RTCSdpType.answer, sdp);
+		SetRemote(RTCSdpType.answer, Shared(sdp));
 	}
 
 	public void AddCandidate(string json)
 	{
-		if (!RTCIceCandidateInit.TryParse(json, out var init))
+		if (Blind || !RTCIceCandidateInit.TryParse(json, out var init))
 		{
 			return;
 		}
@@ -140,12 +175,19 @@ internal sealed class RoomLink : IDisposable
 	{
 		if (candidate != null)
 		{
-			_ = _signal("ice", candidate.toJSON());
+			// only the kind and the address family go to the diagnostics log, never the address itself
+			string family = System.Net.IPAddress.TryParse(candidate.address, out System.Net.IPAddress? ip) && ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 ? "IPv6" : "IPv4";
+			_log?.Invoke("Room ice local " + candidate.type + " " + family);
+			if (!Blind)
+			{
+				_ = _signal("ice", candidate.toJSON());
+			}
 		}
 	}
 
 	private void OnConnectionState(RTCPeerConnectionState state)
 	{
+		_log?.Invoke("Room link " + state);
 		if (state == RTCPeerConnectionState.failed || state == RTCPeerConnectionState.closed)
 		{
 			Close();

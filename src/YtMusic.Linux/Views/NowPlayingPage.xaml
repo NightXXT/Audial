@@ -1,0 +1,89 @@
+<Page x:Class="YtMusic.Linux.Views.NowPlayingPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:local="using:YtMusic.Linux"
+      Background="Transparent">
+  <Grid Padding="32,28" ColumnDefinitions="440,*" ColumnSpacing="32">
+
+    <!-- Cartão do player -->
+    <Border Background="{StaticResource RaisedBrush}" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1"
+            CornerRadius="24" Padding="32,28">
+      <StackPanel Spacing="20">
+        <Grid HorizontalAlignment="Center">
+          <Ellipse Width="380" Height="380" Margin="-40" Fill="{StaticResource GlowBrush}" IsHitTestVisible="False" />
+          <Border x:Name="CoverHost" Width="300" Height="300" CornerRadius="20" Background="{StaticResource SelectedBrush}" />
+          <Border x:Name="Badge" Background="#CC0D0E12" CornerRadius="999" local:Rounded.Pill="True" Padding="10,4" Margin="12"
+                  HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="Collapsed">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Ellipse Width="7" Height="7" Fill="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+              <TextBlock x:Name="BadgeText" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+            </StackPanel>
+          </Border>
+        </Grid>
+
+        <StackPanel Spacing="6">
+          <TextBlock x:Name="Title" Style="{StaticResource Display}" TextTrimming="CharacterEllipsis" Text="Nada tocando" />
+          <TextBlock x:Name="Artist" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource AccentLightBrush}" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+          <Grid Height="5" CornerRadius="3" Background="{StaticResource SelectedBrush}">
+            <Border x:Name="Fill" HorizontalAlignment="Left" Width="0" CornerRadius="3" Background="{StaticResource ProgressBrush}" />
+          </Grid>
+          <Grid>
+            <TextBlock x:Name="Elapsed" Style="{StaticResource Small}" Text="0:00" />
+            <TextBlock x:Name="Total" Style="{StaticResource Small}" Text="0:00" HorizontalAlignment="Right" />
+          </Grid>
+        </StackPanel>
+
+        <Grid ColumnDefinitions="*,*,Auto,*,*">
+          <Button x:Name="ShuffleButton" Style="{StaticResource PlainButton}" HorizontalAlignment="Center" Click="OnShuffle">
+            <FontIcon Style="{StaticResource Glyph}" Glyph="&#xE8B1;" FontSize="20" />
+          </Button>
+          <Button Grid.Column="1" Style="{StaticResource PlainButton}" HorizontalAlignment="Center" Foreground="{StaticResource TextPrimaryBrush}" Click="OnPrevious">
+            <FontIcon Style="{StaticResource Glyph}" Glyph="&#xE892;" FontSize="20" />
+          </Button>
+          <Button Grid.Column="2" Style="{StaticResource PrimaryPill}" Width="68" Height="68" Padding="0" Click="OnPlayPause">
+            <FontIcon x:Name="PlayGlyph" Style="{StaticResource Glyph}" Glyph="&#xE768;" FontSize="24" Foreground="White" />
+          </Button>
+          <Button Grid.Column="3" Style="{StaticResource PlainButton}" HorizontalAlignment="Center" Foreground="{StaticResource TextPrimaryBrush}" Click="OnNext">
+            <FontIcon Style="{StaticResource Glyph}" Glyph="&#xE893;" FontSize="20" />
+          </Button>
+          <Button x:Name="RepeatButton" Grid.Column="4" Style="{StaticResource PlainButton}" HorizontalAlignment="Center" Click="OnRepeat">
+            <FontIcon x:Name="RepeatGlyph" Style="{StaticResource Glyph}" Glyph="&#xE8EE;" FontSize="20" />
+          </Button>
+        </Grid>
+
+        <Border Background="#0AFFFFFF" CornerRadius="14" Padding="16,10">
+          <Grid>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <FontIcon Style="{StaticResource Glyph}" Glyph="&#xE9E9;" FontSize="16" Foreground="{StaticResource VioletBrush}" />
+              <TextBlock x:Name="Output" Style="{StaticResource Body}" Text="Saída do sistema" VerticalAlignment="Center" />
+            </StackPanel>
+          </Grid>
+        </Border>
+      </StackPanel>
+    </Border>
+
+    <!-- Letra / Fila / Relacionadas -->
+    <Border Grid.Column="1" Background="{StaticResource RaisedBrush}" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1"
+            CornerRadius="24" Padding="40,32">
+      <Grid RowDefinitions="Auto,*" RowSpacing="24">
+        <Grid>
+          <Border Background="{StaticResource CanvasBrush}" CornerRadius="999" local:Rounded.Pill="True" Padding="4" HorizontalAlignment="Left">
+            <StackPanel x:Name="Tabs" Orientation="Horizontal" Spacing="4">
+              <Button Style="{StaticResource Chip}" Content="Letra" Tag="lyrics" Click="OnTab" Padding="20,7" />
+              <Button Style="{StaticResource Chip}" Content="Fila" Tag="queue" Click="OnTab" Padding="20,7" />
+            </StackPanel>
+          </Border>
+          <Border x:Name="SyncedBadge" Background="#0FFFFFFF" CornerRadius="999" local:Rounded.Pill="True" Padding="12,5" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed">
+            <TextBlock Text="Sincronizada" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" />
+          </Border>
+        </Grid>
+        <ScrollViewer x:Name="Scroller" Grid.Row="1">
+          <StackPanel x:Name="Body" Spacing="22" Padding="0,8,0,200" />
+        </ScrollViewer>
+      </Grid>
+    </Border>
+  </Grid>
+</Page>

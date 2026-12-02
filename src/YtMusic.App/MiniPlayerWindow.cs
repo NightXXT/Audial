@@ -14,6 +14,7 @@ using Windows.UI;
 using YtMusic.App.Platform;
 using YtMusic.App.Views;
 using YtMusic.Presentation.ViewModels;
+using YtMusic.Core.Localization;
 
 namespace YtMusic.App;
 
@@ -38,7 +39,7 @@ public sealed class MiniPlayerWindow : Window
 		FontSize = 18.0
 	};
 
-	private readonly TextBlock _title = ArtistPage.Label("", 15.0);
+	private readonly TextBlock _title = ArtistPage.Label("", 16.0);
 
 	private readonly TextBlock _artist = ArtistPage.Label("", 12.0, "Brush.TextSecondary");
 
@@ -46,7 +47,9 @@ public sealed class MiniPlayerWindow : Window
 
 	private readonly TextBlock _duration = ArtistPage.Label("", 11.0, "Brush.TextSecondary");
 
-	private bool _updating;
+	private readonly Button _shuffle = IconButton("", L.T("Ordem aleatória"));
+
+	private readonly Button _repeat = IconButton("", L.T("Repetir"));
 
 	public PlayerViewModel ViewModel { get; }
 
@@ -63,14 +66,14 @@ public sealed class MiniPlayerWindow : Window
 		_duration.VerticalAlignment = VerticalAlignment.Center;
 		Grid grid = new Grid
 		{
-			ColumnSpacing = 14.0,
-			RowSpacing = 6.0,
-			Padding = new Thickness(14.0, 12.0, 14.0, 12.0),
+			ColumnSpacing = 16.0,
+			RowSpacing = 10.0,
+			Padding = new Thickness(16.0, 14.0, 16.0, 12.0),
 			Background = new SolidColorBrush(WindowColor)
 		};
 		grid.ColumnDefinitions.Add(new ColumnDefinition
 		{
-			Width = new GridLength(96.0)
+			Width = new GridLength(88.0)
 		});
 		grid.ColumnDefinitions.Add(new ColumnDefinition
 		{
@@ -78,9 +81,11 @@ public sealed class MiniPlayerWindow : Window
 		});
 		Grid grid2 = new Grid
 		{
-			Width = 96.0,
-			Height = 96.0,
-			CornerRadius = new CornerRadius(10.0),
+			Width = 88.0,
+			Height = 88.0,
+			CornerRadius = new CornerRadius(12.0),
+			BorderThickness = new Thickness(1.0),
+			BorderBrush = (Brush)Application.Current.Resources["Brush.Border"],
 			Background = (Brush)Application.Current.Resources["Brush.AccentGradient"],
 			Children =
 			{
@@ -97,17 +102,22 @@ public sealed class MiniPlayerWindow : Window
 		StackPanel stackPanel = new StackPanel
 		{
 			VerticalAlignment = VerticalAlignment.Center,
-			Spacing = 4.0
+			Spacing = 2.0
 		};
 		stackPanel.Children.Add(_title);
 		stackPanel.Children.Add(_artist);
 		StackPanel stackPanel2 = new StackPanel
 		{
 			Orientation = Orientation.Horizontal,
-			Spacing = 10.0,
-			Margin = new Thickness(0.0, 6.0, 0.0, 0.0)
+			Spacing = 6.0,
+			Margin = new Thickness(0.0, 8.0, 0.0, 0.0)
 		};
-		Button button = IconButton("", "Anterior");
+		_shuffle.Click += delegate
+		{
+			ViewModel.ShuffleCommand.Execute(null);
+		};
+		stackPanel2.Children.Add(_shuffle);
+		Button button = IconButton("", L.T("Anterior"));
 		button.Click += async delegate
 		{
 			await ViewModel.PreviousCommand.ExecuteAsync(null);
@@ -122,19 +132,24 @@ public sealed class MiniPlayerWindow : Window
 			CornerRadius = new CornerRadius(20.0),
 			Content = _playIcon
 		};
-		Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button2, "Reproduzir ou pausar");
+		Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button2, L.T("Reproduzir ou pausar"));
 		button2.Click += async delegate
 		{
 			await ViewModel.PlayPauseCommand.ExecuteAsync(null);
 		};
 		stackPanel2.Children.Add(button2);
-		Button button3 = IconButton("", "Próxima");
+		Button button3 = IconButton("", L.T("Próxima"));
 		button3.Click += async delegate
 		{
 			await ViewModel.NextCommand.ExecuteAsync(null);
 		};
 		stackPanel2.Children.Add(button3);
-		Button button4 = IconButton("", "Expandir");
+		_repeat.Click += delegate
+		{
+			ViewModel.RepeatCommand.Execute(null);
+		};
+		stackPanel2.Children.Add(_repeat);
+		Button button4 = IconButton("", L.T("Expandir"));
 		button4.Click += delegate
 		{
 			((App)Application.Current).ShowMainWindow();
@@ -175,13 +190,7 @@ public sealed class MiniPlayerWindow : Window
 		Grid.SetRow(grid3, 1);
 		Grid.SetColumnSpan(grid3, 2);
 		grid.Children.Add(grid3);
-		_seek.ValueChanged += delegate(object _, RangeBaseValueChangedEventArgs e)
-		{
-			if (!_updating)
-			{
-				ViewModel.PositionSeconds = e.NewValue;
-			}
-		};
+		UiHelpers.AttachSeek(_seek, ViewModel);
 		grid.PointerWheelChanged += OnWheel;
 		grid.DoubleTapped += delegate
 		{
@@ -201,6 +210,7 @@ public sealed class MiniPlayerWindow : Window
 		base.Content = grid;
 		RefreshTrack();
 		RefreshPosition();
+		RefreshModes();
 		_playIcon.Glyph = UiHelpers.PlayGlyph(ViewModel.IsPlaying);
 		ViewModel.PropertyChanged += OnPlayerChanged;
 		base.Closed += delegate
@@ -224,6 +234,9 @@ public sealed class MiniPlayerWindow : Window
 		Button button = new Button
 		{
 			Style = (Style)Application.Current.Resources["Button.Icon"],
+			Width = 32.0,
+			Height = 32.0,
+			CornerRadius = new CornerRadius(16.0),
 			Content = new FontIcon
 			{
 				Glyph = glyph,
@@ -259,7 +272,25 @@ public sealed class MiniPlayerWindow : Window
 		case "IsPlaying":
 			_playIcon.Glyph = UiHelpers.PlayGlyph(ViewModel.IsPlaying);
 			break;
+		case "IsShuffleOn":
+		case "RepeatLabel":
+			RefreshModes();
+			break;
 		}
+	}
+
+	/// <summary>Shuffle and Repeat light up in the accent colour while on; Repeat shows the "1" for one track.</summary>
+	private void RefreshModes()
+	{
+		Brush on = (Brush)Application.Current.Resources["Brush.Accent"];
+		Brush off = (Brush)Application.Current.Resources["Brush.TextSecondary"];
+		_shuffle.Foreground = ViewModel.IsShuffleOn ? on : off;
+		Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_shuffle, ViewModel.ShuffleLabel);
+		ToolTipService.SetToolTip(_shuffle, ViewModel.ShuffleLabel);
+		_repeat.Foreground = ViewModel.IsRepeatOn ? on : off;
+		((FontIcon)_repeat.Content).Glyph = ViewModel.RepeatGlyph;
+		Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_repeat, ViewModel.RepeatLabel);
+		ToolTipService.SetToolTip(_repeat, ViewModel.RepeatLabel);
 	}
 
 	private void RefreshTrack()
@@ -272,10 +303,11 @@ public sealed class MiniPlayerWindow : Window
 
 	private void RefreshPosition()
 	{
-		_updating = true;
-		_seek.Maximum = Math.Max(1.0, ViewModel.DurationSeconds);
-		_seek.Value = Math.Min(ViewModel.PositionSeconds, _seek.Maximum);
-		_updating = false;
+		if (!ViewModel.IsSeeking)
+		{
+			_seek.Maximum = Math.Max(1.0, ViewModel.DurationSeconds);
+			_seek.Value = Math.Min(ViewModel.PositionSeconds, _seek.Maximum);
+		}
 		_elapsed.Text = ViewModel.ElapsedText;
 		_duration.Text = ViewModel.DurationText;
 	}

@@ -1,11 +1,21 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
+  <!-- the streamer's lives build: dotnet publish -p:AudialLives=true (see Platform/LivesBuild.cs) -->
+  <PropertyGroup Condition="'$(AudialLives)' == 'true'">
+    <DefineConstants>$(DefineConstants);AUDIAL_LIVES</DefineConstants>
+  </PropertyGroup>
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
     <RootNamespace>YtMusic.App</RootNamespace>
     <AssemblyName>YtMusicDesktop</AssemblyName>
-    <Version>9.0.1</Version>
+    <Version>1.0.4</Version>
+    <!-- What Windows shows for the program (Task Manager, file properties, firewall prompts). -->
+    <Product>Audial</Product>
+    <AssemblyTitle>Audial</AssemblyTitle>
+    <Description>Audial, player de música para Windows</Description>
+    <Company>Audial</Company>
+    <Copyright>Audial · projeto independente, sem afiliação com o YouTube ou o Google</Copyright>
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Platforms>x64</Platforms>
@@ -19,27 +29,70 @@
     <Nullable>annotations</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ImplicitUsings>disable</ImplicitUsings>
+    <!-- The published app (what the installer ships) is compiled ahead of time, so it opens without waiting for the JIT. -->
+    <PublishReadyToRun Condition="'$(Configuration)' == 'Release'">true</PublishReadyToRun>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.6.250602001" />
-    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2705" />
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.1" />
-    <PackageReference Include="H.NotifyIcon.WinUI" Version="2.2.0" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.14" />
+    <PackageReference Include="H.NotifyIcon.WinUI" Version="2.4.1" />
     <PackageReference Include="LibVLCSharp" Version="3.10.2" />
     <PackageReference Include="DiscordRichPresence" Version="1.6.1.70" />
-    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2651.64" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
+    <!-- WASAPI output for Audial's own audio engine (Platform\Audio). MIT, see THIRD-PARTY\NAudio. -->
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+  </ItemGroup>
+  <!-- ETS2/ATS telemetry plugin (tools\truck-plugin\build.cmd), installed into the games from Settings > Jogos. -->
+  <ItemGroup Condition="Exists('..\..\tools\truck-plugin\out\audial_truck.dll')">
+    <Content Include="..\..\tools\truck-plugin\out\audial_truck.dll" Link="TruckPlugin\audial_truck.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\YtMusic.Core\YtMusic.Core.csproj" />
     <ProjectReference Include="..\YtMusic.Services\YtMusic.Services.csproj" />
     <ProjectReference Include="..\YtMusic.Presentation\YtMusic.Presentation.csproj" />
   </ItemGroup>
+  <!-- LibVLC plugins Audial can never load: it only plays audio (always with no-video), and its only stream output is the
+       track analysis (transcode to a WAV file). Out go video output/filters/decoders, subtitles, discs, capture, network
+       streaming outputs, Chromecast and the import libraries (~60 MB). The installer replaces the whole libvlc folder. -->
+  <PropertyGroup>
+    <AudialVlcPlugins>libvlc\win-x64\plugins\</AudialVlcPlugins>
+    <AudialVlcUnused>libvlc\**\*.lib;$(AudialVlcPlugins)video_output\**;$(AudialVlcPlugins)video_filter\**;$(AudialVlcPlugins)video_chroma\**;$(AudialVlcPlugins)video_splitter\**;$(AudialVlcPlugins)visualization\**;$(AudialVlcPlugins)text_renderer\**;$(AudialVlcPlugins)spu\**;$(AudialVlcPlugins)d3d9\**;$(AudialVlcPlugins)d3d11\**;$(AudialVlcPlugins)services_discovery\**</AudialVlcUnused>
+    <AudialVlcUnused>$(AudialVlcUnused);$(AudialVlcPlugins)access\libaccess_srt_plugin.dll;$(AudialVlcPlugins)access\librist_plugin.dll;$(AudialVlcPlugins)access\libdcp_plugin.dll;$(AudialVlcPlugins)access\liblibbluray_plugin.dll;$(AudialVlcPlugins)access\*.jar;$(AudialVlcPlugins)access\libcdda_plugin.dll;$(AudialVlcPlugins)access\libdtv_plugin.dll;$(AudialVlcPlugins)access\libsftp_plugin.dll;$(AudialVlcPlugins)access\libsmb_plugin.dll;$(AudialVlcPlugins)access\libnfs_plugin.dll;$(AudialVlcPlugins)access\libsatip_plugin.dll;$(AudialVlcPlugins)access\libscreen_plugin.dll;$(AudialVlcPlugins)access\libvcd_plugin.dll;$(AudialVlcPlugins)access\libvdr_plugin.dll;$(AudialVlcPlugins)access\liblive555_plugin.dll;$(AudialVlcPlugins)access\librtp_plugin.dll;$(AudialVlcPlugins)access\libsdp_plugin.dll;$(AudialVlcPlugins)access\libshm_plugin.dll;$(AudialVlcPlugins)access\libtimecode_plugin.dll;$(AudialVlcPlugins)access\libftp_plugin.dll;$(AudialVlcPlugins)access\libaccess_wasapi_plugin.dll</AudialVlcUnused>
+    <AudialVlcUnused>$(AudialVlcUnused);$(AudialVlcPlugins)access_output\libaccess_output_rist_plugin.dll;$(AudialVlcPlugins)access_output\libaccess_output_srt_plugin.dll;$(AudialVlcPlugins)access_output\libaccess_output_shout_plugin.dll;$(AudialVlcPlugins)access_output\libaccess_output_livehttp_plugin.dll;$(AudialVlcPlugins)access_output\libaccess_output_http_plugin.dll;$(AudialVlcPlugins)access_output\libaccess_output_udp_plugin.dll;$(AudialVlcPlugins)stream_out\libstream_out_chromaprint_plugin.dll;$(AudialVlcPlugins)stream_out\libstream_out_chromecast_plugin.dll;$(AudialVlcPlugins)stream_out\libstream_out_mosaic_bridge_plugin.dll;$(AudialVlcPlugins)stream_out\libstream_out_bridge_plugin.dll;$(AudialVlcPlugins)mux\libmux_asf_plugin.dll;$(AudialVlcPlugins)mux\libmux_avi_plugin.dll;$(AudialVlcPlugins)mux\libmux_mp4_plugin.dll;$(AudialVlcPlugins)mux\libmux_mpjpeg_plugin.dll;$(AudialVlcPlugins)mux\libmux_ps_plugin.dll;$(AudialVlcPlugins)mux\libmux_ts_plugin.dll</AudialVlcUnused>
+    <AudialVlcUnused>$(AudialVlcUnused);$(AudialVlcPlugins)codec\libaom_plugin.dll;$(AudialVlcPlugins)codec\libdav1d_plugin.dll;$(AudialVlcPlugins)codec\libx26410b_plugin.dll;$(AudialVlcPlugins)codec\libqsv_plugin.dll;$(AudialVlcPlugins)codec\liblibass_plugin.dll;$(AudialVlcPlugins)codec\libzvbi_plugin.dll;$(AudialVlcPlugins)codec\libcrystalhd_plugin.dll;$(AudialVlcPlugins)codec\libd3d11va_plugin.dll;$(AudialVlcPlugins)codec\libdxva2_plugin.dll;$(AudialVlcPlugins)codec\libvpx_plugin.dll;$(AudialVlcPlugins)codec\libtheora_plugin.dll;$(AudialVlcPlugins)codec\libkate_plugin.dll;$(AudialVlcPlugins)codec\liboggspots_plugin.dll;$(AudialVlcPlugins)codec\libcc_plugin.dll;$(AudialVlcPlugins)codec\libcdg_plugin.dll;$(AudialVlcPlugins)codec\libcvdsub_plugin.dll;$(AudialVlcPlugins)codec\libdvbsub_plugin.dll;$(AudialVlcPlugins)codec\libscte18_plugin.dll;$(AudialVlcPlugins)codec\libscte27_plugin.dll;$(AudialVlcPlugins)codec\libspudec_plugin.dll;$(AudialVlcPlugins)codec\libstl_plugin.dll;$(AudialVlcPlugins)codec\libsubsdec_plugin.dll;$(AudialVlcPlugins)codec\libsubstx3g_plugin.dll;$(AudialVlcPlugins)codec\libsubsusf_plugin.dll;$(AudialVlcPlugins)codec\libsvcdsub_plugin.dll;$(AudialVlcPlugins)codec\libtextst_plugin.dll;$(AudialVlcPlugins)codec\libttml_plugin.dll;$(AudialVlcPlugins)codec\libwebvtt_plugin.dll;$(AudialVlcPlugins)codec\librtpvideo_plugin.dll;$(AudialVlcPlugins)codec\librawvideo_plugin.dll;$(AudialVlcPlugins)codec\libjpeg_plugin.dll;$(AudialVlcPlugins)codec\libpng_plugin.dll;$(AudialVlcPlugins)codec\libtwolame_plugin.dll</AudialVlcUnused>
+    <AudialVlcUnused>$(AudialVlcUnused);$(AudialVlcPlugins)demux\libimage_plugin.dll;$(AudialVlcPlugins)demux\libmjpeg_plugin.dll;$(AudialVlcPlugins)demux\libh26x_plugin.dll;$(AudialVlcPlugins)demux\libmpgv_plugin.dll;$(AudialVlcPlugins)demux\libvc1_plugin.dll;$(AudialVlcPlugins)demux\libvobsub_plugin.dll;$(AudialVlcPlugins)demux\libsubtitle_plugin.dll;$(AudialVlcPlugins)demux\libdemux_stl_plugin.dll;$(AudialVlcPlugins)demux\libdemux_cdg_plugin.dll;$(AudialVlcPlugins)demux\librawvid_plugin.dll;$(AudialVlcPlugins)demux\librawdv_plugin.dll;$(AudialVlcPlugins)demux\libdiracsys_plugin.dll;$(AudialVlcPlugins)demux\libnuv_plugin.dll;$(AudialVlcPlugins)demux\libty_plugin.dll;$(AudialVlcPlugins)demux\libpva_plugin.dll;$(AudialVlcPlugins)demux\libdemux_chromecast_plugin.dll;$(AudialVlcPlugins)demux\libnsv_plugin.dll</AudialVlcUnused>
+  </PropertyGroup>
   <ItemGroup>
     <Content Include="Assets\**\*" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="receiver\**\*" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="libvlc\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <!-- main.mjs is a single bundle that only needs Node itself: the node_modules it was built from (express, ejs, DIAL…)
+         never load, so they stay out of the app. The same goes for VLC's web remote (lua\http), which Audial never turns on. -->
+    <Content Include="receiver\**\*" Exclude="receiver\node_modules\**;receiver\package-lock.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="libvlc\**\*" Exclude="libvlc\**\lua\http\**;$(AudialVlcUnused)" CopyToOutputDirectory="PreserveNewest" />
     <Compile Remove="receiver\**;libvlc\**" />
     <None Remove="receiver\**;libvlc\**" />
+  </ItemGroup>
+  <!-- The Windows App SDK 1.8 framework carries the Windows ML runtime (ONNX Runtime + DirectML, ~38 MB). Audial never
+       uses Windows ML, so the published app leaves those DLLs out. -->
+  <Target Name="AudialRemoveWindowsML" AfterTargets="Publish">
+    <Delete Files="$(PublishDir)onnxruntime.dll;$(PublishDir)onnxruntime_providers_shared.dll;$(PublishDir)DirectML.dll" />
+    <!-- left behind by builds from before these folders were excluded -->
+    <RemoveDir Directories="$(PublishDir)receiver\node_modules;$(PublishDir)libvlc\win-x64\lua\http;$(OutDir)receiver\node_modules;$(OutDir)libvlc\win-x64\lua\http" />
+    <Delete Files="$(PublishDir)receiver\package-lock.json;$(OutDir)receiver\package-lock.json" />
+  </Target>
+  <!-- LibVLC reads plugins.dat instead of loading its ~320 plugin DLLs every time it starts. The cache is built here
+       for the published files; the app rebuilds it by itself when it is missing or out of date (NativeAudioPlayer). -->
+  <Target Name="AudialVlcPluginCache" AfterTargets="Publish">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\..\installer\vlc-plugin-cache.ps1&quot; -LibVlcDir &quot;$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(PublishDir)'))libvlc\win-x64&quot;" />
+  </Target>
+  <!-- The WebRTC/DTLS libraries of "Ouvir junto" stay plain IL: they only load when a room opens, so compiling them ahead
+       of time would not speed up the start and doubles their size (~9 MB). Windows SDK/WinUI do load at start and stay compiled. -->
+  <ItemGroup>
+    <PublishReadyToRunExclude Include="BouncyCastle.Cryptography.dll;SIPSorcery.dll" />
+  </ItemGroup>
+  <!-- the GC gives memory back more readily (the track analysis works with large sample arrays) -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
   </ItemGroup>
 </Project>
