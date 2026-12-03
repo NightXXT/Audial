@@ -29,7 +29,8 @@ Daqui de dentro (o `global.json` desta pasta fixa o Uno.Sdk 7.0.22):
 
     dotnet build -f net10.0-android
 
-O APK de teste sai em `bin\Debug\net10.0-android\br.com.audial-Signed.apk` (assinado com a chave de debug).
+O APK de teste sai em `bin\Debug\net10.0-android\br.com.audial-Signed.apk` (assinado com a chave de debug, ~160 MB com as 4 arquiteturas).
+O código vai dentro do APK (`EmbedAssembliesIntoApk`), então dá para copiar o arquivo para o celular e instalar à mão.
 Para instalar num celular com depuração USB: `adb install -r bin\Debug\net10.0-android\br.com.audial-Signed.apk`
 (`adb` fica em `%LOCALAPPDATA%\Android\Sdk\platform-tools`).
 
