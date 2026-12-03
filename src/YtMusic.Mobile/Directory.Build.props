@@ -1,0 +1,8 @@
+<Project>
+  <!-- Só para o projeto do celular (Core/Services/Presentation ficam em outras pastas e não leem este arquivo). -->
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <NoWarn>$(NoWarn);NU1507;NETSDK1201;PRI257</NoWarn>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,57 @@
+<Project Sdk="Uno.Sdk">
+  <!--
+    Audial para celular (Uno Platform, alvo Android; iOS depois, no mesmo projeto).
+    Fica fora do YtMusicDesktop.sln: o build do Windows (YtMusic.App) não enxerga este projeto.
+    Precisa do workload android do .NET 10, do JDK 17 e do Android SDK (veja README.md desta pasta).
+    Compilar daqui de dentro (o global.json desta pasta fixa a versão do Uno):
+      dotnet build -f net10.0-android
+      dotnet publish -f net10.0-android -c Release   → APK em bin\Release\net10.0-android\publish
+  -->
+  <PropertyGroup>
+    <TargetFrameworks>net10.0-android</TargetFrameworks>
+    <OutputType>Exe</OutputType>
+    <UnoSingleProject>true</UnoSingleProject>
+    <RootNamespace>YtMusic.Mobile</RootNamespace>
+    <AssemblyName>Audial</AssemblyName>
+
+    <ApplicationTitle>Audial</ApplicationTitle>
+    <ApplicationId>br.com.audial</ApplicationId>
+    <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationPublisher>Audial</ApplicationPublisher>
+    <Description>Audial, player de música</Description>
+    <Product>Audial</Product>
+
+    <!-- Android 8 (API 26) ou mais novo -->
+    <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
+
+    <UnoFeatures>Skia;</UnoFeatures>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <!-- Toolchain local desta máquina (sem PATH): pastas em %LOCALAPPDATA%. Quem já tem ANDROID_HOME/JAVA_HOME usa as próprias. -->
+  <PropertyGroup Condition="'$(AndroidSdkDirectory)' == '' and '$(ANDROID_HOME)' == '' and Exists('$(LOCALAPPDATA)\Android\Sdk')">
+    <AndroidSdkDirectory>$(LOCALAPPDATA)\Android\Sdk</AndroidSdkDirectory>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(JavaSdkDirectory)' == '' and '$(JAVA_HOME)' == '' and Exists('$(LOCALAPPDATA)\Audial-mobile-tools\jdk-17.0.21.1+2')">
+    <JavaSdkDirectory>$(LOCALAPPDATA)\Audial-mobile-tools\jdk-17.0.21.1+2</JavaSdkDirectory>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- as libs do Windows fixam win-x64/self-contained; aqui elas entram como IL comum, sem mudar os csproj delas -->
+    <ProjectReference Include="..\YtMusic.Core\YtMusic.Core.csproj" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" AdditionalProperties="RuntimeIdentifier=;SelfContained=false" />
+    <ProjectReference Include="..\YtMusic.Services\YtMusic.Services.csproj" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" AdditionalProperties="RuntimeIdentifier=;SelfContained=false" />
+    <ProjectReference Include="..\YtMusic.Presentation\YtMusic.Presentation.csproj" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" AdditionalProperties="RuntimeIdentifier=;SelfContained=false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- player do Android: ExoPlayer + MediaSession (notificação, tela de bloqueio, fone Bluetooth) -->
+    <PackageReference Include="Xamarin.AndroidX.Media3.ExoPlayer" Version="1.11.1" />
+    <PackageReference Include="Xamarin.AndroidX.Media3.Session" Version="1.11.1" />
+  </ItemGroup>
+
+  <!-- Código do app Windows que já é portátil: entra por link, sem cópia. -->
+  <ItemGroup>
+    <Compile Include="..\YtMusic.App\Platform\Audio\StreamResolver.cs" Link="Shared\StreamResolver.cs" />
+  </ItemGroup>
+</Project>
