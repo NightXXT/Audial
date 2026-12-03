@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /overlay
+Disallow: /como-pedir
+Disallow: /contagem
+Disallow: /juntar
+
+Sitemap: https://audial.com.br/sitemap-index.xml
