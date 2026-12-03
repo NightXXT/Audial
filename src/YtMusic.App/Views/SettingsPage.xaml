@@ -220,6 +220,7 @@
                         <ComboBoxItem Content="{l:Tx T='Neon Vice'}" />
                         <ComboBoxItem Content="{l:Tx T='Vidro'}" />
                         <ComboBoxItem Content="{l:Tx T='Espaço'}" />
+                        <ComboBoxItem Content="{l:Tx T='Rosas'}" />
                     </ComboBox>
                     <ToggleSwitch OnContent="{l:Tx T='Ativado'}" OffContent="{l:Tx T='Desativado'}" IsOn="{x:Bind ViewModel.LiveOverlayChristmas, Mode=TwoWay}" Header="{l:Tx T='Enfeites de Natal no overlay (pisca-pisca e gorro, de 12/11 a 6/1)'}" />
                     <ToggleSwitch OnContent="{l:Tx T='Ativado'}" OffContent="{l:Tx T='Desativado'}" IsOn="{x:Bind ViewModel.LiveAlertsEnabled, Mode=TwoWay}" Header="{l:Tx T='Alertas de seguidores e presentes no overlay'}" />

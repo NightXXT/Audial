@@ -542,7 +542,7 @@ public sealed class SettingsViewModel : ObservableObject
 
 	/// <summary>0 = Audial, 1 = Neon Vice (index of the combo box).</summary>
 	/// <summary>The overlay looks, in the order of the "Tema" list (the page knows the same names).</summary>
-	private static readonly string[] OverlayThemes = { "audial", "vice", "vidro", "espaco" };
+	private static readonly string[] OverlayThemes = { "audial", "vice", "vidro", "espaco", "rosas" };
 
 	public int LiveOverlayThemeIndex
 	{

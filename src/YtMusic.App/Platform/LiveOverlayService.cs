@@ -73,10 +73,10 @@ public sealed class LiveOverlayService : IDisposable
 	/// <summary>The Christmas setting the page last received.</summary>
 	private bool _christmas = true;
 
-	/// <summary>The theme the page last received ("audial", "vice", "vidro" or "espaco").</summary>
+	/// <summary>The theme the page last received ("audial", "vice", "vidro", "espaco" or "rosas").</summary>
 	private string _theme = "audial";
 
-	private string Theme => _settings.LiveOverlayTheme is "vice" or "vidro" or "espaco" ? _settings.LiveOverlayTheme : "audial";
+	private string Theme => _settings.LiveOverlayTheme is "vice" or "vidro" or "espaco" or "rosas" ? _settings.LiveOverlayTheme : "audial";
 
 	// the link carries the theme too, so a page added with it starts in the right look before the first message
 	public string Url => PageUrl + "#" + OverlayId() + (Theme == "audial" ? "" : "&theme=" + Theme);
