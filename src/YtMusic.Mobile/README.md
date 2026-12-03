@@ -9,6 +9,8 @@ e `YtMusic.Presentation`, e o `StreamResolver.cs` do app Windows entra por link.
 - `PlaybackService` (MediaSessionService): som com a tela desligada, notificação com capa e tocar/pausar/próxima/anterior,
   tela de bloqueio e fone Bluetooth. Próxima/anterior vão para o `PlaybackCoordinator` (a fila é do Audial).
 - Mini player embaixo (capa, título, progresso, tocar/pausar, próxima).
+- Botão "Log" no topo: últimas linhas do diagnóstico (para testar sem cabo), e aviso de erro acima do mini player.
+- Margem das barras do sistema (o Android 15+ desenha o app por baixo delas): `Platform/SystemBars.cs`.
 
 ## Falta para a v1
 - Testar num celular de verdade (até agora só compilou).
@@ -29,7 +31,7 @@ Daqui de dentro (o `global.json` desta pasta fixa o Uno.Sdk 7.0.22):
 
     dotnet build -f net10.0-android
 
-O APK de teste sai em `bin\Debug\net10.0-android\br.com.audial-Signed.apk` (assinado com a chave de debug, ~160 MB com as 4 arquiteturas).
+O APK de teste sai em `bin\Debug\net10.0-android\br.com.audial-Signed.apk` (assinado com a chave de debug, ~160 MB com arm64 e x64).
 O código vai dentro do APK (`EmbedAssembliesIntoApk`), então dá para copiar o arquivo para o celular e instalar à mão.
 Para instalar num celular com depuração USB: `adb install -r bin\Debug\net10.0-android\br.com.audial-Signed.apk`
 (`adb` fica em `%LOCALAPPDATA%\Android\Sdk\platform-tools`).

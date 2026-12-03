@@ -33,6 +33,45 @@ public class MainActivity : Uno.UI.Runtime.Android.ApplicationActivity
 		{
 			RequestPermissions(new[] { global::Android.Manifest.Permission.PostNotifications }, NotificationsRequest);
 		}
+		WatchSystemBars();
+	}
+
+	/// <summary>Passa para a tela o tamanho das barras do sistema e do teclado (em dp, a unidade do Uno).</summary>
+	private void WatchSystemBars()
+	{
+		global::Android.Views.View? content = FindViewById(global::Android.Resource.Id.Content);
+		if (content == null)
+		{
+			return;
+		}
+		AndroidX.Core.View.ViewCompat.SetOnApplyWindowInsetsListener(content, new InsetsListener());
+		AndroidX.Core.View.ViewCompat.RequestApplyInsets(content);
+	}
+
+	private sealed class InsetsListener : Java.Lang.Object, AndroidX.Core.View.IOnApplyWindowInsetsListener
+	{
+		public AndroidX.Core.View.WindowInsetsCompat? OnApplyWindowInsets(global::Android.Views.View? v, AndroidX.Core.View.WindowInsetsCompat? insets)
+		{
+			if (v == null || insets == null)
+			{
+				return insets;
+			}
+			int types = AndroidX.Core.View.WindowInsetsCompat.Type.SystemBars() | AndroidX.Core.View.WindowInsetsCompat.Type.DisplayCutout() | AndroidX.Core.View.WindowInsetsCompat.Type.Ime();
+			AndroidX.Core.Graphics.Insets bars = insets.GetInsets(types)!;
+			float density = v.Resources?.DisplayMetrics?.Density ?? 1f;
+			Microsoft.UI.Xaml.Thickness thickness = new(bars.Left / density, bars.Top / density, bars.Right / density, bars.Bottom / density);
+			Microsoft.UI.Dispatching.DispatcherQueue? queue = YtMusic.Mobile.App.MainWindow?.DispatcherQueue;
+			if (queue != null)
+			{
+				queue.TryEnqueue(() => YtMusic.Mobile.Platform.SystemBars.Set(thickness));
+			}
+			else
+			{
+				YtMusic.Mobile.Platform.SystemBars.Set(thickness);
+			}
+			// as views do Uno seguem recebendo (nada é consumido)
+			return AndroidX.Core.View.ViewCompat.OnApplyWindowInsets(v, insets);
+		}
 	}
 
 	protected override void OnStart()

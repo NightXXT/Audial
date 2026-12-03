@@ -41,6 +41,8 @@ internal sealed class ExoPlayerBackend : Java.Lang.Object, AudialPlayer, IPlayer
 			.SetAudioAttributes(attributes, true)!
 			.SetHandleAudioBecomingNoisy(true)!
 			.SetWakeMode(C.WakeModeNetwork)!
+			// o ExoPlayer só aceita ser usado na thread do looper dele: fica sempre na principal
+			.SetLooper(Looper.MainLooper!)!
 			.Build()!;
 		_exo.AddListener(this);
 		Current = this;
@@ -61,15 +63,21 @@ internal sealed class ExoPlayerBackend : Java.Lang.Object, AudialPlayer, IPlayer
 
 	public PlayerState State => _state;
 
-	public TimeSpan Position => TimeSpan.FromMilliseconds(Math.Max(0, _exo.CurrentPosition));
+	// lidos de qualquer thread: guardados aqui na thread principal (o ExoPlayer recusa leitura de fora dela)
+	private TimeSpan _position;
 
-	public TimeSpan Duration
+	private TimeSpan _duration;
+
+	public TimeSpan Position => _position;
+
+	public TimeSpan Duration => _duration > TimeSpan.Zero ? _duration : _track?.Duration ?? TimeSpan.Zero;
+
+	/// <summary>Copia posição e duração do ExoPlayer (só na thread principal).</summary>
+	private void ReadTimes()
 	{
-		get
-		{
-			long ms = _exo.Duration;
-			return ms > 0 ? TimeSpan.FromMilliseconds(ms) : _track?.Duration ?? TimeSpan.Zero;
-		}
+		_position = TimeSpan.FromMilliseconds(Math.Max(0, _exo.CurrentPosition));
+		long ms = _exo.Duration;
+		_duration = ms > 0 ? TimeSpan.FromMilliseconds(ms) : TimeSpan.Zero;
 	}
 
 	public event EventHandler<PlayerState>? StateChanged;
@@ -101,53 +109,84 @@ internal sealed class ExoPlayerBackend : Java.Lang.Object, AudialPlayer, IPlayer
 			return;
 		}
 		ct.ThrowIfCancellationRequested();
-		var metadata = new MediaMetadata.Builder()
-			.SetTitle(track.Title)!
-			.SetArtist(track.Artist)!
-			.SetAlbumTitle(track.Album)!;
-		if (track.ArtworkUrl != null)
+		YtMusic.App.App.Diagnose($"Tocando {track.Id} ({track.Title})");
+		await OnMainAsync(() =>
 		{
-			metadata.SetArtworkUri(global::Android.Net.Uri.Parse(track.ArtworkUrl));
-		}
-		var item = new MediaItem.Builder()
-			.SetMediaId(track.Id)!
-			.SetUri(url)!
-			.SetMediaMetadata(metadata.Build()!)!
-			.Build()!;
-		_exo.SetMediaItem(item);
-		_exo.Prepare();
+			var metadata = new MediaMetadata.Builder()
+				.SetTitle(track.Title)!
+				.SetArtist(track.Artist)!
+				.SetAlbumTitle(track.Album)!;
+			if (track.ArtworkUrl != null)
+			{
+				metadata.SetArtworkUri(global::Android.Net.Uri.Parse(track.ArtworkUrl));
+			}
+			var item = new MediaItem.Builder()
+				.SetMediaId(track.Id)!
+				.SetUri(url)!
+				.SetMediaMetadata(metadata.Build()!)!
+				.Build()!;
+			_position = TimeSpan.Zero;
+			_duration = TimeSpan.Zero;
+			_exo.SetMediaItem(item);
+			_exo.Prepare();
+			_exo.Play();
+			StartTicking();
+		});
+	}
+
+	public Task PauseAsync() => OnMainAsync(() => _exo.Pause());
+
+	public Task ResumeAsync() => OnMainAsync(() =>
+	{
 		_exo.Play();
 		StartTicking();
-	}
+	});
 
-	public Task PauseAsync()
-	{
-		_exo.Pause();
-		return Task.CompletedTask;
-	}
-
-	public Task ResumeAsync()
-	{
-		_exo.Play();
-		StartTicking();
-		return Task.CompletedTask;
-	}
-
-	public Task SeekAsync(TimeSpan position)
+	public Task SeekAsync(TimeSpan position) => OnMainAsync(() =>
 	{
 		_exo.SeekTo((long)position.TotalMilliseconds);
+		ReadTimes();
 		PositionChanged?.Invoke(this, EventArgs.Empty);
-		return Task.CompletedTask;
+	});
+
+	/// <summary>Roda na thread principal (a do ExoPlayer); de outra thread, posta e espera. Erros vão para o log.</summary>
+	private Task OnMainAsync(Action action)
+	{
+		if (Looper.MyLooper() == Looper.MainLooper)
+		{
+			try
+			{
+				action();
+				return Task.CompletedTask;
+			}
+			catch (Exception ex)
+			{
+				YtMusic.App.App.Diagnose("ExoPlayer: " + ex);
+				return Task.FromException(ex);
+			}
+		}
+		var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+		_main.Post(() =>
+		{
+			try
+			{
+				action();
+				done.SetResult();
+			}
+			catch (Exception ex)
+			{
+				YtMusic.App.App.Diagnose("ExoPlayer: " + ex);
+				done.SetException(ex);
+			}
+		});
+		return done.Task;
 	}
 
-	public Task SetVolumeAsync(double volume)
-	{
-		_exo.Volume = (float)Math.Clamp(volume, 0, 1);
-		return Task.CompletedTask;
-	}
+	public Task SetVolumeAsync(double volume) => OnMainAsync(() => _exo.Volume = (float)Math.Clamp(volume, 0, 1));
 
 	void IPlayerListener.OnPlaybackStateChanged(int playbackState)
 	{
+		ReadTimes();
 		if (playbackState == global::AndroidX.Media3.Common.ForwardingPlayer.InterfaceConsts.StateEnded)
 		{
 			SetState(PlayerState.Ended);
@@ -211,6 +250,7 @@ internal sealed class ExoPlayerBackend : Java.Lang.Object, AudialPlayer, IPlayer
 
 	private void OnTick()
 	{
+		ReadTimes();
 		PositionChanged?.Invoke(this, EventArgs.Empty);
 		if (_exo.IsPlaying || _state == PlayerState.Loading)
 		{
