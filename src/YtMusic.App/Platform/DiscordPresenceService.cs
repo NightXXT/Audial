@@ -47,6 +47,7 @@ public sealed class DiscordPresenceService : IDisposable
 
 	public DiscordPresenceService(AppSettings settings, PlaybackCoordinator playback, IUiDispatcher dispatcher, ListenRoom room)
 	{
+		InviteFields.Install();
 		_settings = settings;
 		_playback = playback;
 		_dispatcher = dispatcher;
@@ -66,6 +67,9 @@ public sealed class DiscordPresenceService : IDisposable
 		_playback.Player.StateChanged += OnPlaybackStateChanged;
 		_playback.Player.PositionChanged += OnPositionChanged;
 	}
+
+	/// <summary>A room code from a Discord invite the user clicked "Entrar" on (UI thread).</summary>
+	public event EventHandler<string>? JoinRequested;
 
 	public void ApplySettings()
 	{
@@ -91,7 +95,28 @@ public sealed class DiscordPresenceService : IDisposable
 			try
 			{
 				_client = new DiscordRpcClient(text);
+				// Discord's own invite ("Convidar para ouvir" in the chat's "+"): the friend's click reaches this event,
+				// and Discord opens Audial first when it is closed (the discord-<id> scheme points at this exe)
+				try
+				{
+					_client.RegisterUriScheme(null, Environment.ProcessPath);
+				}
+				catch (Exception ex) when (!(ex is OutOfMemoryException))
+				{
+				}
+				_client.OnJoin += (_, message) =>
+				{
+					string? code = RoomSignal.ParseCode(message.Secret);
+					if (code != null)
+					{
+						_dispatcher.Post(() => JoinRequested?.Invoke(this, code));
+					}
+				};
 				_client.Initialize();
+				if (_client.HasRegisteredUriScheme)
+				{
+					_client.Subscribe(EventType.Join);
+				}
 				_clientId = text;
 			}
 			catch (Exception ex) when (!(ex is OutOfMemoryException))
@@ -180,8 +205,12 @@ public sealed class DiscordPresenceService : IDisposable
 					SmallImageText = "Audial"
 				},
 				Party = RoomParty(),
-				Buttons = Buttons()
-			}.WithType(ActivityType.Listening).WithStatusDisplay(StatusDisplayType.Details));
+				// Discord takes either buttons or secrets, never both: while hosting, the invite carries the code
+				Secrets = RoomSecrets(),
+				Buttons = RoomSecrets() == null ? Buttons() : null
+			}
+			// Discord offers its invite only on a game ("Jogando"): while hosting a room, that is what the presence says
+			.WithType(RoomSecrets() == null ? ActivityType.Listening : ActivityType.Playing).WithStatusDisplay(StatusDisplayType.Details));
 			_shown = true;
 			_roomShown = RoomKey();
 			_startedAt = startedAt;
@@ -219,6 +248,16 @@ public sealed class DiscordPresenceService : IDisposable
 			Max = ListenRoom.MaxGuests + 1,
 			Privacy = Party.PrivacySetting.Private
 		};
+	}
+
+	/// <summary>The room's code as Discord's join secret, so a chat invite opens it in the friend's Audial.</summary>
+	private Secrets? RoomSecrets()
+	{
+		if (_room.Role != RoomRole.Host || _room.Code == null)
+		{
+			return null;
+		}
+		return new Secrets { JoinSecret = _room.Code };
 	}
 
 	/// <summary>
@@ -327,5 +366,71 @@ public sealed class DiscordPresenceService : IDisposable
 			_playback.Player.PositionChanged -= OnPositionChanged;
 			ReleaseClient();
 		}
+	}
+}
+
+/// <summary>
+/// Fixes what DiscordRichPresence 1.6.1.70 sends for Discord's own invite ("Convidar" in the chat's "+"):
+/// it sends its old <c>MatchSecret</c> field as <c>"MatchSecret": null</c> beside the join secret, and Discord then
+/// refuses every invite ("Sua mensagem não pôde ser entregue", Lachee/discord-rpc-csharp#286), and it never sends
+/// <c>supported_platforms</c>, without which Discord does not offer the invite at all. The library writes with
+/// <see cref="Newtonsoft.Json.JsonConvert"/>'s default settings, so a resolver there drops the one field and adds the
+/// other. Audial itself does not use Newtonsoft, so nothing else is touched.
+/// </summary>
+internal sealed class InviteFields : Newtonsoft.Json.Serialization.DefaultContractResolver
+{
+	private static bool _installed;
+
+	public static void Install()
+	{
+		if (_installed)
+		{
+			return;
+		}
+		_installed = true;
+		Func<Newtonsoft.Json.JsonSerializerSettings>? previous = Newtonsoft.Json.JsonConvert.DefaultSettings;
+		Newtonsoft.Json.JsonConvert.DefaultSettings = () =>
+		{
+			Newtonsoft.Json.JsonSerializerSettings settings = previous?.Invoke() ?? new Newtonsoft.Json.JsonSerializerSettings();
+			settings.ContractResolver ??= new InviteFields();
+			return settings;
+		};
+	}
+
+	protected override System.Collections.Generic.IList<Newtonsoft.Json.Serialization.JsonProperty> CreateProperties(Type type, Newtonsoft.Json.MemberSerialization memberSerialization)
+	{
+		System.Collections.Generic.IList<Newtonsoft.Json.Serialization.JsonProperty> properties = base.CreateProperties(type, memberSerialization);
+		if (typeof(BaseRichPresence).IsAssignableFrom(type))
+		{
+			// Discord offers and delivers the invite only when the activity says where a friend can join from
+			properties.Add(new Newtonsoft.Json.Serialization.JsonProperty
+			{
+				PropertyName = "supported_platforms",
+				PropertyType = typeof(string[]),
+				DeclaringType = type,
+				Readable = true,
+				Writable = false,
+				ValueProvider = new DesktopOnly(),
+				ShouldSerialize = o => ((BaseRichPresence)o).Secrets != null
+			});
+		}
+		return properties;
+	}
+
+	private sealed class DesktopOnly : Newtonsoft.Json.Serialization.IValueProvider
+	{
+		public object GetValue(object target) => new[] { "desktop" };
+
+		public void SetValue(object target, object? value) { }
+	}
+
+	protected override Newtonsoft.Json.Serialization.JsonProperty CreateProperty(System.Reflection.MemberInfo member, Newtonsoft.Json.MemberSerialization memberSerialization)
+	{
+		Newtonsoft.Json.Serialization.JsonProperty property = base.CreateProperty(member, memberSerialization);
+		if (member.DeclaringType == typeof(Secrets) && member.Name == "MatchSecret")
+		{
+			property.Ignored = true;
+		}
+		return property;
 	}
 }

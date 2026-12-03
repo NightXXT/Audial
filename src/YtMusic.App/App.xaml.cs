@@ -418,6 +418,12 @@ public partial class App : Application
 		_window = new MainWindow(enterDemo || demo);
 		Diagnose("Window constructed");
 		_window.Activate();
+		// an invite clicked on Discord ("Entrar") goes the same way as an audial://sala/ link
+		GetService<YtMusic.App.Platform.DiscordPresenceService>().JoinRequested += (_, code) =>
+		{
+			_pendingLink = "audial://sala/" + code;
+			_ = OpenPendingLinkAsync();
+		};
 		mainWindow?.CloseForRestart();
 		DisposeOldSession(obj);
 		_ = OpenPendingLinkAsync();
