@@ -1,20 +1,34 @@
 ---
-// A barra de cima da página inicial: uma pílula flutuando, com as seções, PT/EN e o botão de baixar.
-import { DOWNLOAD_URL, type Lang } from "../../i18n";
+// O topo da página inicial: uma barra fina com a última novidade e os links de fora (Discord, GitHub, idioma),
+// e embaixo o cabeçalho fixo com o menu e o botão de baixar.
+import { getCollection } from "astro:content";
+import { DOWNLOAD_URL, DISCORD_URL, GITHUB_URL, type Lang } from "../../i18n";
 import type { Textos } from "./textos";
 interface Props { lang: Lang; t: Textos }
 const { lang, t } = Astro.props;
-const outro = lang === "pt" ? { href: "/en/", lang: "en", title: "View in English", label: "EN" } : { href: "/", lang: "pt-BR", title: "Ver em português", label: "PT" };
+const [ultima] = (await getCollection("novidades", (e) => e.id.startsWith(`${lang}/`))).sort((a, b) => b.data.ordem - a.data.ordem);
+const outro = lang === "pt" ? { href: "/en/", lang: "en", title: "View in English", label: "English" } : { href: "/", lang: "pt-BR", title: "Ver em português", label: "Português" };
 ---
+<div class="topbar">
+  <div class="wrap topbar-in">
+    <a class="topbar-new" href={`${t.destaques.href}#v${ultima.data.versao}`}><span class="pill-new">{t.topo.novo}</span>{ultima.data.versao} · {ultima.data.titulo} <span aria-hidden="true">→</span></a>
+    <nav class="topbar-links" aria-label="Links">
+      <a href={DISCORD_URL} target="_blank" rel="noopener">Discord</a>
+      <a href={GITHUB_URL} target="_blank" rel="noopener">GitHub</a>
+      <a href={outro.href} hreflang={outro.lang} lang={outro.lang} title={outro.title}>{outro.label}</a>
+    </nav>
+  </div>
+</div>
 <header class="nav" id="nav">
-  <div class="nav-pill nav-in">
-    <a class="brand" href={lang === "pt" ? "/" : "/en/"}><img src="/img/logo.png?v=2" alt="" width="28" height="28"><span>Audial</span></a>
+  <div class="wrap nav-bar nav-in">
+    <a class="brand" href={lang === "pt" ? "/" : "/en/"}><img src="/img/logo.png?v=2" alt="" width="30" height="30"><span>Audial</span></a>
     <nav class="nav-links" aria-label={t.topo.secoes}>
       <a href={`#${t.ids.recursos}`}>{t.topo.recursos}</a>
       <a href={`#${t.ids.ouvirJunto}`}>{t.topo.ouvirJunto}</a>
+      <a href={t.destaques.href}>{t.topo.novidades}</a>
       <a href={`#${t.ids.duvidas}`}>{t.topo.duvidas}</a>
+      <a href={t.final.apoiarHref}>{t.topo.apoiar}</a>
     </nav>
-    <a class="lang" href={outro.href} hreflang={outro.lang} lang={outro.lang} title={outro.title}>{outro.label}</a>
     <a class="btn btn-sm" href={DOWNLOAD_URL} data-baixar>{t.topo.baixar}</a>
   </div>
 </header>

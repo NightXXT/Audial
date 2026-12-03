@@ -1,0 +1,12 @@
+---
+// "Funciona junto com o que você já usa": só os nomes, em texto (sem logos de outras marcas).
+import type { Textos } from "./textos";
+interface Props { t: Textos }
+const { t } = Astro.props;
+---
+<section class="parceiros">
+  <div class="wrap">
+    <h2>{t.parceiros.h2}</h2>
+    <ul>{t.parceiros.itens.map((nome) => <li>{nome}</li>)}</ul>
+  </div>
+</section>

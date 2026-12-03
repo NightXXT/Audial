@@ -1,20 +1,41 @@
 ---
-// "Antes de instalar": perguntas frequentes com <details> (abre e fecha sem JavaScript).
+// "Antes de instalar": perguntas frequentes com <details> (abre e fecha sem JavaScript) e, ao lado,
+// cartões de atalho (baixar, Discord, novidades, apoiar).
+import { DISCORD_URL } from "../../i18n";
 import type { Textos } from "./textos";
 interface Props { t: Textos }
 const { t } = Astro.props;
 const itens = t.duvidas.itens as unknown as [string, string[]][];
+const atalhos = (t.atalhos.itens as unknown as [string, string, string][]).map(([titulo, texto, href]) => ({
+  titulo, texto, href: href === "DISCORD" ? DISCORD_URL : href, fora: href === "DISCORD",
+}));
 ---
 <section class="faq-section" id={t.ids.duvidas}>
-  <div class="wrap narrow">
-    <h2>{t.duvidas.h2}</h2>
-    <div class="faq">
-      {itens.map(([pergunta, respostas]) => (
-        <details>
-          <summary>{pergunta}</summary>
-          {respostas.map((r) => <p set:html={r} />)}
-        </details>
-      ))}
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="kicker">{t.atalhos.kicker}</span>
+      <h2>{t.duvidas.h2}</h2>
+    </div>
+    <div class="faq-grid">
+      <div class="faq">
+        {itens.map(([pergunta, respostas]) => (
+          <details>
+            <summary>{pergunta}</summary>
+            {respostas.map((r) => <p set:html={r} />)}
+          </details>
+        ))}
+      </div>
+      <ul class="atalhos">
+        {atalhos.map((a, i) => (
+          <li class:list={["atalho", { principal: i === 0 }]}>
+            <a href={a.href} {...(a.fora ? { target: "_blank", rel: "noopener" } : {})}>
+              <b>{a.titulo}</b>
+              <span>{a.texto}</span>
+              <i aria-hidden="true">↗</i>
+            </a>
+          </li>
+        ))}
+      </ul>
     </div>
   </div>
 </section>

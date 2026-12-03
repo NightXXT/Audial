@@ -1,5 +1,6 @@
 ---
-// A página inicial (/ e /en/), montada por blocos. Os textos ficam em textos.ts.
+// A página inicial (/ e /en/), montada por blocos: a ordem da página é a lista BLOCOS logo abaixo.
+// Tirar, trocar de lugar ou repetir um bloco é mexer só nessa lista. Os textos ficam em textos.ts.
 import Base from "../../layouts/Base.astro";
 import Rodape from "../Rodape.astro";
 import EnderecoLimpo from "../EnderecoLimpo.astro";
@@ -9,7 +10,10 @@ import Recursos from "./Recursos.astro";
 import Conversa from "./Conversa.astro";
 import Extras from "./Extras.astro";
 import Telas from "./Telas.astro";
-import Privacidade from "./Privacidade.astro";
+import Parceiros from "./Parceiros.astro";
+import Beneficios from "./Beneficios.astro";
+import Destaques from "./Destaques.astro";
+import Abas from "./Abas.astro";
 import Video from "./Video.astro";
 import Duvidas from "./Duvidas.astro";
 import BaixarFinal from "./BaixarFinal.astro";
@@ -21,6 +25,23 @@ import type { Lang } from "../../i18n";
 interface Props { lang: Lang }
 const { lang } = Astro.props;
 const t = TEXTOS[lang];
+
+const BLOCOS = [Hero, Parceiros, Recursos, Conversa, Beneficios, Extras, Telas, Video, Destaques, Duvidas, BaixarFinal];
+
+// dados estruturados para buscadores: o que é o Audial, de graça, para Windows
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Audial",
+  url: `https://audial.com.br${lang === "pt" ? "/" : "/en/"}`,
+  description: t.description,
+  applicationCategory: "MultimediaApplication",
+  operatingSystem: "Windows 10, Windows 11",
+  inLanguage: lang === "pt" ? "pt-BR" : "en",
+  image: "https://audial.com.br/img/og.png?v=3",
+  downloadUrl: "https://github.com/NightXXT/Audial/releases/latest/download/AudialSetup.exe",
+  offers: { "@type": "Offer", price: "0", priceCurrency: "BRL" },
+};
 ---
 <Base lang={lang} title={t.title} description={t.description} ogTitle={t.ogTitle} ogDescription={t.ogDescription} themeColor="#0B0C10">
   <script is:inline slot="head">
@@ -61,28 +82,18 @@ const t = TEXTOS[lang];
     })();
   </script>
 
+  <script type="application/ld+json" slot="head" set:html={JSON.stringify(jsonLd)} />
+
   <a class="skip" href={`#${t.ids.conteudo}`}>{lang === "pt" ? "Pular para o conteúdo" : "Skip to content"}</a>
   <Topo lang={lang} t={t} />
 
   <main id={t.ids.conteudo}>
-    <Hero t={t} />
-    <section class="statement">
-      <div class="wrap">
-        <p>{t.frase} <span>{t.fraseResto}</span></p>
-      </div>
-    </section>
-    <Recursos t={t} />
-    <Conversa t={t} />
-    <Extras t={t} />
-    <Telas t={t} />
-    <Privacidade t={t} />
-    <Video t={t} />
-    <Duvidas t={t} />
-    <BaixarFinal t={t} />
+    {BLOCOS.map((Bloco) => <Bloco lang={lang} t={t} />)}
   </main>
 
-  <Rodape lang={lang} inicio />
+  <Rodape lang={lang} />
   <JanelaDownload t={t} />
+  <Abas />
   <EnderecoLimpo />
 </Base>
 
@@ -90,7 +101,7 @@ const t = TEXTOS[lang];
   // Natal: liga sozinho de 12 de novembro a 6 de janeiro (Dia de Reis): luzinhas na barra e neve leve atrás.
   const d = new Date(), m = d.getMonth(), day = d.getDate();
   if ((m === 10 && day >= 12) || m === 11 || (m === 0 && day <= 6)) {
-    const pill = document.querySelector(".nav-pill");
+    const pill = document.querySelector(".nav-bar");
     if (pill) {
       const lights = document.createElement("div");
       lights.className = "xmas-lights";

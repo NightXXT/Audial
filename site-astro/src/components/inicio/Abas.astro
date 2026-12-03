@@ -1,0 +1,45 @@
+---
+// Abas da página inicial (Recursos e "E vem muito mais junto"). O HTML já sai com a primeira aba aberta e as
+// outras escondidas; sem JavaScript, o <noscript> mostra todas, uma embaixo da outra.
+// Um link para o id de uma aba (ex.: "#ouvir-junto" no menu) abre essa aba antes de rolar até ela.
+---
+<noscript><style>.aba[hidden] { display: block; } .abas-lista { display: none; }</style></noscript>
+<script>
+  const abrir = (painel: HTMLElement, foco = false) => {
+    const grupo = painel.closest("[data-abas]");
+    if (!grupo) return;
+    grupo.querySelectorAll<HTMLElement>('[role="tabpanel"]').forEach((p) => { p.hidden = p !== painel; });
+    grupo.querySelectorAll<HTMLButtonElement>('[role="tab"]').forEach((b) => {
+      const ativo = b.getAttribute("aria-controls") === painel.id;
+      b.setAttribute("aria-selected", String(ativo));
+      b.tabIndex = ativo ? 0 : -1;
+      if (ativo && foco) b.focus();
+    });
+  };
+  document.querySelectorAll<HTMLElement>("[data-abas]").forEach((grupo) => {
+    const abas = [...grupo.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    abas.forEach((b, i) => {
+      b.addEventListener("click", () => abrir(document.getElementById(b.getAttribute("aria-controls")!)!));
+      // setas trocam de aba, como em qualquer lista de abas
+      b.addEventListener("keydown", (e) => {
+        const passo = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+        if (!passo) return;
+        e.preventDefault();
+        const prox = abas[(i + passo + abas.length) % abas.length];
+        abrir(document.getElementById(prox.getAttribute("aria-controls")!)!, true);
+      });
+    });
+  });
+  // links para uma aba: abre antes (fase de captura), e o rolar fica com o EnderecoLimpo
+  const abrirPorId = (id: string) => {
+    const el = id ? document.getElementById(id) : null;
+    if (el?.matches('[role="tabpanel"]')) abrir(el);
+  };
+  document.addEventListener("click", (e) => {
+    const a = (e.target as Element)?.closest?.('a[href^="#"]');
+    if (a) abrirPorId(decodeURIComponent(a.getAttribute("href")!.slice(1)));
+  }, true);
+  const pelaUrl = () => { if (location.hash) abrirPorId(decodeURIComponent(location.hash.slice(1))); };
+  pelaUrl();
+  addEventListener("hashchange", pelaUrl);
+</script>

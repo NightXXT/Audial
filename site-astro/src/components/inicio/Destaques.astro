@@ -1,0 +1,41 @@
+---
+// "Em destaque": a última versão num cartão grande e as três anteriores numa lista ao lado.
+// Sai das mesmas notas em Markdown da página de novidades, na hora do build (nada é buscado no navegador).
+import { getCollection, render } from "astro:content";
+import { dataPorExtenso, type Lang } from "../../i18n";
+import type { Textos } from "./textos";
+interface Props { lang: Lang; t: Textos }
+const { lang, t } = Astro.props;
+const versoes = (await getCollection("novidades", (e) => e.id.startsWith(`${lang}/`))).sort((a, b) => b.data.ordem - a.data.ordem);
+const [ultima, ...anteriores] = versoes;
+const { Content } = await render(ultima);
+const link = (v: string) => `${t.destaques.href}#v${v}`;
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+---
+<section class="destaques">
+  <div class="wrap destaques-grid">
+    <article class="destaque">
+      <span class="destaque-capa" aria-hidden="true"><img src="/img/logo.png?v=2" alt="" width="56" height="56"><b>{ultima.data.versao}</b></span>
+      <span class="destaque-data"><time datetime={iso(ultima.data.data)}>{dataPorExtenso(ultima.data.data, lang)}</time></span>
+      <h3><a href={link(ultima.data.versao)}>{t.destaques.versao} {ultima.data.versao} · {ultima.data.titulo}</a></h3>
+      <div class="destaque-texto"><Content /></div>
+    </article>
+    <div class="destaques-lista">
+      <span class="kicker">{t.destaques.kicker}</span>
+      <h2>{t.destaques.h2}</h2>
+      <ul>
+        {anteriores.slice(0, 3).map((v) => (
+          <li>
+            <a href={link(v.data.versao)}>
+              <span class="tag-versao">{v.data.versao}</span>
+              <time datetime={iso(v.data.data)}>{dataPorExtenso(v.data.data, lang)}</time>
+              <b>{v.data.titulo}</b>
+              <span class="seta" aria-hidden="true">↗</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <a class="ver-todas" href={t.destaques.href}>{t.destaques.todas} <span aria-hidden="true">→</span></a>
+    </div>
+  </div>
+</section>

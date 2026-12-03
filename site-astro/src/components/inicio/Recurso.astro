@@ -1,17 +1,15 @@
 ---
-// Um recurso: o texto de um lado e a demonstração animada do outro (flip troca os lados).
-// A demo vai no slot "demo" e só anima enquanto está na tela (Demos.astro liga a classe .on).
-interface Props { titulo: string; texto: string; nota?: string; extra?: string; flip?: boolean; id?: string }
-const { titulo, texto, nota, extra, flip = false, id } = Astro.props;
+// Uma aba de Recursos: o texto de um lado e a demonstração animada do outro.
+// A demo vai no slot "demo" e só anima enquanto está na tela (Recursos.astro liga a classe .on).
+interface Props { id: string; aba: string; titulo: string; texto: string; nota?: string; extra?: string; aberta?: boolean }
+const { id, aba, titulo, texto, nota, extra, aberta = false } = Astro.props;
 ---
-<section class="feature" id={id}>
-  <div class:list={["wrap split", { flip }]}>
-    <div class="copy">
-      <h2>{titulo}</h2>
-      <p>{texto}</p>
-      {extra && <p class="kbd-line" set:html={extra} />}
-      {nota && <p class="note">{nota}</p>}
-    </div>
-    <slot name="demo" />
+<div class="aba split" role="tabpanel" id={id} aria-labelledby={aba} hidden={!aberta}>
+  <div class="copy">
+    <h3>{titulo}</h3>
+    <p>{texto}</p>
+    {extra && <p class="kbd-line" set:html={extra} />}
+    {nota && <p class="note">{nota}</p>}
   </div>
-</section>
+  <slot name="demo" />
+</div>

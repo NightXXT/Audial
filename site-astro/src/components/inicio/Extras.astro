@@ -1,5 +1,5 @@
 ---
-// "E vem muito mais junto": os outros recursos em três grupos, um ícone por bloco (cada ícone é um .svg em src/icons).
+// "E vem muito mais junto": os outros recursos em três abas, quatro cartões em cada (cada ícone é um .svg em src/icons).
 import Fone from "../../icons/fone.svg";
 import Qualidade from "../../icons/qualidade.svg";
 import Letras from "../../icons/letras.svg";
@@ -24,11 +24,15 @@ const grupos = t.extras.grupos as unknown as [string, [string, string, string][]
 ---
 <section class="extras" id={t.ids.tudo}>
   <div class="wrap">
-    <h2>{t.extras.h2}</h2>
-    {grupos.map(([titulo, itens]) => (
-      <div class="extra-group">
-        <h3 class="eg-title">{titulo}</h3>
-        <div class="extra-grid">
+    <div class="sec-head">
+      <h2>{t.extras.h2}</h2>
+    </div>
+    <div class="abas" data-abas>
+      <div class="abas-lista" role="tablist" aria-label={t.extras.h2}>
+        {grupos.map(([titulo], i) => <button type="button" role="tab" id={`tab-extra-${i}`} aria-controls={`aba-extra-${i}`} aria-selected={i === 0 ? "true" : "false"} tabindex={i === 0 ? 0 : -1}>{titulo}</button>)}
+      </div>
+      {grupos.map(([, itens], g) => (
+        <div class="aba extra-grid" role="tabpanel" id={`aba-extra-${g}`} aria-labelledby={`tab-extra-${g}`} hidden={g !== 0}>
           {itens.map(([icone, nome, texto]) => {
             const Icone = ICONES[icone];
             return (
@@ -36,7 +40,7 @@ const grupos = t.extras.grupos as unknown as [string, [string, string, string][]
             );
           })}
         </div>
-      </div>
-    ))}
+      ))}
+    </div>
   </div>
 </section>

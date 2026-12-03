@@ -8,7 +8,7 @@ const pt = {
   ogTitle: "Audial · Player de música feito para o Windows",
   ogDescription: "Interface Fluent, mini player, ouvir junto e status no Discord. Sem Electron.",
   ids: { conteudo: "conteudo", recursos: "recursos", ouvirJunto: "ouvir-junto", tudo: "tudo", duvidas: "duvidas", baixar: "baixar" },
-  topo: { secoes: "Seções", recursos: "Recursos", ouvirJunto: "Ouvir junto", duvidas: "Dúvidas", baixar: "Baixar" },
+  topo: { secoes: "Seções", recursos: "Recursos", ouvirJunto: "Ouvir junto", novidades: "Novidades", duvidas: "Dúvidas", apoiar: "Apoiar", baixar: "Baixar", novo: "Novo" },
   hero: {
     badge: "Já disponível · Grátis para Windows 10 e 11",
     titulo: ["Suas", "músicas", "num", "app"],
@@ -22,6 +22,56 @@ const pt = {
   },
   frase: "Nada de aba de navegador disfarçada.",
   fraseResto: "O Audial é um app nativo do Windows, com efeito Mica, teclas de mídia, os controles do Windows e o status no Discord funcionando do jeito que você espera.",
+  publicos: {
+    rotulo: "Para quem é",
+    itens: [
+      ["fone", "Pra ouvir", "Busca que já sai tocando, letras no ritmo, equalizador de 10 bandas e um som acertado pro seu fone.", "Ver os recursos", "#recursos"],
+      ["caminhao", "Pra jogar e pra live", "Mini player por cima do jogo, overlay pro OBS e o TikTok LIVE Studio, pedidos pelo chat e o rádio do caminhão.", "Ver o mini player", "#aba-mini"],
+      ["chat", "Pra ouvir junto", "Uma sala e um código: a mesma música, no mesmo segundo, cada um no seu PC.", "Ver o Ouvir junto", "#ouvir-junto"],
+    ],
+  },
+  parceiros: {
+    h2: "Funciona junto com o que você já usa",
+    itens: ["Windows 10 e 11", "Discord", "OBS", "TikTok LIVE Studio", "Euro Truck Simulator 2", "American Truck Simulator", "Razer Chroma", "SteelSeries", "OpenRGB", "Teams e Zoom"],
+  },
+  recursos: { kicker: "Recursos", abas: ["Busca", "Mini player", "Ouvir junto", "Som"] },
+  beneficios: {
+    kicker: "Por que o Audial",
+    h2: "Sem conta. Sem convite. Sem rastreamento. E é grátis.",
+    cards: [
+      ["Seu PC, seus dados", [
+        "O login com o Google é opcional e só leitura",
+        "O login fica cifrado pelo próprio Windows, no seu PC",
+        "Sem servidor nem banco de dados do Audial",
+        "No Ouvir junto, os PCs se ligam direto um ao outro",
+      ]],
+      ["Feito para o Windows", [
+        "App nativo (WinUI 3), sem Electron",
+        "Efeito Mica e a cara do Windows 11",
+        "Teclas de mídia e os controles do Windows",
+        "Status no Discord do jeito que você espera",
+      ]],
+      ["Grátis de verdade", [
+        "Sem plano pago: todo mundo recebe o mesmo Audial",
+        "Apoiar é opcional e não libera nada a mais",
+        "Atualiza sozinho, só com a assinatura do projeto",
+        "Código no GitHub",
+      ]],
+    ],
+    link: "Ler a política de privacidade",
+  },
+  extrasAbas: ["Pro som", "Pra jogar e pra live", "No dia a dia"],
+  destaques: { kicker: "Novidades", h2: "Em destaque", todas: "Ver todas as novidades", href: "/novidades", versao: "Versão" },
+  atalhos: {
+    kicker: "Ajuda",
+    itens: [
+      ["Baixar o Audial", "Grátis para Windows 10 e 11", "/baixar"],
+      ["Entrar no Discord", "Suporte e comunidade", "DISCORD"],
+      ["O que há de novo", "As mudanças de cada versão", "/novidades"],
+      ["Apoiar o projeto", "Pix ou Ko-fi, se você quiser", "/apoiar"],
+      ["Seus dados", "A política de privacidade", "/privacidade"],
+    ],
+  },
   busca: {
     h2: "Busque e já sai tocando.",
     p: "Qualquer música, álbum ou artista do YouTube Music, com o melhor resultado em destaque. Um clique e começa.",
@@ -139,7 +189,7 @@ const en: Textos = {
   ogTitle: "Audial · A music player made for Windows",
   ogDescription: "Fluent interface, mini player, listen together and Discord status. No Electron.",
   ids: { conteudo: "content", recursos: "features", ouvirJunto: "listen-together", tudo: "everything", duvidas: "faq", baixar: "download" },
-  topo: { secoes: "Sections", recursos: "Features", ouvirJunto: "Listen together", duvidas: "FAQ", baixar: "Download" },
+  topo: { secoes: "Sections", recursos: "Features", ouvirJunto: "Listen together", novidades: "What's new", duvidas: "FAQ", apoiar: "Support", baixar: "Download", novo: "New" },
   hero: {
     badge: "Out now · Free for Windows 10 and 11",
     titulo: ["Your", "music", "in", "a"],
@@ -153,6 +203,56 @@ const en: Textos = {
   },
   frase: "No browser tab in disguise.",
   fraseResto: "Audial is a native Windows app, with the Mica effect, media keys, the Windows media controls and Discord status working the way you expect.",
+  publicos: {
+    rotulo: "Who it's for",
+    itens: [
+      ["fone", "For listening", "Search that starts playing right away, lyrics on the beat, a 10-band equalizer and sound tuned to your headphones.", "See the features", "#features"],
+      ["caminhao", "For gaming and streaming", "A mini player over your game, an overlay for OBS and TikTok LIVE Studio, song requests from chat and the truck radio.", "See the mini player", "#aba-mini"],
+      ["chat", "For listening together", "One room, one code: the same song, on the same second, each on their own PC.", "See Listen together", "#listen-together"],
+    ],
+  },
+  parceiros: {
+    h2: "Works with what you already use",
+    itens: ["Windows 10 and 11", "Discord", "OBS", "TikTok LIVE Studio", "Euro Truck Simulator 2", "American Truck Simulator", "Razer Chroma", "SteelSeries", "OpenRGB", "Teams and Zoom"],
+  },
+  recursos: { kicker: "Features", abas: ["Search", "Mini player", "Listen together", "Sound"] },
+  beneficios: {
+    kicker: "Why Audial",
+    h2: "No account. No invite. No tracking. And it's free.",
+    cards: [
+      ["Your PC, your data", [
+        "Signing in with Google is optional and read-only",
+        "Your sign-in is encrypted by Windows itself, on your PC",
+        "No Audial server or database",
+        "In Listen together, the PCs connect directly to each other",
+      ]],
+      ["Made for Windows", [
+        "A native app (WinUI 3), no Electron",
+        "The Mica effect and the look of Windows 11",
+        "Media keys and the Windows media controls",
+        "Discord status working the way you expect",
+      ]],
+      ["Actually free", [
+        "No paid plan: everyone gets the same Audial",
+        "Supporting is optional and doesn't unlock anything extra",
+        "Updates itself, only with the project's signature",
+        "Code on GitHub",
+      ]],
+    ],
+    link: "Read the privacy policy",
+  },
+  extrasAbas: ["For the sound", "For gaming and streaming", "Every day"],
+  destaques: { kicker: "What's new", h2: "Highlights", todas: "See everything that's new", href: "/en/changelog", versao: "Version" },
+  atalhos: {
+    kicker: "Help",
+    itens: [
+      ["Download Audial", "Free for Windows 10 and 11", "/en/download"],
+      ["Join the Discord", "Support and community", "DISCORD"],
+      ["What's new", "The changes in each version", "/en/changelog"],
+      ["Support the project", "Pix or Ko-fi, if you want", "/en/support"],
+      ["Your data", "The privacy policy", "/en/privacy"],
+    ],
+  },
   busca: {
     h2: "Search and it starts playing.",
     p: "Any song, album or artist on YouTube Music, with the top result up front. One click and it plays.",

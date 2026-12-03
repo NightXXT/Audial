@@ -1,22 +1,74 @@
 ---
-// Rodapé de todas as páginas: marca, links, o outro idioma e o aviso de que o Audial não é afiliado ao YouTube/Google.
-import { UI, GITHUB_URL, alternativo, type Lang } from "../i18n";
-interface Props { lang: Lang; inicio?: boolean }
-const { lang, inicio = false } = Astro.props;
-const t = UI[lang];
+// Rodapé de todas as páginas: a marca com o aviso de que o Audial não é afiliado ao YouTube/Google, colunas de
+// links, o idioma e, embaixo, a linha final. O estilo fica aqui mesmo (vale igual na inicial e nas internas).
+import { DISCORD_URL, GITHUB_URL, alternativo, type Lang } from "../i18n";
+interface Props { lang: Lang }
+const { lang } = Astro.props;
 const path = Astro.url.pathname.replace(/\.html$/, "").replace(/\/index$/, "/") || "/";
-const outro = alternativo(path);
-const outroLang = lang === "pt" ? "en" : "pt-BR";
+const outro = alternativo(path) ?? (lang === "pt" ? "/en/" : "/");
+const pt = lang === "pt";
+const colunas: [string, [string, string, boolean?][]][] = pt
+  ? [
+      ["Audial", [["/#recursos", "Recursos"], ["/novidades", "Novidades"], ["/baixar", "Baixar"]]],
+      ["Projeto", [["/apoiar", "Apoiar"], [GITHUB_URL, "GitHub", true], [DISCORD_URL, "Discord", true]]],
+      ["Legal", [["/privacidade", "Privacidade"], ["/termos", "Termos"]]],
+    ]
+  : [
+      ["Audial", [["/en/#features", "Features"], ["/en/changelog", "What's new"], ["/en/download", "Download"]]],
+      ["Project", [["/en/support", "Support"], [GITHUB_URL, "GitHub", true], [DISCORD_URL, "Discord", true]]],
+      ["Legal", [["/en/privacy", "Privacy"], ["/en/terms", "Terms"]]],
+    ];
+const aviso = pt
+  ? "O Audial é um projeto independente e não é afiliado ao YouTube ou ao Google."
+  : "Audial is an independent project and is not affiliated with YouTube or Google.";
 ---
-<footer class="footer">
-  {inicio && <div class="horizon low" aria-hidden="true"></div>}
-  <div class="wrap footer-inner">
-    <a class="brand" href={t.home}><img src="/img/logo.png?v=2" alt="" width={inicio ? 24 : 28} height={inicio ? 24 : 28}><span>Audial</span></a>
-    <nav aria-label={t.rodape}>
-      <a href={GITHUB_URL} target="_blank" rel="noopener">GitHub</a>
-      {t.links.map(([href, label]) => <a href={href}>{label}</a>)}
-      {outro && <a href={outro} hreflang={outroLang} lang={outroLang}>{t.outroNome}</a>}
+<footer class="rodape">
+  <div class="wrap rodape-grid">
+    <div class="rodape-marca">
+      <a class="rodape-brand" href={pt ? "/" : "/en/"}><img src="/img/logo.png?v=2" alt="" width="32" height="32" loading="lazy"><span>Audial</span></a>
+      <p>{pt ? "Player de música feito para o Windows. Grátis." : "A music player made for Windows. Free."}</p>
+    </div>
+    <nav class="rodape-colunas" aria-label={pt ? "Rodapé" : "Footer"}>
+      {colunas.map(([titulo, links]) => (
+        <div>
+          <h2>{titulo}</h2>
+          <ul>
+            {links.map(([href, label, fora]) => <li><a href={href} {...(fora ? { target: "_blank", rel: "noopener" } : {})}>{label}</a></li>)}
+          </ul>
+        </div>
+      ))}
+      <div>
+        <h2>{pt ? "Idioma" : "Language"}</h2>
+        <ul>
+          <li>{pt ? <span aria-current="true">Português</span> : <a href={outro} hreflang="pt-BR" lang="pt-BR">Português</a>}</li>
+          <li>{pt ? <a href={outro} hreflang="en" lang="en">English</a> : <span aria-current="true">English</span>}</li>
+        </ul>
+      </div>
     </nav>
-    <p>{t.aviso}</p>
+  </div>
+  <div class="wrap rodape-fim">
+    <p>{aviso}</p>
+    <p>© 2026 Audial</p>
   </div>
 </footer>
+
+<style>
+  .rodape { position: relative; margin-top: 40px; border-top: 1px solid var(--color-border); background: rgba(10, 11, 14, .85); font-family: var(--font-primary); }
+  .rodape-grid { display: grid; grid-template-columns: 1.3fr 3fr; gap: 48px; padding-top: 56px; padding-bottom: 40px; }
+  .rodape-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--color-text-primary); font-size: 19px; font-weight: 700; letter-spacing: -.02em; text-decoration: none; }
+  .rodape-brand img { border-radius: var(--radius-artwork); }
+  .rodape-marca p { margin: 14px 0 0; max-width: 22em; color: var(--color-text-secondary); font-size: 14px; line-height: 1.55; }
+  .rodape-colunas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
+  .rodape h2 { margin: 0 0 14px; font-size: var(--font-size-caption); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--color-text-primary); }
+  .rodape ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+  .rodape li a, .rodape li span { color: var(--color-text-secondary); font-size: 14px; text-decoration: none; transition: color .2s; }
+  .rodape li a:hover { color: var(--color-text-primary); }
+  .rodape li span[aria-current] { color: var(--color-accent-light); }
+  .rodape-fim { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; padding-top: 20px; padding-bottom: 28px; border-top: 1px solid var(--color-border); }
+  .rodape-fim p { margin: 0; color: var(--color-text-muted); font-size: 13px; }
+  @media (max-width: 860px) {
+    .rodape-grid { grid-template-columns: 1fr; gap: 32px; }
+    .rodape-colunas { grid-template-columns: repeat(2, 1fr); }
+    .rodape li a, .rodape li span { display: inline-flex; min-height: 32px; align-items: center; }
+  }
+</style>

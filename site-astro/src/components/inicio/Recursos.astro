@@ -1,5 +1,5 @@
 ---
-// Os quatro recursos principais, cada um com a sua demo: busca, mini player, ouvir junto e som.
+// Recursos: o app em uma frase e quatro abas, cada uma com a sua demo (busca, mini player, ouvir junto e som).
 // As demos são HTML e CSS (inicio.css); o script de baixo só liga/desliga a animação conforme a demo aparece
 // na tela, digita a busca e mexe o relógio do Ouvir junto.
 import Recurso from "./Recurso.astro";
@@ -8,11 +8,24 @@ interface Props { t: Textos }
 const { t } = Astro.props;
 const [r1, r2, r3, r4] = t.busca.resultados;
 const cores = ["#F43F5E", "#8B5CF6", "#F751A1"];
+const abas = [
+  ["aba-busca", "tab-busca"], ["aba-mini", "tab-mini"], [t.ids.ouvirJunto, "tab-sala"], ["aba-som", "tab-som"],
+] as const;
 const eq: [number, string][] = [[.62, "32"], [.7, "64"], [.66, "125"], [.55, "250"], [.48, "500"], [.5, "1k"], [.56, "2k"], [.63, "4k"], [.6, "8k"], [.54, "16k"]];
 ---
-<div id={t.ids.recursos}></div>
+<section class="recursos" id={t.ids.recursos}>
+<div class="wrap">
+  <div class="sec-head">
+    <span class="kicker">{t.recursos.kicker}</span>
+    <h2>{t.frase}</h2>
+    <p>{t.fraseResto}</p>
+  </div>
+  <div class="abas" data-abas>
+    <div class="abas-lista" role="tablist" aria-label={t.recursos.kicker}>
+      {abas.map(([painel, id], i) => <button type="button" role="tab" id={id} aria-controls={painel} aria-selected={i === 0 ? "true" : "false"} tabindex={i === 0 ? 0 : -1}>{t.recursos.abas[i]}</button>)}
+    </div>
 
-<Recurso titulo={t.busca.h2} texto={t.busca.p}>
+<Recurso id="aba-busca" aba="tab-busca" titulo={t.busca.h2} texto={t.busca.p} aberta>
   <div slot="demo" class="demo demo-search" data-demo aria-hidden="true">
     <div class="search-field"><svg viewBox="0 0 24 24" class="ico"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="typed" data-typed>{t.busca.digitado}</span><i class="caret"></i></div>
     <div class="results">
@@ -25,7 +38,7 @@ const eq: [number, string][] = [[.62, "32"], [.7, "64"], [.66, "125"], [.55, "25
   </div>
 </Recurso>
 
-<Recurso titulo={t.mini.h2} texto={t.mini.p} extra={t.mini.atalho} flip>
+<Recurso id="aba-mini" aba="tab-mini" titulo={t.mini.h2} texto={t.mini.p} extra={t.mini.atalho}>
   <div slot="demo" class="demo demo-game" data-demo aria-hidden="true">
     <div class="game">
       <div class="game-sky"></div><div class="game-hills"></div><div class="game-road"></div>
@@ -39,7 +52,7 @@ const eq: [number, string][] = [[.62, "32"], [.7, "64"], [.66, "125"], [.55, "25
   </div>
 </Recurso>
 
-<Recurso titulo={t.sala.h2} texto={t.sala.p} nota={t.sala.nota} id={t.ids.ouvirJunto}>
+<Recurso id={t.ids.ouvirJunto} aba="tab-sala" titulo={t.sala.h2} texto={t.sala.p} nota={t.sala.nota}>
   <div slot="demo" class="demo demo-room" data-demo aria-hidden="true">
     <div class="room-code"><span>{t.sala.codigo}</span><b>AUD-7KQ2M-X4PLN</b></div>
     <div class="pcs">
@@ -51,7 +64,7 @@ const eq: [number, string][] = [[.62, "32"], [.7, "64"], [.66, "125"], [.55, "25
   </div>
 </Recurso>
 
-<Recurso titulo={t.som.h2} texto={t.som.p} nota={t.som.nota} flip>
+<Recurso id="aba-som" aba="tab-som" titulo={t.som.h2} texto={t.som.p} nota={t.som.nota}>
   <div slot="demo" class="demo demo-eq" data-demo aria-hidden="true">
     <div class="eq-head"><b>{t.som.eq}</b><span class="chip">{t.som.chip}</span></div>
     <div class="eq">
@@ -60,6 +73,9 @@ const eq: [number, string][] = [[.62, "32"], [.7, "64"], [.66, "125"], [.55, "25
     <div class="automix"><span class="tag">Automix</span><div class="mix"><i class="out"></i><i class="in"></i></div><span class="bpm">124 BPM</span></div>
   </div>
 </Recurso>
+  </div>
+</div>
+</section>
 
 <script>
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;

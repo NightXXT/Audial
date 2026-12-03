@@ -1,36 +1,56 @@
 ---
-// O topo: o título palavra por palavra, os botões e, logo abaixo, o app de verdade em tamanho grande.
-// Atrás do título, as barras de equalizador desenhadas num <canvas> (só com a tela visível e sem "reduzir movimento").
+// O topo: o título palavra por palavra e os botões à esquerda, o app de verdade à direita, e logo abaixo
+// três cartões, um para cada jeito de usar o Audial. Atrás do título, as barras de equalizador num <canvas>
+// (só com a tela visível e sem "reduzir movimento").
 import IconeBaixar from "../../icons/baixar.svg";
 import IconePlay from "../../icons/play.svg";
+import Fone from "../../icons/fone.svg";
+import Caminhao from "../../icons/caminhao.svg";
+import Chat from "../../icons/chat.svg";
 import { DOWNLOAD_URL } from "../../i18n";
 import type { Textos } from "./textos";
 interface Props { t: Textos }
 const { t } = Astro.props;
 const h = t.hero;
 const frase = [...h.titulo, ...h.tituloDestaque].join(" ");
+const ICONES = { fone: Fone, caminhao: Caminhao, chat: Chat } as const;
+const publicos = t.publicos.itens as unknown as [keyof typeof ICONES, string, string, string, string][];
 ---
 <section class="hero">
   <div class="horizon" aria-hidden="true"></div>
   <canvas class="viz" id="viz" aria-hidden="true"></canvas>
-  <div class="wrap hero-copy">
-    <p class="badge enter" style="--d:0"><span class="dot"></span><span>{h.badge}</span></p>
-    <h1 class="title" aria-label={frase}>
-      {h.titulo.map((w, i) => <><span class="w" aria-hidden="true"><span style={`--i:${i}`}>{w}</span></span>{" "}</>)}
-      <br>
-      {h.tituloDestaque.map((w, i) => <><span class="w hl" aria-hidden="true"><span style={`--i:${h.titulo.length + i}`}>{w}</span></span>{" "}</>)}
-    </h1>
-    <p class="lead enter" style="--d:4">{h.lead}</p>
-    <div class="actions enter" style="--d:5">
-      <a class="btn btn-lg" href={DOWNLOAD_URL} data-baixar><IconeBaixar class="ico" aria-hidden="true" />{h.baixar}</a>
-      <a class="btn btn-lg btn-ghost" href="#video"><IconePlay class="ico ico-fill" aria-hidden="true" />{h.video}</a>
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <p class="badge enter" style="--d:0"><span class="dot"></span><span>{h.badge}</span></p>
+      <h1 class="title" aria-label={frase}>
+        {h.titulo.map((w, i) => <><span class="w" aria-hidden="true"><span style={`--i:${i}`}>{w}</span></span>{" "}</>)}
+        <br>
+        {h.tituloDestaque.map((w, i) => <><span class="w hl" aria-hidden="true"><span style={`--i:${h.titulo.length + i}`}>{w}</span></span>{" "}</>)}
+      </h1>
+      <p class="lead enter" style="--d:4">{h.lead}</p>
+      <div class="actions enter" style="--d:5">
+        <a class="btn btn-lg" href={DOWNLOAD_URL} data-baixar><IconeBaixar class="ico" aria-hidden="true" />{h.baixar}</a>
+        <a class="btn btn-lg btn-ghost" href="#video"><IconePlay class="ico ico-fill" aria-hidden="true" />{h.video}</a>
+      </div>
+      <p class="fine enter" style="--d:6">{h.fine}</p>
     </div>
-    <p class="fine enter" style="--d:6">{h.fine}</p>
-  </div>
-  <div class="wrap">
     <figure class="app-window rise">
       <img src={h.img} alt={h.imgAlt} width="1424" height="951" fetchpriority="high">
     </figure>
+  </div>
+  <div class="wrap">
+    <ul class="publicos enter" style="--d:7" aria-label={t.publicos.rotulo}>
+      {publicos.map(([icone, titulo, texto, link, href]) => {
+        const Icone = ICONES[icone];
+        return (
+          <li class="publico">
+            <h2><span class="ei"><Icone aria-hidden="true" /></span>{titulo}</h2>
+            <p>{texto}</p>
+            <a href={href} data-aba-link>{link} <span aria-hidden="true">→</span></a>
+          </li>
+        );
+      })}
+    </ul>
   </div>
 </section>
 

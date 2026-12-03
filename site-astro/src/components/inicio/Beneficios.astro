@@ -1,0 +1,24 @@
+---
+// A faixa escura: por que o Audial, em três cartões com uma lista cada.
+import type { Textos } from "./textos";
+interface Props { t: Textos }
+const { t } = Astro.props;
+const cards = t.beneficios.cards as unknown as [string, string[]][];
+---
+<section class="beneficios">
+  <div class="wrap">
+    <div class="sec-head esquerda">
+      <span class="kicker">{t.beneficios.kicker}</span>
+      <h2>{t.beneficios.h2}</h2>
+    </div>
+    <div class="beneficios-grid">
+      {cards.map(([titulo, itens]) => (
+        <article class="beneficio">
+          <h3>{titulo}</h3>
+          <ul>{itens.map((i) => <li>{i}</li>)}</ul>
+        </article>
+      ))}
+    </div>
+    <p class="beneficios-sub"><a href={t.privacidade.href}>{t.beneficios.link} <span aria-hidden="true">→</span></a></p>
+  </div>
+</section>
