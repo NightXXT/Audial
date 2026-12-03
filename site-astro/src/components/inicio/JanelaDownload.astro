@@ -1,0 +1,40 @@
+---
+// Depois de clicar em Baixar: o download começa (link da release no GitHub) e esta janela explica o aviso azul
+// do Windows (SmartScreen) na primeira instalação.
+import { DOWNLOAD_URL } from "../../i18n";
+import type { Textos } from "./textos";
+interface Props { t: Textos }
+const { t } = Astro.props;
+const j = t.janela;
+---
+<dialog class="dl-help" id="dl-help" aria-labelledby="dl-help-title">
+  <button class="dl-close" type="button" aria-label={j.fechar}>&times;</button>
+  <span class="kicker">{j.kicker}</span>
+  <h3 id="dl-help-title">{j.h3} <span class="grad">AudialSetup.exe</span></h3>
+  <p class="dl-lead">{j.lead}</p>
+  <ol class="dl-steps">
+    {j.passos.map(([titulo, texto], i) => <li><b>{i + 1}</b><div><h4>{titulo}</h4><p>{texto}</p></div></li>)}
+  </ol>
+  <div class="dl-smart" aria-hidden="true">
+    <strong>{j.smartTitulo}</strong>
+    <span>{j.smartTexto}</span>
+    <u class="dl-hl">{j.smartMais}</u>
+    <div class="dl-smart-btns"><i class="dl-hl">{j.smartExecutar}</i><i>{j.smartNao}</i></div>
+  </div>
+  <p class="dl-fine">{j.fine} <a href={DOWNLOAD_URL} data-baixar>{j.aqui}</a>. {j.fineResto}</p>
+</dialog>
+
+<script>
+  const dlg = document.getElementById("dl-help") as HTMLDialogElement | null;
+  if (dlg && typeof dlg.showModal === "function") {
+    document.addEventListener("click", (e) => {
+      const a = (e.target as Element)?.closest?.("a[data-baixar]");
+      if (!a || dlg.contains(a)) return;
+      // sem versão publicada o botão leva às releases (release.ts): não é um download, então não abre a janela
+      if (document.documentElement.classList.contains("sem-release")) return;
+      setTimeout(() => { if (!dlg.open) dlg.showModal(); }, 250);
+    });
+    dlg.querySelector(".dl-close")!.addEventListener("click", () => dlg.close());
+    dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+  }
+</script>

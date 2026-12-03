@@ -1,0 +1,41 @@
+---
+// A página de novidades (pt) / changelog (en): cada versão é um arquivo Markdown em src/content/novidades/<idioma>/.
+import { getCollection, render } from "astro:content";
+import Pagina from "../layouts/Pagina.astro";
+import { dataPorExtenso, type Lang } from "../i18n";
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const versoes = (await getCollection("novidades", (e) => e.id.startsWith(`${lang}/`))).sort((a, b) => b.data.ordem - a.data.ordem);
+const renderizadas = await Promise.all(versoes.map(async (v) => ({ v, Conteudo: (await render(v)).Content })));
+
+const t = {
+  pt: {
+    title: "Novidades · Audial",
+    description: "O que mudou em cada versão do Audial, o player de música feito para o Windows.",
+    h1: "Novidades",
+    intro: "O que mudou em cada versão do Audial. Os instaladores de todas elas ficam nas",
+    releases: "releases do GitHub",
+  },
+  en: {
+    title: "What's new · Audial",
+    description: "What changed in each version of Audial, the music player made for Windows.",
+    h1: "What's new",
+    intro: "What changed in each version of Audial. The installers for all of them are in the",
+    releases: "GitHub releases",
+  },
+}[lang];
+---
+<Pagina lang={lang} title={t.title} description={t.description}>
+  <main class="doc" id="conteudo">
+    <h1>{t.h1}</h1>
+    <p class="updated">{t.intro} <a href="https://github.com/NightXXT/Audial/releases" target="_blank" rel="noopener">{t.releases}</a>.</p>
+    {renderizadas.map(({ v, Conteudo }) => (
+      <section class="release" id={`v${v.data.versao}`}>
+        <h2>{v.data.versao} · {v.data.titulo}</h2>
+        <p class="updated"><time datetime={v.data.data.toISOString().slice(0, 10)}>{dataPorExtenso(v.data.data, lang)}</time></p>
+        <Conteudo />
+      </section>
+    ))}
+  </main>
+</Pagina>

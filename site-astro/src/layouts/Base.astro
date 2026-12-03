@@ -1,0 +1,64 @@
+---
+// O <html> de todas as páginas: idioma, SEO (title, description, canonical, hreflang, Open Graph), fonte e tokens.
+// Nada de rastreador nem fonte de fora: a Inter vem junto com o site.
+import "@fontsource/inter/latin-400.css";
+import "@fontsource/inter/latin-500.css";
+import "@fontsource/inter/latin-600.css";
+import "@fontsource/inter/latin-700.css";
+import "@fontsource/inter/latin-800.css";
+import "../styles/tokens.css";
+import { SITE, HTML_LANG, OG_LOCALE, alternativo, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+  title: string;
+  description: string;
+  /** Título e descrição do cartão de compartilhamento, quando diferentes. */
+  ogTitle?: string;
+  ogDescription?: string;
+  /** Página que não aparece no Google (baixar, juntar). */
+  noindex?: boolean;
+  themeColor?: string;
+}
+const { lang, title, description, ogTitle = title, ogDescription = description, noindex = false, themeColor = "#0D0E12" } = Astro.props;
+
+// endereço limpo, igual ao de hoje: /novidades (sem .html), /en/
+const path = Astro.url.pathname.replace(/\.html$/, "").replace(/\/index$/, "/") || "/";
+const canonical = new URL(path, SITE).href;
+const outro = alternativo(path);
+const pt = lang === "pt" ? path : outro;
+const en = lang === "en" ? path : outro;
+const image = `${SITE}/img/og.png?v=3`;
+---
+<!doctype html>
+<html lang={HTML_LANG[lang]}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title>
+<meta name="description" content={description}>
+{noindex && <meta name="robots" content="noindex">}
+<link rel="canonical" href={canonical}>
+{outro && pt && <link rel="alternate" hreflang="pt-BR" href={new URL(pt, SITE).href}>}
+{outro && en && <link rel="alternate" hreflang="en" href={new URL(en, SITE).href}>}
+{outro && pt && <link rel="alternate" hreflang="x-default" href={new URL(pt, SITE).href}>}
+<meta name="theme-color" content={themeColor}>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Audial">
+<meta property="og:title" content={ogTitle}>
+<meta property="og:description" content={ogDescription}>
+<meta property="og:url" content={canonical}>
+<meta property="og:image" content={image}>
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:locale" content={OG_LOCALE[lang]}>
+{outro && <meta property="og:locale:alternate" content={OG_LOCALE[lang === "pt" ? "en" : "pt"]}>}
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.png?v=2" type="image/png">
+<link rel="sitemap" href="/sitemap-index.xml">
+<slot name="head" />
+</head>
+<body>
+<slot />
+</body>
+</html>

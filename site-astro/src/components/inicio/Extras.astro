@@ -1,0 +1,42 @@
+---
+// "E vem muito mais junto": os outros recursos em três grupos, um ícone por bloco (cada ícone é um .svg em src/icons).
+import Fone from "../../icons/fone.svg";
+import Qualidade from "../../icons/qualidade.svg";
+import Letras from "../../icons/letras.svg";
+import PastaMusica from "../../icons/pasta-musica.svg";
+import Caminhao from "../../icons/caminhao.svg";
+import Chat from "../../icons/chat.svg";
+import TecladoLuz from "../../icons/teclado-luz.svg";
+import Microfone from "../../icons/microfone.svg";
+import Importar from "../../icons/importar.svg";
+import Clipe from "../../icons/clipe.svg";
+import Estrela from "../../icons/estrela.svg";
+import Teclado from "../../icons/teclado.svg";
+import type { Textos } from "./textos";
+
+interface Props { t: Textos }
+const { t } = Astro.props;
+const ICONES: Record<string, typeof Fone> = {
+  fone: Fone, qualidade: Qualidade, letras: Letras, "pasta-musica": PastaMusica, caminhao: Caminhao, chat: Chat,
+  "teclado-luz": TecladoLuz, microfone: Microfone, importar: Importar, clipe: Clipe, estrela: Estrela, teclado: Teclado,
+};
+const grupos = t.extras.grupos as unknown as [string, [string, string, string][]][];
+---
+<section class="extras" id={t.ids.tudo}>
+  <div class="wrap">
+    <h2>{t.extras.h2}</h2>
+    {grupos.map(([titulo, itens]) => (
+      <div class="extra-group">
+        <h3 class="eg-title">{titulo}</h3>
+        <div class="extra-grid">
+          {itens.map(([icone, nome, texto]) => {
+            const Icone = ICONES[icone];
+            return (
+              <article class="extra"><span class="ei"><Icone /></span><h4>{nome}</h4><p set:html={texto} /></article>
+            );
+          })}
+        </div>
+      </div>
+    ))}
+  </div>
+</section>

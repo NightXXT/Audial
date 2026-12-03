@@ -1,0 +1,63 @@
+/* Tokens do Audial: os mesmos valores do tema do app (src/YtMusic.App/Theme/Colors.xaml, Typography.xaml,
+   Spacing.xaml, Styles.xaml), com os nomes do XAML em kebab-case. Mudou lá, muda aqui. O site acrescenta só o que
+   o app não tem (degradês, tamanhos de título de página e larguras de coluna), no fim do arquivo. */
+:root {
+  color-scheme: dark;
+
+  /* ---------- Cores (Colors.xaml) ---------- */
+  --color-background: #0D0E12;          /* Color.Background */
+  --color-background-deep: #0B0C10;     /* fundo da página inicial, um tom abaixo */
+  --color-surface: #14161D;             /* Color.Surface */
+  --color-surface-raised: #1E2029;      /* Color.SurfaceRaised */
+  --color-selected: #2A2D3A;            /* Color.Selected */
+  --color-border: rgba(255, 255, 255, 0.08);   /* Color.Border (#14FFFFFF) */
+  --color-border-strong: rgba(255, 255, 255, 0.14);
+  --color-text-primary: #F3F4F6;        /* Color.TextPrimary */
+  --color-text-secondary: #9CA3AF;      /* Color.TextSecondary */
+  --color-text-muted: #6B7280;          /* Color.TextMuted */
+  --color-accent: #F43F5E;              /* Color.Accent */
+  --color-accent-light: #FB7185;        /* Color.AccentLight (hover) */
+  --color-accent-dark: #E11D48;         /* Color.AccentDark (pressed) */
+  --color-accent-text: #FFFFFF;         /* Color.AccentText */
+  --color-accent-warm: #F751A1;         /* Color.AccentWarm */
+  --color-accent-secondary: #8B5CF6;    /* Color.AccentSecondary */
+  --color-accent-glow: rgba(244, 63, 94, 0.24);   /* Color.AccentGlow (#3DF43F5E) */
+  --color-accent-soft: rgba(244, 63, 94, 0.2);    /* Color.AccentSoft (#33F43F5E) */
+  --color-secondary-glow: rgba(139, 92, 246, 0.2); /* Color.SecondaryGlow */
+  --color-warning: #F5A524;             /* Color.Warning */
+  --color-warning-text: #1A1200;        /* Color.WarningText */
+  --color-danger: #FF6B81;              /* Color.Danger */
+
+  /* ---------- Tipografia (Typography.xaml) ---------- */
+  --font-primary: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  --font-size-label: 11px;     /* FontSize.Label */
+  --font-size-caption: 12px;   /* FontSize.Caption */
+  --font-size-body: 14px;      /* FontSize.Body */
+  --font-size-heading: 18px;   /* FontSize.Heading */
+  --font-size-title: 28px;     /* FontSize.Title */
+  --font-size-display: 36px;   /* FontSize.Display */
+
+  /* ---------- Espaços e raios (Spacing.xaml) ---------- */
+  --radius-artwork: 8px;       /* Radius.Artwork */
+  --radius-button: 8px;        /* Radius.Button */
+  --radius-card: 12px;         /* Radius.Card */
+  --radius-pill: 20px;         /* Radius.Pill */
+  --radius-round: 999px;
+  --space-card: 16px;          /* Padding.Card */
+  --space-page-x: 24px;        /* Padding.Page (lados) */
+  --space-page-y: 20px;        /* Padding.Page (topo) */
+  --size-play-button: 48px;    /* Size.PlayButton */
+  --size-play-button-large: 72px;
+
+  /* ---------- Só do site ---------- */
+  --gradient-accent: linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-warm) 100%);
+  --gradient-brand: linear-gradient(120deg, var(--color-accent) 0%, var(--color-accent-warm) 45%, var(--color-accent-secondary) 100%);
+  --gradient-button: linear-gradient(135deg, var(--color-accent-dark) 0%, #DB2777 100%); /* rosa mais fundo: contraste AA com texto branco */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --text-body-strong: #C7CBD3;   /* parágrafos longos sobre o fundo escuro */
+  --text-dim: #8E95A2;           /* notas e datas */
+  --wrap-max: 1240px;
+  --wrap-home: 1160px;
+  --wrap-text: 760px;
+}

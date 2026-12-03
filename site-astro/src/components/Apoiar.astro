@@ -1,0 +1,106 @@
+---
+// /apoiar e /en/support: Pix e Ko-fi. Em português o Pix vem primeiro; em inglês, o Ko-fi.
+import Pagina from "../layouts/Pagina.astro";
+import IconePix from "../icons/pix.svg";
+import IconeCafe from "../icons/cafe.svg";
+import SetaExterna from "../icons/seta-externa.svg";
+import type { Lang } from "../i18n";
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const PIX = "f86c0e26-3585-49c5-94a4-d1cf19177fcb";
+const t = {
+  pt: {
+    title: "Apoiar o Audial",
+    description: "O Audial é grátis e vai continuar grátis. Se ele faz diferença pra você, dá pra apoiar o projeto com um Pix de qualquer valor.",
+    kicker: "Apoiar o projeto",
+    h1a: "Curtiu o", h1b: "Audial?",
+    lead: "O Audial é grátis e vai continuar grátis. Ele é feito por uma pessoa só, no tempo livre. Se ele faz diferença pra você, dá pra ajudar a manter o projeto, só se você quiser.",
+    pixTitulo: "Pix",
+    pixTexto: "Uma ajuda única, de qualquer valor. Aponte a câmera do app do banco para o QR Code ou copie a chave.",
+    pixAlt: "QR Code do Pix para apoiar o Audial",
+    copiar: "Copiar chave", copiado: "Chave copiada",
+    kofiTexto: "Pague um café com cartão ou PayPal, de qualquer lugar do mundo. Aponte a câmera para o QR Code ou use o botão abaixo.",
+    kofiAlt: "QR Code do Ko-fi para apoiar o Audial",
+    kofiBotao: "Apoiar no Ko-fi",
+    nota: "Apoiar não libera nada a mais: todo mundo recebe o mesmo Audial, com tudo liberado. O Pix acontece direto no app do seu banco e o café é pago no site do Ko-fi; este site não recebe nem guarda dados de pagamento.",
+    pixPrimeiro: true,
+  },
+  en: {
+    title: "Support the project · Audial",
+    description: "Audial is free. If you want, you can help keep the project going with Ko-fi or Pix.",
+    kicker: "Support the project",
+    h1a: "Enjoying", h1b: "Audial?",
+    lead: "Audial is free and will stay free. It's made by one person, in their spare time. If it makes a difference for you, you can help keep the project going, only if you want to.",
+    pixTitulo: "Pix (Brazil)",
+    pixTexto: "A one-time contribution of any amount, for those with a Brazilian bank account. Point your bank app's camera at the QR code or copy the key.",
+    pixAlt: "Pix QR code to support Audial",
+    copiar: "Copy key", copiado: "Key copied",
+    kofiTexto: "Buy a coffee with a card or PayPal, from anywhere in the world. Point your camera at the QR code or use the button below.",
+    kofiAlt: "Ko-fi QR code to support Audial",
+    kofiBotao: "Support on Ko-fi",
+    nota: "Supporting doesn't unlock anything extra: everyone gets the same Audial, with everything included. The coffee is paid on the Ko-fi website and Pix happens directly in your bank's app; this site doesn't receive or store payment data.",
+    pixPrimeiro: false,
+  },
+}[lang];
+---
+<Pagina lang={lang} title={t.title} description={t.description}>
+  <main class="support" id="conteudo">
+    <div class="support-head">
+      <span class="kicker">{t.kicker}</span>
+      <h1>{t.h1a} <span class="grad">{t.h1b}</span></h1>
+      <p>{t.lead}</p>
+    </div>
+
+    <div class="support-grid">
+      <article class="card support-card" id="pix" style={t.pixPrimeiro ? undefined : "order: 2"}>
+        <div class="icon"><IconePix aria-hidden="true" /></div>
+        <h3>{t.pixTitulo}</h3>
+        <p>{t.pixTexto}</p>
+        <div class="pix-qr"><img src="/img/pix-qr.svg" alt={t.pixAlt} width="166" height="166"></div>
+        <div class="pix-key">
+          <code id="pixKey">{PIX}</code>
+          <button class="btn btn-ghost btn-sm" type="button" id="copyPix" data-copiar={t.copiar} data-copiado={t.copiado}>{t.copiar}</button>
+        </div>
+      </article>
+
+      <article class="card support-card" id="cafe">
+        <div class="icon"><IconeCafe aria-hidden="true" /></div>
+        <h3>Ko-fi</h3>
+        <p>{t.kofiTexto}</p>
+        <div class="pix-qr"><img src="/img/kofi-qr.webp" alt={t.kofiAlt} width="166" height="166"></div>
+        <a class="btn btn-primary coffee-btn kofi-btn" href="https://ko-fi.com/U4D42B2AE5" target="_blank" rel="noopener">
+          {t.kofiBotao}
+          <SetaExterna class="ico ico-sm" aria-hidden="true" />
+        </a>
+      </article>
+    </div>
+
+    <p class="support-note">{t.nota}</p>
+  </main>
+</Pagina>
+
+<script>
+  // "Copiar chave": copia a chave do Pix e confirma no próprio botão por um instante.
+  const button = document.getElementById("copyPix") as HTMLButtonElement | null;
+  const key = document.getElementById("pixKey");
+  if (button && key) {
+    const copied = () => {
+      button.textContent = button.dataset.copiado!;
+      setTimeout(() => { button.textContent = button.dataset.copiar!; }, 2200);
+    };
+    const selectAndCopy = () => {
+      const range = document.createRange();
+      range.selectNodeContents(key);
+      const sel = getSelection()!;
+      sel.removeAllRanges();
+      sel.addRange(range);
+      try { if (document.execCommand("copy")) copied(); } catch { /* a chave fica selecionada para copiar à mão */ }
+    };
+    button.addEventListener("click", () => {
+      const text = key.textContent!.trim();
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(copied, selectAndCopy);
+      else selectAndCopy();
+    });
+  }
+</script>

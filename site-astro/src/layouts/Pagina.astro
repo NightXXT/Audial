@@ -1,0 +1,41 @@
+---
+// Páginas internas: o brilho de fundo, a barra fixa (marca, PT/EN e um botão de volta), o conteúdo e o rodapé.
+import Base from "./Base.astro";
+import Rodape from "../components/Rodape.astro";
+import EnderecoLimpo from "../components/EnderecoLimpo.astro";
+import "../styles/paginas.css";
+import { UI, alternativo, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+  title: string;
+  description: string;
+  noindex?: boolean;
+  /** "voltar" (Voltar ao site) ou "conhecer" (Conhecer o Audial, para quem chega por um link de fora). */
+  botao?: "voltar" | "conhecer";
+  /** Esconde o rodapé (a página de baixar não tem). */
+  semRodape?: boolean;
+}
+const { lang, title, description, noindex, botao = "voltar", semRodape = false } = Astro.props;
+const t = UI[lang];
+const path = Astro.url.pathname.replace(/\.html$/, "").replace(/\/index$/, "/") || "/";
+const outro = botao === "voltar" ? alternativo(path) : undefined;
+const outroLang = lang === "pt" ? "en" : "pt-BR";
+---
+<Base lang={lang} title={title} description={description} noindex={noindex}>
+  <slot name="head" slot="head" />
+  <a class="skip" href="#conteudo">{t.pular}</a>
+  <div class="aurora" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span></div>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href={t.home}><img src="/img/logo.png?v=2" alt="" width="36" height="36"><span>Audial</span></a>
+      <div class="nav-end">
+        {outro && <a class="lang" href={outro} hreflang={outroLang} lang={outroLang} title={t.verOutro}>{t.outroCurto}</a>}
+        <a class="btn btn-ghost btn-sm" href={t.home}>{botao === "voltar" ? t.voltar : t.conhecer}</a>
+      </div>
+    </div>
+  </header>
+  <slot />
+  {!semRodape && <Rodape lang={lang} />}
+  <EnderecoLimpo />
+</Base>

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audial · Contagem</title>
+<meta name="robots" content="noindex">
+<style>
+/* A scene for the live: the countdown to the Audial launch, on a transparent background, at any size (everything
+   scales with the window: 1280 x 720 or 1920 x 1080 as a "Link" source in TikTok LIVE Studio or a Browser Source in OBS).
+   #fundo in the address gives it the site's dark background instead, for a full "we'll be right back" screen. */
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font-family: "Segoe UI", Arial, sans-serif; color: #fff; }
+body.fundo { background: radial-gradient(60% 70% at 50% 40%, #2A1030 0%, #0D0E12 70%); }
+#wrap { height: 100%; display: grid; place-items: center; text-align: center; }
+#card { padding: 3.2vmin 5vmin 4vmin; border-radius: 3vmin; background: rgba(17, 19, 25, .82); border: 1px solid rgba(255, 255, 255, .1);
+	box-shadow: 0 2vmin 6vmin -2vmin rgba(0, 0, 0, .8); position: relative; overflow: hidden; animation: in .8s cubic-bezier(.2, .9, .25, 1.1) both; }
+#card::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: .6vmin; background: linear-gradient(90deg, #F43F5E, #F751A1 55%, #8B5CF6); }
+.brand { display: inline-flex; align-items: center; gap: 1.6vmin; font-size: 5vmin; font-weight: 800; letter-spacing: -.02em; }
+.brand img { width: 7vmin; height: 7vmin; border-radius: 1.8vmin; }
+.msg { margin-top: 1.4vmin; font-size: 3vmin; color: #D4D4D8; }
+#cd { margin-top: 3vmin; display: flex; justify-content: center; gap: 2vmin; }
+#cd div { min-width: 13vmin; padding: 1.6vmin 1.2vmin 1.2vmin; border-radius: 2vmin; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .08); }
+#cd b { display: block; font-size: 10vmin; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.03em;
+	background: linear-gradient(180deg, #fff 30%, #FBCFE8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#cd span { display: block; margin-top: .8vmin; font-size: 2.2vmin; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #F9A8D4; }
+#cd b.tick { animation: tick .5s ease-out; }
+.site { margin-top: 3vmin; font-size: 2.6vmin; color: #A1A7B3; }
+.site strong { color: #FFD6EA; }
+#done { display: none; }
+body.launched #cd, body.launched .msg { display: none; }
+body.launched #done { display: block; margin-top: 2.4vmin; font-size: 7vmin; font-weight: 800; letter-spacing: -.02em;
+	background: linear-gradient(90deg, #F43F5E, #F751A1 55%, #8B5CF6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+@keyframes in { from { opacity: 0; transform: translateY(2vmin) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes tick { from { transform: translateY(-.8vmin); opacity: .4; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #card, #cd b.tick { animation: none; } }
+</style>
+</head>
+<body>
+<div id="wrap">
+	<div id="card">
+		<div class="brand"><img src="/img/logo.png?v=2" alt="">Audial</div>
+		<div class="msg">Lançamento em</div>
+		<div id="cd">
+			<div><b data-d>--</b><span>dias</span></div>
+			<div><b data-h>--</b><span>horas</span></div>
+			<div><b data-m>--</b><span>min</span></div>
+			<div><b data-s>--</b><span>seg</span></div>
+		</div>
+		<div id="done">Já disponível!</div>
+		<div class="site">Grátis para Windows · <strong>audial.com.br</strong></div>
+	</div>
+</div>
+<script>
+// 1 December 2026, 00:00 in Brasília, the same moment as the site's countdown
+const launch = Date.parse("2026-12-01T00:00:00-03:00");
+if (/(^|[#&])fundo\b/.test(location.hash)) document.body.classList.add("fundo");
+const two = n => String(n).padStart(2, "0");
+const set = (sel, v) => { const el = document.querySelector(sel); if (el.textContent !== v) { el.textContent = v; el.classList.remove("tick"); void el.offsetWidth; el.classList.add("tick"); } };
+function tick() {
+	const left = launch - Date.now();
+	if (left <= 0) { document.body.classList.add("launched"); return; }
+	const s = Math.floor(left / 1000);
+	set("[data-d]", two(Math.floor(s / 86400)));
+	set("[data-h]", two(Math.floor(s / 3600) % 24));
+	set("[data-m]", two(Math.floor(s / 60) % 60));
+	set("[data-s]", two(s % 60));
+}
+tick();
+setInterval(tick, 1000);
+</script>
+</body>
+</html>

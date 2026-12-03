@@ -1,0 +1,58 @@
+---
+// /baixar e /en/download: o link curto que começa o download. Antes, confere (até 2,5 s) se o instalador já está
+// publicado; se não estiver, troca o texto e o botão leva às releases.
+import Pagina from "../layouts/Pagina.astro";
+import { DOWNLOAD_URL, type Lang } from "../i18n";
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = {
+  pt: {
+    title: "Baixar o Audial",
+    description: "Baixe o Audial, o player de música feito para o Windows. Grátis.",
+    h1: "Baixando o Audial…",
+    texto: "O download do <strong>AudialSetup.exe</strong> começa sozinho. Se o Windows mostrar “O Windows protegeu o computador”, clique em <strong>Mais informações</strong> e depois em <strong>Executar assim mesmo</strong>.",
+    botao: "Baixar de novo",
+    semH1: "A versão ainda está sendo publicada",
+    semTexto: "O instalador vai aparecer em instantes na página de versões do Audial no GitHub. Tente de novo em alguns minutos.",
+    semBotao: "Ver as versões no GitHub",
+  },
+  en: {
+    title: "Download Audial",
+    description: "Download Audial, the music player made for Windows. Free.",
+    h1: "Downloading Audial…",
+    texto: "The download of <strong>AudialSetup.exe</strong> starts by itself. If Windows shows “Windows protected your PC”, click <strong>More info</strong> and then <strong>Run anyway</strong>.",
+    botao: "Download again",
+    semH1: "The version is still being published",
+    semTexto: "The installer will show up shortly on Audial's releases page on GitHub. Try again in a few minutes.",
+    semBotao: "See the releases on GitHub",
+  },
+}[lang];
+---
+<Pagina lang={lang} title={t.title} description={t.description} noindex botao="conhecer" semRodape>
+  <main class="join" id="conteudo">
+    <article class="card join-card" data-sem-h1={t.semH1} data-sem-texto={t.semTexto} data-sem-botao={t.semBotao}>
+      <img class="join-logo" src="/img/logo.png?v=2" alt="" width="76" height="76">
+      <span class="kicker">Download</span>
+      <h1>{t.h1}</h1>
+      <p set:html={t.texto} />
+      <a class="btn btn-primary btn-lg" id="dlLink" href={DOWNLOAD_URL}>{t.botao}</a>
+    </article>
+  </main>
+</Pagina>
+
+<script>
+  import { release } from "../scripts/release";
+  const card = document.querySelector<HTMLElement>(".join-card")!;
+  const link = document.getElementById("dlLink") as HTMLAnchorElement;
+  const espera = new Promise((r) => setTimeout(r, 2500));
+  Promise.race([release(), espera]).then(() => {
+    if (document.documentElement.classList.contains("sem-release")) {
+      card.querySelector("h1")!.textContent = card.dataset.semH1!;
+      card.querySelector("p")!.textContent = card.dataset.semTexto!;
+      link.textContent = card.dataset.semBotao!;
+      return;
+    }
+    location.href = link.href;
+  });
+</script>

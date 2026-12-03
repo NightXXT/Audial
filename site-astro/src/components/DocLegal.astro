@@ -1,0 +1,23 @@
+---
+// Privacidade e termos (pt e en): o texto vem de src/content/legal/<idioma>/<página>.md.
+import { getEntry, render } from "astro:content";
+import Pagina from "../layouts/Pagina.astro";
+import type { Lang } from "../i18n";
+
+interface Props { lang: Lang; doc: string }
+const { lang, doc } = Astro.props;
+const entry = await getEntry("legal", `${lang}/${doc}`);
+if (!entry) throw new Error(`Falta src/content/legal/${lang}/${doc}.md`);
+const { Content } = await render(entry);
+const { titulo, descricao, atualizada, notaIdioma } = entry.data;
+// a nota da tradução tem um link em Markdown: [texto](/endereco)
+const nota = notaIdioma?.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" hreflang="pt-BR">$1</a>');
+---
+<Pagina lang={lang} title={`${titulo} · Audial`} description={descricao}>
+  <main class="doc" id="conteudo">
+    <h1>{titulo}</h1>
+    <p class="updated">{atualizada}</p>
+    {nota && <p class="note-lang" set:html={nota} />}
+    <Content />
+  </main>
+</Pagina>

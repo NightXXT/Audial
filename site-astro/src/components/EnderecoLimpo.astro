@@ -1,0 +1,40 @@
+---
+// Em todas as páginas (nunca no /overlay, que guarda o canal no "#"):
+// 1. a barra de endereço fica limpa: links internos rolam até a seção sem escrever "#secao" depois da barra, e um
+//    link que chega com "#secao" ainda cai nela antes de o endereço ser limpo;
+// 2. F12, Ctrl+Shift+I/J/C e Ctrl+U não fazem nada aqui. Só desencoraja curiosos: o código da página chega ao
+//    navegador de todo visitante e é público no GitHub, então nada secreto mora aqui.
+---
+<script>
+  const cleanAddress = () => {
+    if (location.hash) history.replaceState(history.state, "", location.pathname + location.search);
+  };
+  const go = (el: Element, smooth: boolean) => {
+    try { el.scrollIntoView({ behavior: smooth ? "smooth" : "instant", block: "start" }); } catch { el.scrollIntoView(true); }
+  };
+  document.addEventListener("click", (e) => {
+    const a = (e.target as Element)?.closest?.('a[href^="#"]');
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const id = decodeURIComponent(a.getAttribute("href")!.slice(1));
+    const target = id ? document.getElementById(id) : document.documentElement;
+    if (!target) return;
+    e.preventDefault();
+    go(target, !matchMedia("(prefers-reduced-motion: reduce)").matches);
+    cleanAddress();
+  });
+  if (location.hash) {
+    addEventListener("load", () => {
+      const el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (el) go(el, false);
+      cleanAddress();
+    });
+  }
+  document.addEventListener("keydown", (e) => {
+    const k = (e.key || "").toLowerCase();
+    const devtools = e.key === "F12"
+      || (e.ctrlKey && e.shiftKey && (k === "i" || k === "j" || k === "c"))
+      || (e.metaKey && e.altKey && (k === "i" || k === "j" || k === "c" || k === "u"))
+      || (e.ctrlKey && !e.shiftKey && k === "u");
+    if (devtools) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+</script>

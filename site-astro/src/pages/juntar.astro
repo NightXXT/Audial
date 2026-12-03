@@ -1,0 +1,56 @@
+---
+// /juntar?sala=AUD-XXXXX-XXXXX: o botão "Juntar-se" do Discord. Abre a sala no Audial pelo audial://.
+import Pagina from "../layouts/Pagina.astro";
+import SetaExterna from "../icons/seta-externa.svg";
+import { DISCORD_URL } from "../i18n";
+---
+<Pagina lang="pt" title="Ouvir junto no Audial" description="Alguém te chamou para ouvir junto no Audial, o player de música feito para o Windows." noindex botao="conhecer">
+  <main class="join" id="conteudo">
+    <article class="card join-card">
+      <img class="join-logo" src="/img/logo.png?v=2" alt="" width="76" height="76">
+      <span class="kicker">Ouvir junto</span>
+      <h1>Te chamaram para ouvir junto</h1>
+      <p id="joinText">Entre na sala e ouça a mesma música, no mesmo segundo, cada um no seu PC. Quem criou a sala recebe o seu pedido e aceita.</p>
+      <code class="join-code" id="joinCode" hidden></code>
+      <a class="btn btn-primary btn-lg" id="joinOpen" href="/" hidden>
+        Abrir no Audial
+        <SetaExterna class="ico ico-sm" aria-hidden="true" />
+      </a>
+      <p class="join-hint" id="joinHint" hidden>Se nada abrir, confira se o Audial está instalado neste PC. No Audial, você também pode colar o código em Ouvir junto.</p>
+    </article>
+
+    <article class="card join-other">
+      <h2>Ainda não tem o Audial?</h2>
+      <p>O Audial é um player de música feito de verdade para o Windows: grátis, sem conta e sem convite.</p>
+      <div class="row">
+        <a class="btn btn-ghost" href="/">Conhecer o Audial</a>
+        <a class="btn btn-ghost" href={DISCORD_URL} target="_blank" rel="noopener">Entrar no Discord</a>
+      </div>
+    </article>
+  </main>
+</Pagina>
+
+<script>
+  // O código é conferido contra o formato do próprio app antes de ir a qualquer lugar; nada vai para servidor nenhum.
+  const match = /^AUD-?([A-Z0-9]{5})-?([A-Z0-9]{5})$/.exec((new URLSearchParams(location.search).get("sala") || "").trim().toUpperCase());
+  const text = document.getElementById("joinText")!;
+  if (!match) {
+    text.textContent = "Esse link de sala não está completo. Peça para quem te chamou mandar de novo, ou entre no Audial e cole o código em Ouvir junto.";
+  } else {
+    const code = `AUD-${match[1]}-${match[2]}`;
+    const link = `audial://sala/${code}`;
+    const codeBox = document.getElementById("joinCode")!;
+    const open = document.getElementById("joinOpen") as HTMLAnchorElement;
+    const hint = document.getElementById("joinHint")!;
+    codeBox.textContent = code;
+    codeBox.hidden = false;
+    open.href = link;
+    open.hidden = false;
+    open.addEventListener("click", () => setTimeout(() => { hint.hidden = false; }, 1500));
+    // tenta uma vez sozinho; o navegador pergunta antes de abrir o app
+    setTimeout(() => {
+      location.href = link;
+      setTimeout(() => { hint.hidden = false; }, 1500);
+    }, 600);
+  }
+</script>

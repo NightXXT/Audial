@@ -1,0 +1,20 @@
+---
+// "Antes de instalar": perguntas frequentes com <details> (abre e fecha sem JavaScript).
+import type { Textos } from "./textos";
+interface Props { t: Textos }
+const { t } = Astro.props;
+const itens = t.duvidas.itens as unknown as [string, string[]][];
+---
+<section class="faq-section" id={t.ids.duvidas}>
+  <div class="wrap narrow">
+    <h2>{t.duvidas.h2}</h2>
+    <div class="faq">
+      {itens.map(([pergunta, respostas]) => (
+        <details>
+          <summary>{pergunta}</summary>
+          {respostas.map((r) => <p set:html={r} />)}
+        </details>
+      ))}
+    </div>
+  </div>
+</section>

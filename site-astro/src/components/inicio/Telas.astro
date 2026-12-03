@@ -1,0 +1,16 @@
+---
+// "Cada tela no estilo do Windows 11": prints do app (em inglês na página em inglês).
+import type { Textos } from "./textos";
+interface Props { t: Textos }
+const { t } = Astro.props;
+---
+<section class="screens">
+  <div class="wrap">
+    <h2>{t.telas.h2}</h2>
+    <div class="shots">
+      {t.telas.itens.map(([nome, alt], i) => (
+        <figure class:list={["shot", { wide: i === 0 }]}><img src={`${t.telas.pasta}${nome}.webp?v=${t.telas.versao}`} alt={alt} width="1424" height="951" loading="lazy"></figure>
+      ))}
+    </div>
+  </div>
+</section>

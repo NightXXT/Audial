@@ -1,0 +1,22 @@
+---
+// Rodapé de todas as páginas: marca, links, o outro idioma e o aviso de que o Audial não é afiliado ao YouTube/Google.
+import { UI, GITHUB_URL, alternativo, type Lang } from "../i18n";
+interface Props { lang: Lang; inicio?: boolean }
+const { lang, inicio = false } = Astro.props;
+const t = UI[lang];
+const path = Astro.url.pathname.replace(/\.html$/, "").replace(/\/index$/, "/") || "/";
+const outro = alternativo(path);
+const outroLang = lang === "pt" ? "en" : "pt-BR";
+---
+<footer class="footer">
+  {inicio && <div class="horizon low" aria-hidden="true"></div>}
+  <div class="wrap footer-inner">
+    <a class="brand" href={t.home}><img src="/img/logo.png?v=2" alt="" width={inicio ? 24 : 28} height={inicio ? 24 : 28}><span>Audial</span></a>
+    <nav aria-label={t.rodape}>
+      <a href={GITHUB_URL} target="_blank" rel="noopener">GitHub</a>
+      {t.links.map(([href, label]) => <a href={href}>{label}</a>)}
+      {outro && <a href={outro} hreflang={outroLang} lang={outroLang}>{t.outroNome}</a>}
+    </nav>
+    <p>{t.aviso}</p>
+  </div>
+</footer>

@@ -1,0 +1,20 @@
+---
+// A barra de cima da página inicial: uma pílula flutuando, com as seções, PT/EN e o botão de baixar.
+import { DOWNLOAD_URL, type Lang } from "../../i18n";
+import type { Textos } from "./textos";
+interface Props { lang: Lang; t: Textos }
+const { lang, t } = Astro.props;
+const outro = lang === "pt" ? { href: "/en/", lang: "en", title: "View in English", label: "EN" } : { href: "/", lang: "pt-BR", title: "Ver em português", label: "PT" };
+---
+<header class="nav" id="nav">
+  <div class="nav-pill nav-in">
+    <a class="brand" href={lang === "pt" ? "/" : "/en/"}><img src="/img/logo.png?v=2" alt="" width="28" height="28"><span>Audial</span></a>
+    <nav class="nav-links" aria-label={t.topo.secoes}>
+      <a href={`#${t.ids.recursos}`}>{t.topo.recursos}</a>
+      <a href={`#${t.ids.ouvirJunto}`}>{t.topo.ouvirJunto}</a>
+      <a href={`#${t.ids.duvidas}`}>{t.topo.duvidas}</a>
+    </nav>
+    <a class="lang" href={outro.href} hreflang={outro.lang} lang={outro.lang} title={outro.title}>{outro.label}</a>
+    <a class="btn btn-sm" href={DOWNLOAD_URL} data-baixar>{t.topo.baixar}</a>
+  </div>
+</header>

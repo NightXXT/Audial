@@ -1,0 +1,34 @@
+---
+// "E conversa com o resto do PC": três cartões com uma ilustração em cima (Discord, overlay, celular).
+import type { Textos } from "./textos";
+interface Props { t: Textos }
+const { t } = Astro.props;
+const [discord, overlay, celular] = t.conversa.cards;
+---
+<section class="more">
+  <div class="wrap">
+    <h2>{t.conversa.h2}</h2>
+    <div class="cards">
+      <article class="card">
+        <div class="mock-discord" aria-hidden="true">
+          <span class="cap">{t.conversa.ouvindo}</span>
+          <div class="row"><img src="/img/art.webp" alt="" width="48" height="48"><div><b>Spectral Horizons</b><span>Aether Collective</span><div class="thin"><i></i></div></div></div>
+        </div>
+        <h3>{discord[0]}</h3>
+        <p>{discord[1]}</p>
+      </article>
+      <article class="card">
+        <div class="mock-overlay" aria-hidden="true">
+          <div class="ov"><img src="/img/art.webp" alt="" width="40" height="40"><div><b>Afterglow</b><span>Aether Collective</span></div><span class="eqmini"><i></i><i></i><i></i><i></i></span></div>
+        </div>
+        <h3>{overlay[0]}</h3>
+        <p>{overlay[1]}</p>
+      </article>
+      <article class="card">
+        <div class="mock-tv" aria-hidden="true"><span>482</span><span>731</span><span>906</span><span>215</span></div>
+        <h3>{celular[0]}</h3>
+        <p>{celular[1]}</p>
+      </article>
+    </div>
+  </div>
+</section>

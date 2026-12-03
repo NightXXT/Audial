@@ -1,0 +1,12 @@
+---
+// "Sem conta. Sem convite. Sem rastreamento." em tipografia grande.
+import type { Textos } from "./textos";
+interface Props { t: Textos }
+const { t } = Astro.props;
+---
+<section class="privacy">
+  <div class="wrap">
+    <p class="big" set:html={t.privacidade.grande} />
+    <p class="sub">{t.privacidade.sub} <a href={t.privacidade.href}>{t.privacidade.link}</a></p>
+  </div>
+</section>

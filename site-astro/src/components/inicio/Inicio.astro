@@ -1,0 +1,116 @@
+---
+// A página inicial (/ e /en/), montada por blocos. Os textos ficam em textos.ts.
+import Base from "../../layouts/Base.astro";
+import Rodape from "../Rodape.astro";
+import EnderecoLimpo from "../EnderecoLimpo.astro";
+import Topo from "./Topo.astro";
+import Hero from "./Hero.astro";
+import Recursos from "./Recursos.astro";
+import Conversa from "./Conversa.astro";
+import Extras from "./Extras.astro";
+import Telas from "./Telas.astro";
+import Privacidade from "./Privacidade.astro";
+import Video from "./Video.astro";
+import Duvidas from "./Duvidas.astro";
+import BaixarFinal from "./BaixarFinal.astro";
+import JanelaDownload from "./JanelaDownload.astro";
+import "../../styles/inicio.css";
+import { TEXTOS } from "./textos";
+import type { Lang } from "../../i18n";
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = TEXTOS[lang];
+---
+<Base lang={lang} title={t.title} description={t.description} ogTitle={t.ogTitle} ogDescription={t.ogDescription} themeColor="#0B0C10">
+  <script is:inline slot="head">
+    // Tela de carregamento: o "A" acende sozinho no meio, desliza para a esquerda puxando o nome e a página entra.
+    // Só na primeira página da visita (sessionStorage) e nunca com "reduzir movimento". Fica no <head>, antes da
+    // primeira pintura: o fundo é CSS em html.boot::before, e o logo entra assim que o <body> existe.
+    (() => {
+      try {
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        if (sessionStorage.getItem("audial-boot")) return;
+        sessionStorage.setItem("audial-boot", "1");
+      } catch { return; }
+      const root = document.documentElement;
+      root.classList.add("boot");
+      const started = performance.now();
+      let screen = null;
+      const mount = () => {
+        if (screen || !document.body) return;
+        screen = document.createElement("div");
+        screen.className = "boot-screen";
+        screen.setAttribute("aria-hidden", "true");
+        screen.innerHTML = '<div class="boot-mark"><img src="/img/logo.png?v=2" alt="" width="64" height="64"><span class="boot-name"><span>udial</span></span></div><i class="boot-bar"></i>';
+        document.body.prepend(screen);
+      };
+      if (document.body) mount(); else document.addEventListener("DOMContentLoaded", mount);
+      let leaving = false;
+      const leave = () => {
+        if (leaving) return;
+        leaving = true;
+        const wait = Math.max(0, 2800 - (performance.now() - started));
+        setTimeout(() => {
+          root.classList.add("boot-out");
+          setTimeout(() => { root.classList.remove("boot", "boot-out"); screen?.remove(); }, 700);
+        }, wait);
+      };
+      addEventListener("load", leave);
+      setTimeout(leave, 3600); // uma imagem ou fonte lenta não segura a página
+    })();
+  </script>
+
+  <a class="skip" href={`#${t.ids.conteudo}`}>{lang === "pt" ? "Pular para o conteúdo" : "Skip to content"}</a>
+  <Topo lang={lang} t={t} />
+
+  <main id={t.ids.conteudo}>
+    <Hero t={t} />
+    <section class="statement">
+      <div class="wrap">
+        <p>{t.frase} <span>{t.fraseResto}</span></p>
+      </div>
+    </section>
+    <Recursos t={t} />
+    <Conversa t={t} />
+    <Extras t={t} />
+    <Telas t={t} />
+    <Privacidade t={t} />
+    <Video t={t} />
+    <Duvidas t={t} />
+    <BaixarFinal t={t} />
+  </main>
+
+  <Rodape lang={lang} inicio />
+  <JanelaDownload t={t} />
+  <EnderecoLimpo />
+</Base>
+
+<script>
+  // Natal: liga sozinho de 12 de novembro a 6 de janeiro (Dia de Reis): luzinhas na barra e neve leve atrás.
+  const d = new Date(), m = d.getMonth(), day = d.getDate();
+  if ((m === 10 && day >= 12) || m === 11 || (m === 0 && day <= 6)) {
+    const pill = document.querySelector(".nav-pill");
+    if (pill) {
+      const lights = document.createElement("div");
+      lights.className = "xmas-lights";
+      lights.setAttribute("aria-hidden", "true");
+      for (let i = 0; i < 16; i++) lights.appendChild(document.createElement("i"));
+      pill.appendChild(lights);
+    }
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const snow = document.createElement("div");
+      snow.className = "xmas-snow";
+      snow.setAttribute("aria-hidden", "true");
+      const count = matchMedia("(max-width: 760px), (hover: none)").matches ? 12 : 26;
+      for (let i = 0; i < count; i++) {
+        const f = document.createElement("i");
+        const size = 2 + Math.random() * 4;
+        f.style.cssText = `left:${Math.random() * 100}%;width:${size}px;height:${size}px;opacity:${0.35 + Math.random() * 0.5};` +
+          `animation-duration:${9 + Math.random() * 12}s,${3 + Math.random() * 3}s;animation-delay:-${Math.random() * 20}s,-${Math.random() * 3}s`;
+        snow.appendChild(f);
+      }
+      document.body.appendChild(snow);
+    }
+  }
+</script>

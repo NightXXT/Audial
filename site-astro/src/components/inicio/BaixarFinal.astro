@@ -1,0 +1,27 @@
+---
+// O fim da página: o botão de baixar, a versão (lida do GitHub por release.ts) e os requisitos.
+import IconeBaixar from "../../icons/baixar.svg";
+import { DOWNLOAD_URL, DISCORD_URL } from "../../i18n";
+import type { Textos } from "./textos";
+interface Props { t: Textos }
+const { t } = Astro.props;
+const f = t.final;
+---
+<section class="final" id={t.ids.baixar}>
+  <div class="wrap">
+    <img class="final-logo" src="/img/logo.png?v=2" alt="" width="80" height="80">
+    <h2>{f.h2}</h2>
+    <div class="actions">
+      <a class="btn btn-lg" href={DOWNLOAD_URL} data-baixar><IconeBaixar class="ico" aria-hidden="true" />{f.baixar}</a>
+      <a class="btn btn-lg btn-ghost" href={DISCORD_URL} target="_blank" rel="noopener">{f.discord}</a>
+      <a class="btn btn-lg btn-ghost" href={f.apoiarHref}>{f.apoiar}</a>
+    </div>
+    <p class="rel-info">{f.versao} <span data-rel-version>1.0.0</span> · <span data-rel-size>98 MB</span> · <a href={f.novidadesHref}>{f.novidades}</a></p>
+    <p class="fine">{f.fine}</p>
+  </div>
+</section>
+
+<script>
+  import { release } from "../../scripts/release";
+  release();
+</script>
