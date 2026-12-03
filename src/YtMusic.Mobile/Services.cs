@@ -4,6 +4,7 @@ using YtMusic.Core.Playback;
 using YtMusic.Presentation.ViewModels;
 using YtMusic.Services.Auth;
 using YtMusic.Services.Library;
+using YtMusic.Services.Settings;
 
 namespace YtMusic.Mobile;
 
@@ -24,6 +25,8 @@ public static class AudialServices
 		services.AddSingleton(_ => new StreamResolver());
 #if __ANDROID__
 		services.AddSingleton<IPlayer>(sp => new Platforms.Android.ExoPlayerBackend(sp.GetRequiredService<StreamResolver>()));
+#else
+		services.AddSingleton<IPlayer>(_ => new Platform.SilentPlayer());
 #endif
 		services.AddSingleton<PlaybackQueue>();
 		services.AddSingleton(sp => new PlaybackCoordinator(sp.GetRequiredService<IPlayer>(), sp.GetRequiredService<PlaybackQueue>())
@@ -31,6 +34,9 @@ public static class AudialServices
 			ArtworkResolver = sp.GetRequiredService<YouTubeMusicLibraryProvider>().GetSongArtworkAsync,
 			SongResolver = sp.GetRequiredService<YouTubeMusicLibraryProvider>().GetSongVersionAsync,
 		});
+		services.AddSingleton(sp => new ListeningHistory(sp.GetRequiredService<PlaybackCoordinator>()));
+		services.AddSingleton<LocalPlaylistStore>();
+		services.AddSingleton<Platform.Likes>();
 		services.AddTransient(sp => new SearchViewModel(sp.GetRequiredService<IAuthProvider>(), sp.GetRequiredService<ILibraryProvider>(), sp.GetRequiredService<PlaybackCoordinator>()));
 		return services.BuildServiceProvider();
 	}

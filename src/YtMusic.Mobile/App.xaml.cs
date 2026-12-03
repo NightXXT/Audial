@@ -30,7 +30,26 @@ public partial class App : Application
 		// a Activity pode ser recriada com o app vivo (a música segue no serviço): as peças são feitas uma vez só
 		Services ??= AudialServices.Build(new UiDispatcher(DispatcherQueue.GetForCurrentThread()));
 		MainWindow = new Window { Title = "Audial" };
+#if !__ANDROID__
+		// prévia no Windows: janela do tamanho de um celular; --shots começa do zero e tira as fotos
+		MainWindow.AppWindow.Resize(new Windows.Graphics.SizeInt32(412, 915));
+		string? shots = Shots.Folder();
+		if (shots != null)
+		{
+			string data = YtMusic.Services.AppPaths.DataDirectory;
+			if (Directory.Exists(data))
+			{
+				Directory.Delete(data, true);
+			}
+		}
+#endif
 		MainWindow.Content = new MainPage();
 		MainWindow.Activate();
+#if !__ANDROID__
+		if (shots != null)
+		{
+			Shots.Start(shots);
+		}
+#endif
 	}
 }

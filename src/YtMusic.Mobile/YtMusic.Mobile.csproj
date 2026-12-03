@@ -9,6 +9,8 @@
   -->
   <PropertyGroup>
     <TargetFrameworks>net10.0-android</TargetFrameworks>
+    <!-- prévia no Windows (só para ver as telas e tirar fotos, sem som): dotnet run -p:AudialPreview=true, com o argumento shots (veja Platforms/Desktop/Program.cs) -->
+    <TargetFrameworks Condition="'$(AudialPreview)' == 'true'">net10.0-desktop</TargetFrameworks>
     <OutputType>Exe</OutputType>
     <UnoSingleProject>true</UnoSingleProject>
     <RootNamespace>YtMusic.Mobile</RootNamespace>
@@ -23,13 +25,13 @@
     <Product>Audial</Product>
 
     <!-- Android 8 (API 26) ou mais novo -->
-    <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
+    <SupportedOSPlatformVersion Condition="'$(AudialPreview)' != 'true'">26</SupportedOSPlatformVersion>
 
     <!-- o código vai dentro do APK também no Debug: sem isso (o "fast deployment" do .NET) o app só abre se for
          instalado pelo adb, e um APK copiado para o celular fecha na hora -->
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
     <!-- celulares de hoje (arm64) e o emulador (x64): APK menor que com as 4 arquiteturas -->
-    <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
+    <RuntimeIdentifiers Condition="'$(AudialPreview)' != 'true'">android-arm64;android-x64</RuntimeIdentifiers>
 
     <!-- HttpClient gerenciado (SocketsHttpHandler) em vez do AndroidMessageHandler: o handler do Android lê a resposta
          com E/S bloqueante do Java na thread que continua o await, e na thread principal isso dá
@@ -55,7 +57,7 @@
     <ProjectReference Include="..\YtMusic.Presentation\YtMusic.Presentation.csproj" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" AdditionalProperties="RuntimeIdentifier=;SelfContained=false" />
   </ItemGroup>
 
-  <ItemGroup>
+  <ItemGroup Condition="'$(AudialPreview)' != 'true'">
     <!-- player do Android: ExoPlayer + MediaSession (notificação, tela de bloqueio, fone Bluetooth) -->
     <PackageReference Include="Xamarin.AndroidX.Media3.ExoPlayer" Version="1.11.1" />
     <PackageReference Include="Xamarin.AndroidX.Media3.Session" Version="1.11.1" />

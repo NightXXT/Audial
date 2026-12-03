@@ -7,12 +7,133 @@
       <ResourceDictionary.MergedDictionaries>
         <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
       </ResourceDictionary.MergedDictionaries>
-      <!-- mesmas cores do Audial no Linux/Stitch -->
+
+      <!-- Identidade do Stitch (celular): as mesmas cores do Windows/Linux -->
+      <Color x:Key="Canvas">#0D0E12</Color>
+      <Color x:Key="Surface">#14161D</Color>
+      <Color x:Key="Raised">#1E2029</Color>
+      <Color x:Key="Selected">#2A2D3A</Color>
+      <Color x:Key="Accent">#F43F5E</Color>
+      <Color x:Key="Violet">#8B5CF6</Color>
+
       <SolidColorBrush x:Key="CanvasBrush" Color="#0D0E12" />
       <SolidColorBrush x:Key="SurfaceBrush" Color="#14161D" />
+      <SolidColorBrush x:Key="RaisedBrush" Color="#1E2029" />
+      <SolidColorBrush x:Key="SelectedBrush" Color="#2A2D3A" />
+      <SolidColorBrush x:Key="StrokeBrush" Color="#14FFFFFF" />
       <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F3F4F6" />
       <SolidColorBrush x:Key="TextSecondaryBrush" Color="#9CA3AF" />
+      <SolidColorBrush x:Key="TextMutedBrush" Color="#6B7280" />
       <SolidColorBrush x:Key="AccentBrush" Color="#F43F5E" />
+      <SolidColorBrush x:Key="AccentLightBrush" Color="#FB7185" />
+      <SolidColorBrush x:Key="AccentDarkBrush" Color="#E11D48" />
+      <SolidColorBrush x:Key="VioletBrush" Color="#8B5CF6" />
+      <SolidColorBrush x:Key="ErrorBarBrush" Color="#3A1520" />
+      <SolidColorBrush x:Key="WhiteBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="TransparentBrush" Color="Transparent" />
+
+      <LinearGradientBrush x:Key="ProgressBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#F43F5E" Offset="0" />
+        <GradientStop Color="#8B5CF6" Offset="1" />
+      </LinearGradientBrush>
+
+      <!-- Textos (Stitch: headline-lg 28/700, headline-md 22/700, title-md 16/600, body-md 14, body-sm 13,
+           label-section 11/700 maiúsculas espaçadas, label-md 13/600, label-sm 11/500, mono-sm 12) -->
+      <Style x:Key="Headline" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="28" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      </Style>
+      <Style x:Key="HeadlineMd" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="22" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      </Style>
+      <Style x:Key="Title" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="TextWrapping" Value="NoWrap" />
+      </Style>
+      <Style x:Key="Body" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+      </Style>
+      <Style x:Key="BodySm" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="TextWrapping" Value="NoWrap" />
+      </Style>
+      <Style x:Key="Section" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="CharacterSpacing" Value="120" />
+        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+      </Style>
+      <Style x:Key="LabelMd" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      </Style>
+      <Style x:Key="LabelSm" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+      </Style>
+      <Style x:Key="Mono" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+      </Style>
+
+      <!-- Botão sem moldura: só o conteúdo, que apaga um pouco ao tocar -->
+      <Style x:Key="PlainButton" TargetType="Button">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="Button">
+              <ContentPresenter x:Name="Presenter"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{TemplateBinding CornerRadius}"
+                                Padding="{TemplateBinding Padding}"
+                                Foreground="{TemplateBinding Foreground}"
+                                Content="{TemplateBinding Content}"
+                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}">
+                <VisualStateManager.VisualStateGroups>
+                  <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal" />
+                    <VisualState x:Name="PointerOver" />
+                    <VisualState x:Name="Pressed">
+                      <VisualState.Setters>
+                        <Setter Target="Presenter.Opacity" Value="0.6" />
+                      </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Disabled">
+                      <VisualState.Setters>
+                        <Setter Target="Presenter.Opacity" Value="0.4" />
+                      </VisualState.Setters>
+                    </VisualState>
+                  </VisualStateGroup>
+                </VisualStateManager.VisualStateGroups>
+              </ContentPresenter>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
     </ResourceDictionary>
   </Application.Resources>
 </Application>

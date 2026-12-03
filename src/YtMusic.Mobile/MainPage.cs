@@ -1,0 +1,386 @@
+using Microsoft.UI.Dispatching;
+using YtMusic.Core.Models;
+using YtMusic.Core.Playback;
+using YtMusic.Mobile.Controls;
+using YtMusic.Mobile.Platform;
+using YtMusic.Mobile.Views;
+using YtMusic.Services;
+
+namespace YtMusic.Mobile;
+
+/// <summary>
+/// A casca do Stitch (celular): abas Início, Buscar e Biblioteca embaixo, mini player logo acima delas,
+/// telas empilhadas por cima das abas (playlist, configurações) e telas cheias (Tocando agora, menu da música,
+/// boas-vindas). O botão Voltar do Android fecha a de cima.
+/// </summary>
+public sealed partial class MainPage : Page
+{
+	private readonly PlaybackCoordinator _playback = App.Services.GetRequiredService<PlaybackCoordinator>();
+
+	private readonly DispatcherQueue _ui = DispatcherQueue.GetForCurrentThread();
+
+	private readonly Grid _root = new() { Background = Ui.Brush("CanvasBrush") };
+
+	private readonly Grid _body = new();
+
+	private readonly Grid _full = new();
+
+	private readonly FrameworkElement[] _tabs;
+
+	private readonly StackPanel[] _tabButtons = new StackPanel[3];
+
+	private readonly List<FrameworkElement> _stack = new();
+
+	private readonly List<FrameworkElement> _fullStack = new();
+
+	private readonly Border _errorBar = new() { Visibility = Visibility.Collapsed, Padding = new Thickness(16, 10, 16, 10), Margin = new Thickness(8, 0, 8, 6), CornerRadius = new CornerRadius(12) };
+
+	private readonly TextBlock _errorText = Ui.Text("", "BodySm", "TextPrimaryBrush");
+
+	// mini player
+	private readonly Grid _mini = new() { Height = 64, Margin = new Thickness(8, 0, 8, 6) };
+
+	private readonly Border _miniArt = new();
+
+	private readonly TextBlock _miniTitle = Ui.Text("", "LabelMd");
+
+	private readonly TextBlock _miniArtist = Ui.Text("", "BodySm");
+
+	private readonly FontIcon _miniPlay = Ui.Icon(Ui.Play, 20);
+
+	private readonly Border _miniFill = new() { Height = 2, HorizontalAlignment = HorizontalAlignment.Left, Background = Ui.Brush("ProgressBrush") };
+
+	private int _tab;
+
+	public MainPage()
+	{
+		Current = this;
+		Background = Ui.Brush("CanvasBrush");
+		_tabs = new FrameworkElement[] { new HomeView(), new SearchView(), new LibraryView() };
+		foreach (FrameworkElement tab in _tabs)
+		{
+			_body.Children.Add(tab);
+		}
+
+		_root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+		_root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+		_root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+		_root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+		_root.Children.Add(_body);
+
+		_errorBar.Background = Ui.Brush("ErrorBarBrush");
+		_errorText.TextWrapping = TextWrapping.Wrap;
+		_errorText.TextTrimming = TextTrimming.None;
+		_errorBar.Child = _errorText;
+		_errorBar.Tapped += (_, _) => _errorBar.Visibility = Visibility.Collapsed;
+		Grid.SetRow(_errorBar, 1);
+		_root.Children.Add(_errorBar);
+
+		BuildMiniPlayer();
+		Grid.SetRow(_mini, 2);
+		_root.Children.Add(_mini);
+
+		FrameworkElement bar = BuildTabBar();
+		Grid.SetRow(bar, 3);
+		_root.Children.Add(bar);
+
+		Grid.SetRowSpan(_full, 4);
+		_root.Children.Add(_full);
+
+		Content = _root;
+
+		_playback.CurrentTrackChanged += (_, _) => OnUi(ShowCurrent);
+		_playback.Player.StateChanged += (_, state) => OnUi(() => _miniPlay.Glyph = state is PlayerState.Playing or PlayerState.Loading ? Ui.Pause : Ui.Play);
+		_playback.Player.PositionChanged += (_, _) => OnUi(ShowProgress);
+		_playback.PlaybackError += (_, message) => OnUi(() => ShowError(message));
+		_playback.Player.Failed += (_, failure) => OnUi(() => ShowError(failure.Message));
+		SystemBars.Changed += () => OnUi(() => _root.Padding = SystemBars.Insets);
+		_root.Padding = SystemBars.Insets;
+		Windows.UI.Core.SystemNavigationManager.GetForCurrentView().BackRequested += (_, e) => e.Handled = Back();
+
+		SelectTab(0);
+		ShowCurrent();
+		if (!File.Exists(WelcomeSeenPath))
+		{
+			OpenFull(new WelcomeView());
+		}
+	}
+
+	public static MainPage Current { get; private set; } = null!;
+
+	/// <summary>A tela cheia de cima (null se nenhuma).</summary>
+	public FrameworkElement? TopFull => _fullStack.Count > 0 ? _fullStack[^1] : null;
+
+	private static string WelcomeSeenPath => Path.Combine(AppPaths.DataDirectory, "welcome-seen");
+
+	public static void MarkWelcomeSeen()
+	{
+		try
+		{
+			Directory.CreateDirectory(AppPaths.DataDirectory);
+			File.WriteAllText(WelcomeSeenPath, DateTime.UtcNow.ToString("o"));
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		{
+			YtMusic.App.App.Diagnose("Boas-vindas: " + ex.Message);
+		}
+	}
+
+	/// <summary>Roda na thread da tela (os eventos do player podem vir de outra).</summary>
+	public void OnUi(Action action)
+	{
+		if (_ui.HasThreadAccess)
+		{
+			action();
+		}
+		else
+		{
+			_ui.TryEnqueue(() => action());
+		}
+	}
+
+	public void SelectTab(int index)
+	{
+		while (_stack.Count > 0)
+		{
+			Pop();
+		}
+		_tab = index;
+		for (int i = 0; i < _tabs.Length; i++)
+		{
+			_tabs[i].Visibility = i == index ? Visibility.Visible : Visibility.Collapsed;
+			foreach (UIElement child in _tabButtons[i].Children)
+			{
+				if (child is FontIcon icon)
+				{
+					icon.Foreground = Ui.Brush(i == index ? "AccentLightBrush" : "TextSecondaryBrush");
+				}
+				else if (child is TextBlock label)
+				{
+					label.Foreground = Ui.Brush(i == index ? "AccentLightBrush" : "TextSecondaryBrush");
+				}
+			}
+		}
+		if (_tabs[index] is IShownView shown)
+		{
+			shown.OnShown();
+		}
+	}
+
+	/// <summary>Abre a aba Buscar já buscando (ex.: "Ir para o artista").</summary>
+	public void SearchFor(string query)
+	{
+		CloseFull();
+		SelectTab(1);
+		((SearchView)_tabs[1]).Search(query);
+	}
+
+	/// <summary>Tela por cima das abas (as abas e o mini player continuam embaixo).</summary>
+	public void Push(FrameworkElement view)
+	{
+		var host = new Grid { Background = Ui.Brush("CanvasBrush") };
+		host.Children.Add(view);
+		_stack.Add(host);
+		_body.Children.Add(host);
+	}
+
+	public void Pop()
+	{
+		if (_stack.Count == 0)
+		{
+			return;
+		}
+		FrameworkElement top = _stack[^1];
+		_stack.RemoveAt(_stack.Count - 1);
+		_body.Children.Remove(top);
+	}
+
+	/// <summary>Tela cheia, por cima de tudo (Tocando agora, menu da música, boas-vindas).</summary>
+	public void OpenFull(FrameworkElement view)
+	{
+		_fullStack.Add(view);
+		_full.Children.Add(view);
+	}
+
+	public void CloseFull()
+	{
+		if (_fullStack.Count == 0)
+		{
+			return;
+		}
+		FrameworkElement top = _fullStack[^1];
+		_fullStack.RemoveAt(_fullStack.Count - 1);
+		_full.Children.Remove(top);
+		(top as IClosingView)?.OnClosed();
+	}
+
+	public void OpenNowPlaying()
+	{
+		if (_playback.CurrentTrack != null && !_fullStack.Any(v => v is NowPlayingView))
+		{
+			OpenFull(new NowPlayingView());
+		}
+	}
+
+	/// <summary>Menu "⋮" de uma música (folha que sobe de baixo).</summary>
+	public void ShowTrackMenu(Track track) => OpenFull(new TrackMenu(track));
+
+	/// <summary>Voltar do Android: fecha a tela de cima; nas abas, volta ao Início; no Início, deixa o sistema sair.</summary>
+	private bool Back()
+	{
+		if (_fullStack.Count > 0)
+		{
+			if (_fullStack[^1] is WelcomeView)
+			{
+				return false;
+			}
+			CloseFull();
+			return true;
+		}
+		if (_stack.Count > 0)
+		{
+			Pop();
+			return true;
+		}
+		if (_tab != 0)
+		{
+			SelectTab(0);
+			return true;
+		}
+		return false;
+	}
+
+	public void ShowError(string message)
+	{
+		YtMusic.App.App.Diagnose("Erro ao tocar: " + message);
+		_errorText.Text = "Não deu para tocar esta música. " + message;
+		_errorBar.Visibility = Visibility.Visible;
+	}
+
+	private void BuildMiniPlayer()
+	{
+		var card = new Grid
+		{
+			Background = Ui.Brush("RaisedBrush"),
+			BorderBrush = Ui.Brush("StrokeBrush"),
+			BorderThickness = new Thickness(1),
+			CornerRadius = new CornerRadius(16),
+			Padding = new Thickness(10, 0, 4, 0),
+			ColumnSpacing = 12,
+		};
+		card.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+		card.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+		card.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+		card.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+		_miniArt.VerticalAlignment = VerticalAlignment.Center;
+		card.Children.Add(_miniArt);
+		var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
+		text.Children.Add(_miniTitle);
+		text.Children.Add(_miniArtist);
+		Grid.SetColumn(text, 1);
+		card.Children.Add(text);
+		Button play = Ui.IconButton(Ui.Play, () => _ = _playback.TogglePlayPauseAsync());
+		play.Content = _miniPlay;
+		Grid.SetColumn(play, 2);
+		card.Children.Add(play);
+		Button next = Ui.IconButton(Ui.Next, () => _ = _playback.NextAsync());
+		Grid.SetColumn(next, 3);
+		card.Children.Add(next);
+		// progresso fininho rosa→roxo na borda de baixo
+		var track = new Grid { Height = 2, VerticalAlignment = VerticalAlignment.Bottom, Background = Ui.Brush("SelectedBrush") };
+		track.Children.Add(_miniFill);
+		track.SizeChanged += (_, _) => ShowProgress();
+		Grid.SetColumnSpan(track, 4);
+		card.Children.Add(track);
+		card.Margin = new Thickness(0);
+		// tocar no cartão (fora dos botões) abre o Tocando agora
+		card.Tapped += (_, e) =>
+		{
+			if (e.OriginalSource is DependencyObject source && IsInside(source, play, next))
+			{
+				return;
+			}
+			OpenNowPlaying();
+		};
+		_mini.Children.Add(card);
+	}
+
+	private static bool IsInside(DependencyObject source, params UIElement[] parents)
+	{
+		for (DependencyObject? node = source; node != null; node = VisualTreeHelper.GetParent(node))
+		{
+			if (parents.Contains(node))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private FrameworkElement BuildTabBar()
+	{
+		var bar = new Grid
+		{
+			Height = 64,
+			Background = Ui.Brush("SurfaceBrush"),
+			BorderBrush = Ui.Brush("StrokeBrush"),
+			BorderThickness = new Thickness(0, 1, 0, 0),
+		};
+		string[] names = { "Início", "Buscar", "Biblioteca" };
+		string[] glyphs = { Ui.Home, Ui.Search, Ui.Library };
+		for (int i = 0; i < 3; i++)
+		{
+			int index = i;
+			bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+			var item = new StackPanel { Spacing = 4, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+			item.Children.Add(Ui.Icon(glyphs[i], 20, "TextSecondaryBrush"));
+			TextBlock label = Ui.Text(names[i], "LabelSm");
+			label.HorizontalAlignment = HorizontalAlignment.Center;
+			item.Children.Add(label);
+			_tabButtons[i] = item;
+			Button button = Ui.Tap(item, () => SelectTab(index));
+			button.VerticalAlignment = VerticalAlignment.Stretch;
+			button.HorizontalContentAlignment = HorizontalAlignment.Center;
+			Grid.SetColumn(button, i);
+			bar.Children.Add(button);
+		}
+		return bar;
+	}
+
+	private void ShowCurrent()
+	{
+		Track? track = _playback.CurrentTrack;
+		_mini.Visibility = track == null ? Visibility.Collapsed : Visibility.Visible;
+		if (track == null)
+		{
+			return;
+		}
+		_errorBar.Visibility = Visibility.Collapsed;
+		_miniTitle.Text = track.Title;
+		_miniArtist.Text = track.Artist;
+		_miniArt.Child = Ui.Cover(track.ArtworkUrl, 44, 8);
+		ShowProgress();
+	}
+
+	private void ShowProgress()
+	{
+		double total = _playback.Player.Duration.TotalSeconds;
+		double fraction = total > 0 ? Math.Clamp(_playback.Player.Position.TotalSeconds / total, 0, 1) : 0;
+		if (_miniFill.Parent is FrameworkElement track)
+		{
+			_miniFill.Width = track.ActualWidth * fraction;
+		}
+	}
+}
+
+/// <summary>Aba que quer saber quando volta a aparecer (para atualizar o que mostra).</summary>
+public interface IShownView
+{
+	void OnShown();
+}
+
+/// <summary>Tela cheia que solta o que assinou quando é fechada.</summary>
+public interface IClosingView
+{
+	void OnClosed();
+}
