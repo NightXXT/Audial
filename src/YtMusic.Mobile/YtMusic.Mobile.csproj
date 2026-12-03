@@ -25,6 +25,10 @@
     <!-- Android 8 (API 26) ou mais novo -->
     <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
 
+    <!-- o código vai dentro do APK também no Debug: sem isso (o "fast deployment" do .NET) o app só abre se for
+         instalado pelo adb, e um APK copiado para o celular fecha na hora -->
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+
     <UnoFeatures>Skia;</UnoFeatures>
     <LangVersion>latest</LangVersion>
   </PropertyGroup>
