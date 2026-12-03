@@ -40,8 +40,8 @@ const pt = {
     h2: "Sem conta. Sem convite. Sem rastreamento. E é grátis.",
     cards: [
       ["Seu PC, seus dados", [
-        "O login com o Google é opcional e só leitura",
-        "O login fica cifrado pelo próprio Windows, no seu PC",
+        "Sem conta e sem login: é só instalar e ouvir",
+        "O que o Audial guarda fica só no seu PC",
         "Sem servidor nem banco de dados do Audial",
         "No Ouvir junto, os PCs se ligam direto um ao outro",
       ]],
@@ -138,7 +138,7 @@ const pt = {
   },
   privacidade: {
     grande: "Sem conta.<br>Sem convite.<br>Sem rastreamento.<br><em>E é grátis.</em>",
-    sub: "O login com o Google é opcional, só leitura, e fica cifrado pelo próprio Windows, no seu PC.",
+    sub: "Não tem conta nem login: o que o Audial guarda fica só no seu PC.",
     link: "Ler a política de privacidade", href: "/privacidade",
   },
   video: { h2: "O Audial em um minuto.", aria: "Assistir ao vídeo do Audial", botao: "Assistir · 0:57" },
@@ -148,12 +148,12 @@ const pt = {
       ["O que é o Audial?", ["Um player de música para Windows 10 e 11, feito como app nativo do Windows (WinUI 3, sem Electron e sem aba de navegador por trás), que toca as músicas do YouTube Music. É um projeto independente, feito por uma pessoa só, e não tem ligação com o YouTube nem com o Google."]],
       ["Quanto custa?", ["Nada. O Audial é grátis, não tem anúncios e não tem plano pago. Dá para apoiar o projeto com Pix ou Ko-fi, mas isso é opcional e não libera nada a mais: todo mundo recebe o mesmo Audial."]],
       ["Como eu baixo?", [`Clique em <a href="${DOWNLOAD_URL}" data-baixar>Baixar grátis</a>, abra o <strong>AudialSetup.exe</strong> e siga o instalador. Não precisa de convite nem de conta. Depois disso, o Audial se atualiza sozinho.`]],
-      ["Preciso criar uma conta?", ["Não. Não existe conta no Audial. Entrar com a sua conta Google é opcional e serve apenas para ver as suas playlists e curtidas, com permissão <strong>somente de leitura</strong>. O Audial não cria, edita nem apaga nada na sua conta, e você pode sair quando quiser."]],
+      ["Preciso criar uma conta?", ["Não. Não existe conta no Audial e você não entra com nenhuma conta para usar: é só instalar e ouvir."]],
       ["É seguro instalar?", [
         "O Audial só aceita atualização com a assinatura digital do projeto: se o instalador for alterado no caminho, o app recusa. O instalador ainda não tem certificado da Microsoft, então na primeira instalação o Windows pode mostrar “O Windows protegeu o computador”; é só clicar em “Mais informações” e depois em “Executar assim mesmo”. Baixe o Audial só pelos links oficiais, nunca de sites de terceiros.",
         `Pra conferir se o arquivo baixado é o oficial, abra o PowerShell na pasta do download e rode <code>(Get-FileHash .\\AudialSetup.exe).Hash</code>. O resultado tem que ser igual ao código SHA-256 que aparece na <a href="${GITHUB_URL}/releases/latest" target="_blank" rel="noopener">página da versão no GitHub</a><span data-rel-sha-box hidden>, que hoje é <code class="sha" data-rel-sha></code></span>.`,
       ]],
-      ["O que o Audial sabe sobre mim?", ["O mínimo. Não tem anúncio, rastreamento nem ferramenta de análise. O login fica cifrado pelo próprio Windows, só no seu PC. O Audial não tem servidor nem banco de dados: o que ele guarda fica no seu PC. No Ouvir junto, os computadores se conectam direto um ao outro. Os detalhes, inclusive os seus direitos pela LGPD, estão na <a href=\"/privacidade\">política de privacidade</a>."]],
+      ["O que o Audial sabe sobre mim?", ["O mínimo. Não tem anúncio, rastreamento nem ferramenta de análise. O Audial não tem servidor nem banco de dados: o que ele guarda fica no seu PC. No Ouvir junto, os computadores se conectam direto um ao outro. Os detalhes, inclusive os seus direitos pela LGPD, estão na <a href=\"/privacidade\">política de privacidade</a>."]],
       ["Tem versão para celular?", ["Ainda não. Por enquanto o Audial é só para Windows. Uma versão para Android está nos planos; para iPhone, não há previsão. Enquanto isso, dá para controlar o Audial do PC pelo celular."]],
       ["O código é aberto?", [`O código do projeto fica no <a href="${GITHUB_URL}" target="_blank" rel="noopener">GitHub</a>. Os instaladores oficiais ficam nas <a href="${GITHUB_URL}/releases" target="_blank" rel="noopener">releases do GitHub</a>; as mudanças mais recentes do código do aplicativo ainda não foram publicadas lá.`]],
       ["Como falo com o suporte?", [`Pelo <a href="${DISCORD_URL}" target="_blank" rel="noopener">servidor do Audial no Discord</a> ou abrindo uma <a href="${GITHUB_URL}/issues" target="_blank" rel="noopener">issue no GitHub</a>. Para pedidos sobre os seus dados, mande uma mensagem direta para o criador no Discord, e não uma issue, que é pública.`]],
@@ -221,8 +221,8 @@ const en: Textos = {
     h2: "No account. No invite. No tracking. And it's free.",
     cards: [
       ["Your PC, your data", [
-        "Signing in with Google is optional and read-only",
-        "Your sign-in is encrypted by Windows itself, on your PC",
+        "No account and no sign-in: just install and listen",
+        "Whatever Audial saves stays on your PC",
         "No Audial server or database",
         "In Listen together, the PCs connect directly to each other",
       ]],
@@ -319,7 +319,7 @@ const en: Textos = {
   },
   privacidade: {
     grande: "No account.<br>No invite.<br>No tracking.<br><em>And it's free.</em>",
-    sub: "Signing in with Google is optional, read-only, and encrypted by Windows itself, on your PC.",
+    sub: "There's no account and no sign-in: whatever Audial saves stays on your PC.",
     link: "Read the privacy policy", href: "/en/privacy",
   },
   video: { h2: "Audial in one minute.", aria: "Watch the Audial video (in Portuguese)", botao: "Watch · 0:57" },
@@ -329,12 +329,12 @@ const en: Textos = {
       ["What is Audial?", ["A music player for Windows 10 and 11, built as a native Windows app (WinUI 3, no Electron and no browser tab behind it), that plays music from YouTube Music. It's an independent project, made by one person in Brazil, and has no connection to YouTube or Google."]],
       ["How much does it cost?", ["Nothing. Audial is free, has no ads and no paid plan. You can support the project, but that's optional and doesn't unlock anything extra: everyone gets the same Audial."]],
       ["How do I download it?", [`Click <a href="${DOWNLOAD_URL}" data-baixar>Download for free</a>, open <strong>AudialSetup.exe</strong> and follow the installer. No invite or account needed. After that, Audial updates itself.`]],
-      ["Do I need to create an account?", ["No. There are no Audial accounts. Signing in with your Google account is optional and only lets you see your playlists and liked songs, with <strong>read-only</strong> permission. Audial doesn't create, edit or delete anything in your account, and you can sign out whenever you want."]],
+      ["Do I need to create an account?", ["No. There are no Audial accounts and you don't sign in with any account to use it: just install and listen."]],
       ["Is it safe to install?", [
         "Audial only accepts updates carrying the project's digital signature: if the installer is changed along the way, the app refuses it. The installer doesn't have a Microsoft certificate yet, so on the first install Windows may show “Windows protected your PC”; just click “More info” and then “Run anyway”. Only download Audial from the official links, never from third-party sites.",
         `To check that the downloaded file is the official one, open PowerShell in the download folder and run <code>(Get-FileHash .\\AudialSetup.exe).Hash</code>. The result must match the SHA-256 code shown on the <a href="${GITHUB_URL}/releases/latest" target="_blank" rel="noopener">release page on GitHub</a><span data-rel-sha-box hidden>, which today is <code class="sha" data-rel-sha></code></span>.`,
       ]],
-      ["What does Audial know about me?", ["As little as possible. There are no ads, no tracking and no analytics. Your sign-in is encrypted by Windows itself, only on your PC. Audial has no server or database: whatever it saves stays on your PC. In Listen together, the computers connect directly to each other. The details, including your rights, are in the <a href=\"/en/privacy\">privacy policy</a>."]],
+      ["What does Audial know about me?", ["As little as possible. There are no ads, no tracking and no analytics. Audial has no server or database: whatever it saves stays on your PC. In Listen together, the computers connect directly to each other. The details, including your rights, are in the <a href=\"/en/privacy\">privacy policy</a>."]],
       ["Is there a phone version?", ["Not yet. For now Audial is Windows only. An Android version is in the plans; there's no timeline for iPhone. In the meantime, you can control Audial on your PC from your phone."]],
       ["Is the code open?", [`The project's code is on <a href="${GITHUB_URL}" target="_blank" rel="noopener">GitHub</a>. The official installers are in the <a href="${GITHUB_URL}/releases" target="_blank" rel="noopener">GitHub releases</a>; the latest changes to the app's code haven't been published there yet.`]],
       ["How do I reach support?", [`Through the <a href="${DISCORD_URL}" target="_blank" rel="noopener">Audial server on Discord</a> or by opening an <a href="${GITHUB_URL}/issues" target="_blank" rel="noopener">issue on GitHub</a>. For requests about your data, send a direct message to the creator on Discord, not an issue, which is public.`]],

@@ -1,27 +1,16 @@
 ---
 titulo: "Política de privacidade"
 descricao: "Como o Audial trata seus dados: o que acessa, onde guarda e com quem conversa."
-atualizada: "Atualizada em 29 de novembro de 2026"
+atualizada: "Atualizada em 3 de dezembro de 2026"
 ---
 
 O Audial é um aplicativo gratuito para Windows que toca músicas do YouTube Music e arquivos de música do seu próprio PC. Ele não exige conta no Audial, não exibe anúncios e não usa ferramentas de rastreamento ou de análise. O Audial **não tem servidor próprio nem banco de dados**: o que o aplicativo guarda fica no seu computador, e o que ele envia vai direto para os serviços listados abaixo, só quando você usa o recurso. Esta página explica o que o aplicativo acessa, onde guarda e com quais serviços ele conversa.
 
-## Login com Google
+## Sem login
 
-Se você escolher entrar com sua conta Google, o Audial pede somente a permissão **youtube.readonly**, que permite ler, sem alterar nada:
+O Audial não tem login: você usa o aplicativo sem entrar com nenhuma conta, nem do Audial nem do Google.
 
-- suas playlists e os itens delas;
-- seus vídeos e músicas curtidos;
-- o identificador do seu canal, usado para achar a lista de curtidos;
-- detalhes públicos dos vídeos, como título e duração.
-
-Esses dados são usados apenas para mostrar sua biblioteca dentro do aplicativo. O Audial não cria, edita nem apaga nada na sua conta, não envia esses dados a terceiros e não os usa para publicidade.
-
-Os tokens de acesso ficam **somente no seu computador**, na pasta `%LOCALAPPDATA%\YtMusicDesktop`, cifrados pelo próprio Windows (DPAPI), de modo que só a sua conta de usuário do Windows consegue lê-los.
-
-Você pode sair a qualquer momento em Configurações. Ao apagar a sessão, o Audial revoga o acesso junto ao Google. Também é possível revogar em [myaccount.google.com/permissions](https://myaccount.google.com/permissions).
-
-O uso de informações recebidas das APIs do Google segue a [Política de Dados do Usuário dos Serviços de API do Google](https://developers.google.com/terms/api-services-user-data-policy), incluindo os requisitos de Uso Limitado.
+Se você entrou com a sua conta Google numa versão antiga, o token de acesso continua **somente no seu computador**, na pasta `%LOCALAPPDATA%\YtMusicDesktop`, cifrado pelo próprio Windows (DPAPI), de modo que só a sua conta de usuário do Windows consegue lê-lo. Em Configurações, **Apagar sessão** apaga esse token e revoga o acesso junto ao Google. Também é possível revogar em [myaccount.google.com/permissions](https://myaccount.google.com/permissions).
 
 ## Músicas do PC
 
@@ -39,7 +28,7 @@ O Audial guarda no seu computador a lista das pastas escolhidas, as informaçõe
 - Preferências do aplicativo (volume, aparência, equalizador, integrações ligadas).
 - Histórico recente do que você ouviu, usado na tela Início.
 - As pastas escolhidas em “Músicas do PC”, as informações lidas dos arquivos e as capas tiradas deles.
-- Os tokens de login, cifrados como descrito acima.
+- Se você entrou com a conta Google numa versão antiga: o token de acesso, cifrado como descrito acima.
 - O resultado do teste de audição, se você fizer: ele é feito e guardado só no PC.
 - Se você testou o beta fechado: o código do convite antigo e a última licença, que não servem para mais nada.
 
@@ -64,7 +53,7 @@ O site é estático e hospedado pelo GitHub Pages, que registra dados técnicos 
 
 ## Por que usamos cada dado
 
-A Lei Geral de Proteção de Dados (LGPD) pede um motivo legal para cada uso. No Audial, tudo o que sai do seu PC acontece **com a sua escolha** (consentimento, art. 7º, I) ou para fazer o que você pediu (art. 7º, V): o login com Google, a busca de letras, a correção do fone, o status no Discord, o Ouvir junto, o overlay para lives e o controle pelo celular. Cada um só acontece quando você usa, e você pode desligar quando quiser, sem perder o resto do Audial.
+A Lei Geral de Proteção de Dados (LGPD) pede um motivo legal para cada uso. No Audial, tudo o que sai do seu PC acontece **com a sua escolha** (consentimento, art. 7º, I) ou para fazer o que você pediu (art. 7º, V): a busca de letras, a correção do fone, o status no Discord, o Ouvir junto, o overlay para lives e o controle pelo celular. Cada um só acontece quando você usa, e você pode desligar quando quiser, sem perder o resto do Audial.
 
 ## Por quanto tempo guardamos
 
@@ -76,7 +65,7 @@ Os serviços usados pelo Audial ficam, em boa parte, fora do Brasil, como nos Es
 
 ## Segurança e incidentes
 
-As conexões são criptografadas, o login fica cifrado no seu PC e o aplicativo só instala atualizações com a assinatura digital do projeto. Nenhum sistema é infalível: se acontecer um incidente de segurança que possa trazer risco a você, as pessoas afetadas e a Autoridade Nacional de Proteção de Dados (ANPD) serão avisadas, como pede a LGPD (art. 48).
+As conexões são criptografadas e o aplicativo só instala atualizações com a assinatura digital do projeto. Nenhum sistema é infalível: se acontecer um incidente de segurança que possa trazer risco a você, as pessoas afetadas e a Autoridade Nacional de Proteção de Dados (ANPD) serão avisadas, como pede a LGPD (art. 48).
 
 ## Idade mínima
 
@@ -94,7 +83,7 @@ Pela LGPD (art. 18), você pode, a qualquer momento:
 - retirar um consentimento e pedir que os dados ligados a ele sejam apagados;
 - reclamar na [ANPD](https://www.gov.br/anpd).
 
-Como o Audial não guarda nada seu num servidor, quase tudo você mesmo faz dentro do app: em Configurações dá para sair da conta Google, desligar o Discord e o overlay, trocar o link do overlay e tirar pastas das Músicas do PC. Para qualquer outra coisa, fale com o responsável pelo Audial pelo **canal de contato**: uma mensagem direta para o criador do Audial no [servidor do Discord](https://discord.gg/v6RtzaeP7). Não use uma issue do GitHub para pedidos sobre os seus dados, porque ela é pública. Os pedidos são respondidos em até 15 dias.
+Como o Audial não guarda nada seu num servidor, quase tudo você mesmo faz dentro do app: em Configurações dá para apagar a sessão antiga do Google, desligar o Discord e o overlay, trocar o link do overlay e tirar pastas das Músicas do PC. Para qualquer outra coisa, fale com o responsável pelo Audial pelo **canal de contato**: uma mensagem direta para o criador do Audial no [servidor do Discord](https://discord.gg/v6RtzaeP7). Não use uma issue do GitHub para pedidos sobre os seus dados, porque ela é pública. Os pedidos são respondidos em até 15 dias.
 
 ## Quem cuida dos seus dados
 

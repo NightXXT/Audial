@@ -1,28 +1,17 @@
 ---
 titulo: "Privacy policy"
 descricao: "How Audial handles your data: what it accesses, where it stores it and which services it talks to."
-atualizada: "Updated November 29, 2026"
+atualizada: "Updated December 3, 2026"
 notaIdioma: "This is a translation of the [Portuguese version](/privacidade), provided for convenience. If the two differ, the Portuguese version prevails."
 ---
 
 Audial is a free Windows app that plays music from YouTube Music and music files from your own PC. It doesn't require an Audial account, shows no ads and uses no tracking or analytics tools. Audial **has no server or database of its own**: what the app saves stays on your computer, and what it sends goes straight to the services listed below, only when you use the feature. This page explains what the app accesses, where it stores it and which services it talks to.
 
-## Signing in with Google
+## No sign-in
 
-If you choose to sign in with your Google account, Audial only asks for the **youtube.readonly** permission, which lets it read, without changing anything:
+Audial has no sign-in: you use the app without signing in to any account, neither an Audial one nor a Google one.
 
-- your playlists and their items;
-- your liked videos and songs;
-- your channel identifier, used to find the liked list;
-- public video details, such as title and length.
-
-This data is only used to show your library inside the app. Audial doesn't create, edit or delete anything in your account, doesn't send this data to third parties and doesn't use it for advertising.
-
-The access tokens are stored **only on your computer**, in the `%LOCALAPPDATA%\YtMusicDesktop` folder, encrypted by Windows itself (DPAPI), so that only your Windows user account can read them.
-
-You can sign out at any time in Settings. When you delete the session, Audial revokes its access with Google. You can also revoke it at [myaccount.google.com/permissions](https://myaccount.google.com/permissions).
-
-Audial's use of information received from Google APIs adheres to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements.
+If you signed in with your Google account in an older version, the access token is still stored **only on your computer**, in the `%LOCALAPPDATA%\YtMusicDesktop` folder, encrypted by Windows itself (DPAPI), so that only your Windows user account can read it. In Settings, **Delete session** deletes that token and revokes its access with Google. You can also revoke it at [myaccount.google.com/permissions](https://myaccount.google.com/permissions).
 
 ## Music on your PC
 
@@ -40,7 +29,7 @@ Audial keeps on your computer the list of chosen folders, the information read f
 - App preferences (volume, appearance, equalizer, integrations turned on).
 - Recent history of what you listened to, used on the Home screen.
 - The folders chosen in “PC music”, the information read from the files and the covers taken from them.
-- The sign-in tokens, encrypted as described above.
+- If you signed in with your Google account in an older version: the access token, encrypted as described above.
 - The hearing test result, if you take it: it's done and stored on the PC only.
 - If you tried the closed beta: the old invite code and the last license, which are no longer used for anything.
 
@@ -65,7 +54,7 @@ The site is static and hosted by GitHub Pages, which logs technical access data,
 
 ## Why we use each piece of data
 
-Brazil's General Data Protection Law (LGPD) requires a legal basis for each use. In Audial, everything that leaves your PC happens **by your choice** (consent, art. 7, I) or to do what you asked for (art. 7, V): signing in with Google, the lyrics lookup, headphone correction, Discord status, Listen together, the live stream overlay and control from your phone. Each one only happens when you use it, and you can turn it off whenever you want, without losing the rest of Audial.
+Brazil's General Data Protection Law (LGPD) requires a legal basis for each use. In Audial, everything that leaves your PC happens **by your choice** (consent, art. 7, I) or to do what you asked for (art. 7, V): the lyrics lookup, headphone correction, Discord status, Listen together, the live stream overlay and control from your phone. Each one only happens when you use it, and you can turn it off whenever you want, without losing the rest of Audial.
 
 ## How long we keep it
 
@@ -77,7 +66,7 @@ Many of the services Audial uses are outside Brazil, such as in the United State
 
 ## Security and incidents
 
-Connections are encrypted, your sign-in is encrypted on your PC and the app only installs updates carrying the project's digital signature. No system is flawless: if a security incident happens that may put you at risk, the affected people and Brazil's National Data Protection Authority (ANPD) will be notified, as the LGPD requires (art. 48).
+Connections are encrypted and the app only installs updates carrying the project's digital signature. No system is flawless: if a security incident happens that may put you at risk, the affected people and Brazil's National Data Protection Authority (ANPD) will be notified, as the LGPD requires (art. 48).
 
 ## Minimum age
 
@@ -95,7 +84,7 @@ Under the LGPD (art. 18), you can, at any time:
 - withdraw consent and ask for the data tied to it to be deleted;
 - file a complaint with the [ANPD](https://www.gov.br/anpd).
 
-Since Audial doesn't keep anything of yours on a server, you can do almost everything yourself inside the app: in Settings you can sign out of your Google account, turn off Discord and the overlay, change the overlay link and remove folders from PC music. For anything else, contact the person responsible for Audial through the **contact channel**: a direct message to Audial's creator on the [Discord server](https://discord.gg/v6RtzaeP7). Don't use a GitHub issue for requests about your data, because it's public. Requests are answered within 15 days. Requests in English are welcome.
+Since Audial doesn't keep anything of yours on a server, you can do almost everything yourself inside the app: in Settings you can delete the old Google session, turn off Discord and the overlay, change the overlay link and remove folders from PC music. For anything else, contact the person responsible for Audial through the **contact channel**: a direct message to Audial's creator on the [Discord server](https://discord.gg/v6RtzaeP7). Don't use a GitHub issue for requests about your data, because it's public. Requests are answered within 15 days. Requests in English are welcome.
 
 ## Who looks after your data
 
