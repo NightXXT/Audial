@@ -421,6 +421,7 @@ public partial class App : Application
 		// an invite clicked on Discord ("Entrar") goes the same way as an audial://sala/ link
 		GetService<YtMusic.App.Platform.DiscordPresenceService>().JoinRequested += (_, code) =>
 		{
+			Diagnose("Discord: invite accepted");
 			_pendingLink = "audial://sala/" + code;
 			_ = OpenPendingLinkAsync();
 		};
