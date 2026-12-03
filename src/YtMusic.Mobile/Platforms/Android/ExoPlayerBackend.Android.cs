@@ -95,7 +95,8 @@ internal sealed class ExoPlayerBackend : Java.Lang.Object, AudialPlayer, IPlayer
 		string url;
 		try
 		{
-			url = await _streams.GetAudioUrlAsync(track.Id, ct);
+			// fora da thread principal: a busca do link é toda rede (YoutubeExplode)
+			url = await Task.Run(() => _streams.GetAudioUrlAsync(track.Id, ct), ct);
 		}
 		catch (System.OperationCanceledException)
 		{
@@ -103,7 +104,7 @@ internal sealed class ExoPlayerBackend : Java.Lang.Object, AudialPlayer, IPlayer
 		}
 		catch (Exception ex)
 		{
-			YtMusic.App.App.Diagnose($"Stream de {track.Id} falhou: {ex.Message}");
+			YtMusic.App.App.Diagnose($"Stream de {track.Id} falhou: {ex}");
 			SetState(PlayerState.Error);
 			Failed?.Invoke(this, new PlaybackFailure(ex.Message, false));
 			return;

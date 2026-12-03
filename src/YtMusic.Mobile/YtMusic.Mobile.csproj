@@ -31,6 +31,11 @@
     <!-- celulares de hoje (arm64) e o emulador (x64): APK menor que com as 4 arquiteturas -->
     <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
 
+    <!-- HttpClient gerenciado (SocketsHttpHandler) em vez do AndroidMessageHandler: o handler do Android lê a resposta
+         com E/S bloqueante do Java na thread que continua o await, e na thread principal isso dá
+         NetworkOnMainThreadException (o YoutubeExplode, ao pegar o link do áudio) -->
+    <UseNativeHttpHandler>false</UseNativeHttpHandler>
+
     <UnoFeatures>Skia;</UnoFeatures>
     <LangVersion>latest</LangVersion>
   </PropertyGroup>
