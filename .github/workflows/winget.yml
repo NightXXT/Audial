@@ -1,0 +1,29 @@
+# A cada release publicada no GitHub, manda a versão nova do Audial para o winget (microsoft/winget-pkgs).
+# Abre um pull request no winget-pkgs a partir do seu fork, com o instalador e o SHA-256 da release.
+#
+# Antes de funcionar, uma vez só:
+#   1. o Audial precisa já estar no winget (a primeira versão vai à mão: pasta winget/ deste repositório);
+#   2. faça um fork de https://github.com/microsoft/winget-pkgs na sua conta;
+#   3. crie um token clássico (Settings → Developer settings → Personal access tokens → Tokens (classic)),
+#      só com o escopo "public_repo", e salve em Settings → Secrets and variables → Actions como WINGET_TOKEN.
+name: winget
+
+on:
+  release:
+    types: [released]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag da release (ex.: v1.0.8)"
+        required: true
+
+jobs:
+  publicar:
+    runs-on: windows-latest
+    steps:
+      - uses: vedantmgoyal9/winget-releaser@v2
+        with:
+          identifier: NightXXT.Audial
+          installers-regex: '^AudialSetup\.exe$'
+          release-tag: ${{ inputs.tag || github.event.release.tag_name }}
+          token: ${{ secrets.WINGET_TOKEN }}
