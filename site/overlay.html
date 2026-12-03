@@ -308,6 +308,18 @@ html:has(#stage.espaco), html:has(#stage.espaco) body { height: 100%; }
 /* the song that ends: everything withdraws into the corners */
 .rosas #card.out #roses .vine { stroke-dashoffset: 1; transition: stroke-dashoffset .26s ease-in; }
 .rosas #card.out #roses .g, .rosas #card.out #rosesf .bloom { transform: scale(0); transition: transform .24s ease-in; }
+/* the title in a handwritten script, written out left to right on every song like a pen going across: a reveal that
+   sweeps the letters in (they stay one run of text, so the joined letters keep joining), over the fade at the edge */
+@property --pen { syntax: "<length-percentage>"; inherits: false; initial-value: 130%; }
+.rosas #title { font-family: "Great Vibes", "Segoe Script", cursive; font-weight: 400; font-size: 31px; line-height: 34px; margin: -7px 0 -4px; padding-left: 2px;
+	color: #0F0F10; letter-spacing: .2px; word-spacing: 7px;
+	-webkit-mask-image: linear-gradient(90deg, #000 calc(var(--pen) - 18px), transparent var(--pen)), linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+	-webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, #000 calc(var(--pen) - 18px), transparent var(--pen)), linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+	mask-composite: intersect; }
+.rosas #title .ch { display: inline; animation: none !important; }
+.rosas #card.in #title { animation: rpen 1.7s .3s cubic-bezier(.35, .1, .4, 1) both; }
+@keyframes rpen { from { --pen: 0%; } to { --pen: 130%; } }
+.rosas #card.out #title { opacity: 0; transition: opacity .22s ease-in; }
 /* ---------- Neon Vice (#<id>&theme=vice, or "theme": "vice" in the message): the same card, at a Miami sunset ----------
    A sky going orange, magenta and violet over the sea, a striped sun on the horizon, palm and skyline silhouettes, a
    neon tube around the card. Same 440 x 120 as the usual look. Everything that moves
@@ -846,6 +858,7 @@ function twitchSign() {
 // Neon Vice's fonts (Bebas Neue, Kaushan Script, Monoton, all SIL Open Font License) come from Google Fonts, only for it.
 let fontsAsked = false;
 let interAsked = false;
+let scriptAsked = false;
 // Two more looks share the same card and only restyle it: "vidro" (frosted glass tinted by the cover) "espaco" (space) and "rosas" (thorny vines and roses).
 const THEMES = ["audial", "vice", "vidro", "espaco", "rosas"];
 function setTheme(name) {
@@ -863,6 +876,15 @@ function setTheme(name) {
 		link.href = "https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Kaushan+Script&family=Monoton&display=swap";
 		// fetch the fonts right away, so the first title doesn't come in with a stand-in font
 		link.onload = () => ['27px "Bebas Neue"', '16px "Kaushan Script"', "11px Monoton"].forEach(f => document.fonts.load(f).catch(() => {}));
+		document.head.appendChild(link);
+	}
+	// Rosas writes the title by hand: Great Vibes (SIL Open Font License)
+	if (name === "rosas" && !scriptAsked) {
+		scriptAsked = true;
+		const link = document.createElement("link");
+		link.rel = "stylesheet";
+		link.href = "https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap";
+		link.onload = () => document.fonts.load('30px "Great Vibes"').catch(() => {});
 		document.head.appendChild(link);
 	}
 	// Vidro's type: Inter (SIL Open Font License) with its optical sizes, the closest free stand-in for Apple's SF Pro
