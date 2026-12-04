@@ -38,6 +38,9 @@ public sealed class NowPlayingView : UserControl, IClosingView
 
 	private Border? _cover;
 
+	// a forma do botão de tocar fica numa Border (o fundo do Button não arredonda direito quando não é quadrado)
+	private readonly Border _playShape = new() { Width = 96, Height = 72, CornerRadius = new CornerRadius(28), Background = Ui.Brush("AccentDarkBrush") };
+
 	private bool _wasPlaying = true;
 
 	private Button? _shuffle;
@@ -220,17 +223,22 @@ public sealed class NowPlayingView : UserControl, IClosingView
 
 		// aleatório, anterior, tocar/pausar (o maior, rosa), próxima, repetir
 		var transport = new Grid();
+		// a coluna do meio tem a largura do botão de tocar (senão ele é cortado e perde os cantos)
 		for (int i = 0; i < 5; i++)
 		{
-			transport.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+			transport.ColumnDefinitions.Add(new ColumnDefinition { Width = i == 2 ? GridLength.Auto : new GridLength(1, GridUnitType.Star) });
 		}
+		transport.ColumnSpacing = 4;
 		Button shuffle = Ui.IconButton(Ui.Shuffle, () => _playback.Shuffle = !_playback.Shuffle);
 		shuffle.Content = _shuffleIcon;
 		Button previous = Ui.IconButton(Ui.Previous, () => _ = _playback.PreviousAsync(), 28);
 		// tocar/pausar largo: quadrado arredondado tocando, redondo na pausa (muda de forma como no Android)
-		Button play = Ui.PlayButton(() => _ = _playback.TogglePlayPauseAsync(), 72, Ui.Pause);
+		Button play = Ui.IconButton(Ui.Pause, () => _ = _playback.TogglePlayPauseAsync(), 28, "WhiteBrush", 72);
 		play.Width = 96;
-		play.Content = _playIcon;
+		play.CornerRadius = new CornerRadius(0);
+		play.Height = 72;
+		_playShape.Child = _playIcon;
+		play.Content = _playShape;
 		_play = play;
 		_shuffle = shuffle;
 		Button next = Ui.IconButton(Ui.Next, () => _ = _playback.NextAsync(), 28);
@@ -266,7 +274,6 @@ public sealed class NowPlayingView : UserControl, IClosingView
 		_pills.Children.Clear();
 		_pills.Children.Add(Ui.Pill("Letra", () => SetMode(_mode == "lyrics" ? "cover" : "lyrics"), _mode == "lyrics", Ui.Microphone));
 		_pills.Children.Add(Ui.Pill("Fila", () => SetMode(_mode == "queue" ? "cover" : "queue"), _mode == "queue", Ui.Queue));
-		_pills.Children.Add(Ui.Pill("Ouvir junto", () => MainPage.Current.ShowError("O Ouvir junto chega no celular numa próxima versão."), false, Ui.People));
 		foreach (Button pill in _pills.Children.OfType<Button>())
 		{
 			pill.Padding = new Thickness(12, 0, 12, 0);
@@ -316,9 +323,9 @@ public sealed class NowPlayingView : UserControl, IClosingView
 		_bar.Playing = state == PlayerState.Playing;
 		if (_play != null && playing != _wasPlaying)
 		{
-			// tocando: quadrado arredondado; pausado: redondo. A capa encolhe na pausa e volta com mola.
-			Button button = _play;
-			Motion.Tween(playing ? 36 : 20, playing ? 20 : 36, 500, r => button.CornerRadius = new CornerRadius(Math.Max(0, r)));
+			// tocando: cantos bem arredondados; pausado: pílula. A capa encolhe na pausa e volta com mola.
+			Border shape = _playShape;
+			Motion.Tween(playing ? 36 : 28, playing ? 28 : 36, 500, r => shape.CornerRadius = new CornerRadius(Math.Clamp(r, 0, 36)));
 			if (_cover != null)
 			{
 				Motion.ScaleTo(_cover, playing ? 1 : 0.86, 550, 0.5);
@@ -326,7 +333,7 @@ public sealed class NowPlayingView : UserControl, IClosingView
 		}
 		else if (_play != null)
 		{
-			_play.CornerRadius = new CornerRadius(playing ? 20 : 36);
+			_playShape.CornerRadius = new CornerRadius(playing ? 28 : 36);
 		}
 		_wasPlaying = playing;
 	}

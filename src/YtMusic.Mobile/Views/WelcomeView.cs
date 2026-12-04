@@ -14,17 +14,13 @@ public sealed class WelcomeView : UserControl
 		var emblem = new Grid { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
 		emblem.Children.Add(new Border { Width = 340, Height = 340, Background = Ui.Glow(), IsHitTestVisible = false });
 		var mark = new StackPanel { Spacing = 16, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-		var badge = new LinearGradientBrush { StartPoint = new Windows.Foundation.Point(0, 0), EndPoint = new Windows.Foundation.Point(1, 1) };
-		badge.GradientStops.Add(new GradientStop { Color = (Windows.UI.Color)Application.Current.Resources["Accent"], Offset = 0 });
-		badge.GradientStops.Add(new GradientStop { Color = (Windows.UI.Color)Application.Current.Resources["Violet"], Offset = 1 });
-		mark.Children.Add(new Border
+		// logo do Audial (Assets/Images/logo.svg, vira PNG na compilação)
+		mark.Children.Add(new Image
 		{
-			Width = 112,
-			Height = 112,
-			CornerRadius = new CornerRadius(32),
-			Background = badge,
+			Width = 120,
+			Height = 120,
+			Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri("ms-appx:///Assets/Images/logo.png")),
 			HorizontalAlignment = HorizontalAlignment.Center,
-			Child = Ui.Icon(Ui.Headphones, 52, "WhiteBrush"),
 		});
 		TextBlock name = Ui.Text("Audial", "HeadlineMd");
 		name.HorizontalAlignment = HorizontalAlignment.Center;

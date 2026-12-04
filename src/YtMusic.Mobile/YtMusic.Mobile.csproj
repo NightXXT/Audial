@@ -17,6 +17,8 @@
     <AssemblyName>Audial</AssemblyName>
 
     <ApplicationTitle>Audial</ApplicationTitle>
+    <!-- splash no fundo escuro do app, com o logo do Audial (Assets/Splash/splash_screen.svg) -->
+    <UnoSplashScreenBackgroundColor>#191113</UnoSplashScreenBackgroundColor>
     <ApplicationId>br.com.audial</ApplicationId>
     <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
     <ApplicationVersion>1</ApplicationVersion>
