@@ -1,0 +1,414 @@
+---
+// /android: como instalar o APK do Audial (beta), por tipo de celular.
+// RASCUNHO: fora do índice (noindex) e sem link no menu até lançar.
+// Os APKs ficam na pré-release de tag fixa "android" do GitHub (gerados pelo src/YtMusic.Mobile/publicar-android.ps1).
+// Pré-release de propósito: o GitHub nunca a marca como "latest", que é o instalador do Windows (o botão do site e a
+// atualização automática do Windows leem releases/latest). A cada versão nova, troque os arquivos na mesma release.
+import Pagina from "../layouts/Pagina.astro";
+
+const RELEASE_ANDROID = "https://github.com/NightXXT/Audial/releases/download/android";
+const APK_URL = `${RELEASE_ANDROID}/Audial-arm64.apk`;
+const APK_32_URL = `${RELEASE_ANDROID}/Audial-arm.apk`;
+const CODIGO_URL = "https://github.com/NightXXT/Audial";
+---
+<Pagina lang="pt" title="Instalar no Android · Audial" description="Como instalar o Audial no Android: grátis, sem conta e sem anúncio. Passo a passo para cada tipo de celular." noindex>
+  <main class="doc android" id="conteudo">
+    <span class="kicker">Beta para Android</span>
+    <h1>Instalar o Audial no Android</h1>
+    <p>
+      O Audial é grátis, sem conta e sem anúncio. No Android ele ainda está em <strong>beta</strong>: funciona, mas pode
+      ter alguma coisa fora do lugar. Precisa de Android 8 ou mais novo.
+    </p>
+
+    <div class="aviso" id="aviso">
+      <strong>Por que o Android avisa na hora de instalar?</strong>
+      <p>
+        O aviso aparece porque o Audial é baixado daqui, não da Play Store. Ele não quer dizer que tem algo errado com o
+        app. O Audial não pede conta nem senha, e o código é aberto: qualquer pessoa pode conferir no
+        <a href={CODIGO_URL}>GitHub</a>.
+      </p>
+    </div>
+
+    <div class="baixar">
+      <a class="btn btn-primary btn-lg" href={APK_URL}>Baixar o Audial (APK)</a>
+      <p class="pequeno" id="apk32">
+        Celular antigo ou bem simples (Android Go, 2 GB de memória ou menos)? Se o Android disser que o app
+        <strong>não é compatível</strong> ou der <strong>erro ao analisar o pacote</strong>, baixe a
+        <a href={APK_32_URL}>versão de 32 bits</a>.
+      </p>
+    </div>
+
+    <div class="dica">
+      <strong>Dica que resolve quase sempre: use a busca das Configurações</strong>
+      <p>
+        Cada marca esconde as opções num lugar diferente. Em vez de procurar nos menus, abra as
+        <strong>Configurações</strong>, toque na <strong>lupa</strong> lá em cima e digite o nome da opção:
+      </p>
+      <ul class="buscas">
+        <li><code>desconhecidos</code>: para achar <strong>Instalar apps desconhecidos</strong></li>
+        <li><code>não verificados</code>: para achar <strong>Permitir apps de desenvolvedores não verificados</strong></li>
+        <li><code>bloqueador</code>: no Samsung, para achar o <strong>Bloqueador automático</strong></li>
+        <li><code>versão</code> ou <code>compilação</code>: para achar o <strong>Número da versão</strong> (no Samsung, <strong>Número de compilação</strong>), que liga as <strong>Opções do desenvolvedor</strong> quando você toca 7 vezes nele</li>
+      </ul>
+    </div>
+
+    <h2>Passo a passo do seu celular</h2>
+    <p>Escreva o modelo e escolha a versão do Android: a gente monta o passo a passo certinho para ele. Se você abriu esta página no próprio celular, já tentamos preencher sozinho.</p>
+    <form class="meu" id="meu" autocomplete="off" onsubmit="return false">
+      <label>
+        <span>Modelo do celular</span>
+        <input id="modelo" type="text" placeholder="Ex.: Galaxy A15, Redmi Note 13, moto g54" maxlength="60">
+      </label>
+      <label>
+        <span>Versão do Android</span>
+        <select id="versao">
+          <option value="">Não sei</option>
+          <option value="17">Android 17</option>
+          <option value="16">Android 16</option>
+          <option value="15">Android 15</option>
+          <option value="14">Android 14</option>
+          <option value="13">Android 13</option>
+          <option value="12">Android 12</option>
+          <option value="11">Android 11</option>
+          <option value="10">Android 10</option>
+          <option value="9">Android 9</option>
+          <option value="8">Android 8</option>
+          <option value="7">Android 7 ou mais antigo</option>
+        </select>
+      </label>
+      <p class="pequeno">Não sabe a versão? Ela aparece em <strong>Configurações → Sobre o telefone</strong> (no Samsung, em <strong>Informações do software</strong>).</p>
+    </form>
+    <div class="passos" id="passos" aria-live="polite"></div>
+
+    <h2>Ou veja todos os casos</h2>
+
+    <details open>
+      <summary>Na maioria dos celulares</summary>
+      <ol>
+        <li>Toque em <strong>Baixar o Audial (APK)</strong> e espere terminar.</li>
+        <li>Abra o arquivo do Audial (<strong>Audial-arm64.apk</strong>) pela notificação do download ou pelo app <strong>Arquivos</strong>.</li>
+        <li>Se aparecer “Por segurança, seu celular não pode instalar apps desconhecidos desta fonte”, toque em
+          <strong>Configurações</strong>, ligue <strong>Permitir desta fonte</strong> e volte.</li>
+        <li>Toque em <strong>Instalar</strong>. Se aparecer um aviso do Play Protect, toque em <strong>Mais detalhes</strong> e
+          depois em <strong>Instalar mesmo assim</strong>.</li>
+      </ol>
+      <p>Se aparecer a mensagem de <strong>desenvolvedor não verificado</strong>, siga o próximo passo a passo.</p>
+    </details>
+
+    <details id="brasil">
+      <summary>Celular que pede “desenvolvedor verificado” (Brasil)</summary>
+      <p>
+        Desde setembro de 2026, no Brasil, o Android pede uma liberação a mais para apps de fora da Play Store. Você faz
+        isso <strong>uma vez só</strong>, mas o Android pede para esperar 24 horas. <strong>Faça hoje e instale amanhã.</strong>
+      </p>
+      <ol>
+        <li>Ligue as <strong>Opções do desenvolvedor</strong>: em <strong>Configurações → Sobre o telefone</strong>,
+          toque 7 vezes em <strong>Número da versão</strong> (no Samsung: <strong>Configurações → Sobre o telefone → Informações do software → Número de compilação</strong>).</li>
+        <li>Em <strong>Configurações → Opções do desenvolvedor</strong>, ligue
+          <strong>Permitir apps de desenvolvedores não verificados</strong>.</li>
+        <li>Confirme que ninguém está pedindo para você fazer isso. O Android pergunta para evitar golpes.</li>
+        <li>Reinicie o celular e espere 24 horas.</li>
+        <li>Volte na mesma opção e escolha deixar ligado <strong>para sempre</strong>. Assim as próximas versões do Audial
+          instalam sem esperar de novo.</li>
+        <li>Abra o arquivo do Audial e, no aviso, toque em <strong>Instalar mesmo assim</strong>.</li>
+      </ol>
+      <p class="pequeno">Os nomes das opções podem mudar um pouco de um celular para outro.</p>
+    </details>
+
+    <details>
+      <summary>Samsung Galaxy</summary>
+      <p>
+        A Samsung tem o <strong>Bloqueador automático</strong>, que impede instalar apps de fora das lojas. Para instalar o
+        Audial:
+      </p>
+      <ol>
+        <li>Abra <strong>Configurações → Segurança e privacidade → Bloqueador automático</strong>.</li>
+        <li>Desligue o <strong>Bloqueador automático</strong>.</li>
+        <li>Siga o passo a passo de cima, conforme o aviso que aparecer.</li>
+      </ol>
+      <p class="pequeno">Depois de instalar, você pode ligar o Bloqueador automático de novo. O Audial continua funcionando.</p>
+    </details>
+
+    <details>
+      <summary>Xiaomi, Redmi e Poco</summary>
+      <ol>
+        <li>Ao abrir o arquivo do Audial, o celular pede para liberar o app que fez o download (navegador ou
+          <strong>Arquivos</strong>). Ligue <strong>Permitir desta fonte</strong>.</li>
+        <li>Se aparecer a <strong>verificação de segurança</strong> da Xiaomi, espere ela terminar e toque em
+          <strong>Instalar mesmo assim</strong> (ou <strong>Continuar</strong>).</li>
+        <li>Para a música não parar com a tela bloqueada: <strong>Configurações → Apps → Audial → Economia de bateria</strong>
+          e escolha <strong>Sem restrições</strong>.</li>
+      </ol>
+      <p class="pequeno">No caminho para as Opções do desenvolvedor, o nome é <strong>Versão do MIUI</strong> ou
+        <strong>Versão do HyperOS</strong>, em <strong>Sobre o telefone</strong>.</p>
+    </details>
+
+    <details>
+      <summary>Motorola</summary>
+      <p>
+        A Motorola usa o Android quase sem mudanças: o passo a passo de <strong>“Na maioria dos celulares”</strong> funciona
+        igual. Se pedir “desenvolvedor verificado”, siga a parte do Brasil.
+      </p>
+      <p class="pequeno">O <strong>Número da versão</strong> fica em <strong>Configurações → Sobre o telefone</strong>, bem no final.</p>
+    </details>
+
+    <details>
+      <summary>A música para sozinha com a tela bloqueada</summary>
+      <p>
+        Alguns celulares, principalmente Samsung, fecham apps em segundo plano para economizar bateria. Se a música parar
+        sozinha, abra <strong>Configurações → Apps → Audial → Bateria</strong> e escolha <strong>Sem restrições</strong>.
+      </p>
+    </details>
+
+    <h2>Atualizar</h2>
+    <p>
+      Baixe o APK novo aqui mesmo e instale por cima. <strong>Não precisa desinstalar</strong>: suas curtidas, playlists e
+      histórico continuam no celular.
+    </p>
+
+    <h2>Deu problema?</h2>
+    <ul>
+      <li><strong>“App não instalado”:</strong> você tem uma versão de teste antiga do Audial. Desinstale ela e instale de novo.</li>
+      <li><strong>“Erro ao analisar o pacote”:</strong> o download não terminou. Baixe de novo.</li>
+      <li><strong>O app abre mas não toca:</strong> confira a internet. Em <strong>Configurações do Audial</strong> tem um log que ajuda a achar o problema.</li>
+    </ul>
+  </main>
+</Pagina>
+
+<style is:global>
+  .android .kicker { display: inline-block; margin-bottom: 8px; }
+  .android .aviso {
+    margin: 24px 0;
+    padding: 16px 20px;
+    border-radius: 16px;
+    background: rgba(244, 63, 94, 0.08);
+    border: 1px solid rgba(244, 63, 94, 0.25);
+  }
+  .android .aviso p { margin: 6px 0 0; }
+  .android .baixar { margin: 28px 0 36px; }
+  .android .baixar .pequeno { margin: 12px 0 0; }
+  .android .baixar .pequeno.destaque { padding: 10px 14px; border-radius: 12px; background: rgba(244, 63, 94, 0.10); }
+  .android .dica {
+    margin: 0 0 28px;
+    padding: 16px 20px;
+    border-radius: 16px;
+    background: rgba(139, 92, 246, 0.10);
+    border: 1px solid rgba(139, 92, 246, 0.30);
+  }
+  .android .dica p { margin: 6px 0 4px; }
+  .android .buscas { margin: 4px 0 0; }
+  .android .buscas code {
+    padding: 2px 8px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.08);
+    font-size: 0.92em;
+  }
+  /* o .doc pinta e sublinha os links; o botão fica como os outros do site */
+  .android .baixar a.btn { color: #fff; text-decoration: none; }
+  .android details {
+    margin: 12px 0;
+    padding: 4px 20px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .android summary {
+    cursor: pointer;
+    padding: 14px 0;
+    font-weight: 600;
+    font-size: 1.05rem;
+  }
+  .android details[open] summary { margin-bottom: 4px; }
+  .android ol, .android ul { padding-left: 1.3em; }
+  .android li { margin: 8px 0; }
+  .android .pequeno { opacity: 0.7; font-size: 0.9rem; }
+  .android .meu { display: grid; gap: 12px; margin: 16px 0 8px; }
+  .android .meu label { display: grid; gap: 6px; font-weight: 600; }
+  .android .meu input, .android .meu select {
+    font: inherit;
+    font-weight: 400;
+    color: inherit;
+    padding: 12px 16px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.05);
+  }
+  .android .meu select option { color: #111; }
+  .android .meu input:focus, .android .meu select:focus { outline: 2px solid rgba(244, 63, 94, 0.6); outline-offset: 1px; }
+  .android .resultado {
+    margin: 16px 0 32px;
+    padding: 16px 20px;
+    border-radius: 16px;
+    background: rgba(244, 63, 94, 0.08);
+    border: 1px solid rgba(244, 63, 94, 0.3);
+  }
+  .android .resultado code { padding: 1px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.08); }
+</style>
+
+<script>
+  // Monta o passo a passo pelo modelo e pela versão do Android. No próprio celular, o Chrome e o Samsung Internet
+  // contam o modelo e a versão (User-Agent Client Hints); nos outros a pessoa escreve.
+  type Marca = {
+    nome: string;
+    acha: RegExp;
+    versao: string; // onde tocar 7 vezes
+    fonte?: string; // passo extra na hora de abrir o APK
+    bateria: string;
+    semGoogle?: boolean;
+  };
+
+  const MARCAS: Marca[] = [
+    {
+      nome: "Samsung",
+      acha: /samsung|galaxy|^sm-|\bsm-[a-z]\d/i,
+      versao: "<strong>Configurações → Sobre o telefone → Informações do software</strong> e toque 7 vezes em <strong>Número de compilação</strong>",
+      bateria: "<strong>Configurações → Apps → Audial → Bateria</strong> e escolha <strong>Sem restrições</strong>",
+    },
+    {
+      nome: "Xiaomi, Redmi ou Poco",
+      acha: /xiaomi|redmi|poco|\bmi \d|^\d{4,5}[a-z0-9]{3,6}$/i,
+      versao: "<strong>Configurações → Sobre o telefone</strong> e toque 7 vezes em <strong>Versão do MIUI</strong> ou <strong>Versão do HyperOS</strong>",
+      fonte: "Se aparecer a <strong>verificação de segurança</strong> da Xiaomi, espere terminar e toque em <strong>Instalar mesmo assim</strong> (ou <strong>Continuar</strong>).",
+      bateria: "<strong>Configurações → Apps → Audial → Economia de bateria</strong> e escolha <strong>Sem restrições</strong>. Ligue também <strong>Início automático</strong>, se aparecer",
+    },
+    {
+      nome: "Motorola",
+      acha: /motorola|\bmoto\b|moto ?[gegx]\d|edge \d/i,
+      versao: "<strong>Configurações → Sobre o telefone</strong> e toque 7 vezes em <strong>Número da versão</strong> (fica no final)",
+      bateria: "<strong>Configurações → Apps → Audial → Uso de bateria do app</strong> e escolha <strong>Sem restrições</strong>",
+    },
+    {
+      nome: "Realme, Oppo ou OnePlus",
+      acha: /realme|oppo|oneplus|\brmx\d|\bcph\d|\bnord\b/i,
+      versao: "<strong>Configurações → Sobre o dispositivo → Versão</strong> e toque 7 vezes em <strong>Número da versão</strong>",
+      fonte: "Se aparecer uma verificação de segurança, toque em <strong>Instalar mesmo assim</strong>. Em alguns modelos ela pede a senha da conta da marca: dá para pular em <strong>Instalar sem verificar</strong>, quando aparecer.",
+      bateria: "<strong>Configurações → Bateria → Mais configurações → Otimizar uso de bateria</strong>, ache o Audial e escolha <strong>Não otimizar</strong> (ou <strong>Permitir atividade em segundo plano</strong>)",
+    },
+    {
+      nome: "Vivo",
+      acha: /\bvivo\b|\bv\d{4}\b|\by\d{2}s?\b/i,
+      versao: "<strong>Configurações → Sistema → Sobre o telefone</strong> e toque 7 vezes em <strong>Versão do software</strong>",
+      bateria: "<strong>Configurações → Bateria → Consumo de energia em segundo plano</strong> e permita para o Audial",
+    },
+    {
+      nome: "Asus",
+      acha: /asus|zenfone|\brog\b/i,
+      versao: "<strong>Configurações → Sistema → Sobre o telefone → Informações do software</strong> e toque 7 vezes em <strong>Número da versão</strong>",
+      bateria: "<strong>Configurações → Apps → Audial → Bateria</strong> e escolha <strong>Sem restrições</strong>",
+    },
+    {
+      nome: "Infinix, Tecno ou Itel",
+      acha: /infinix|tecno|itel|\bx\d{3,4}[a-z]?\b|\bk[a-z]\d/i,
+      versao: "<strong>Configurações → Sobre o telefone</strong> e toque 7 vezes em <strong>Número da versão</strong>",
+      bateria: "<strong>Configurações → Bateria → Gerenciamento de apps</strong> e deixe o Audial <strong>sem restrições</strong>",
+    },
+    {
+      nome: "Huawei ou Honor",
+      acha: /huawei|honor|\bp\d{2}\b|\bmate\b|\bnova \d/i,
+      versao: "<strong>Configurações → Sobre o telefone</strong> e toque 7 vezes em <strong>Número da versão</strong>",
+      fonte: "Na verificação de segurança da Huawei, toque em <strong>Mais</strong> e depois em <strong>Instalar mesmo assim</strong>.",
+      bateria: "<strong>Configurações → Bateria → Inicialização de apps</strong>, desligue o automático do Audial e ligue as três opções (inclusive <strong>Executar em segundo plano</strong>)",
+      semGoogle: true,
+    },
+    {
+      nome: "Google Pixel",
+      acha: /pixel/i,
+      versao: "<strong>Configurações → Sobre o telefone</strong> e toque 7 vezes em <strong>Número da versão</strong>",
+      bateria: "<strong>Configurações → Apps → Audial → Uso de bateria do app</strong> e escolha <strong>Sem restrições</strong>",
+    },
+  ];
+
+  const GERAL: Marca = {
+    nome: "",
+    acha: /$^/,
+    versao: "<strong>Configurações → Sobre o telefone</strong> e toque 7 vezes em <strong>Número da versão</strong> (se não achar, digite <code>versão</code> na busca das Configurações)",
+    bateria: "<strong>Configurações → Apps → Audial → Bateria</strong> e escolha <strong>Sem restrições</strong> (ou digite <code>bateria</code> na busca das Configurações)",
+  };
+
+  const modelo = document.getElementById("modelo") as HTMLInputElement;
+  const versao = document.getElementById("versao") as HTMLSelectElement;
+  const passos = document.getElementById("passos")!;
+
+  function marcaDe(texto: string): Marca | undefined {
+    const t = texto.trim();
+    return t ? MARCAS.find((m) => m.acha.test(t)) : undefined;
+  }
+
+  function montar() {
+    const texto = modelo.value.trim();
+    const v = versao.value ? Number(versao.value) : undefined;
+    if (!texto && v === undefined) {
+      passos.innerHTML = "";
+      return;
+    }
+    const m = marcaDe(texto) ?? GERAL;
+    const quem = m.nome ? `${m.nome}${texto ? ` (${escapar(texto)})` : ""}` : texto ? escapar(texto) : "seu celular";
+    if (v !== undefined && v < 8) {
+      passos.innerHTML = `<div class="resultado"><strong>Que pena: o Audial precisa de Android 8 ou mais novo.</strong>
+        <p>O ${quem} com Android ${v} ou mais antigo não consegue instalar. Se tiver uma atualização do sistema disponível em
+        <strong>Configurações → Atualização de software</strong>, vale tentar.</p></div>`;
+      return;
+    }
+    const lista: string[] = [];
+    lista.push("Toque em <strong>Baixar o Audial (APK)</strong> lá em cima e espere terminar.");
+    if (m.nome === "Samsung" && (v === undefined || v >= 14)) {
+      lista.push(`Desligue o <strong>Bloqueador automático</strong>: <strong>Configurações → Segurança e privacidade → Bloqueador automático</strong>.${v === undefined ? " Se essa opção não existir no seu, pule este passo." : ""} Depois de instalar, pode ligar de novo.`);
+    }
+    lista.push("Abra o arquivo do Audial (<strong>Audial-arm64.apk</strong>, ou <strong>Audial-arm.apk</strong> na versão de 32 bits) pela notificação do download ou pelo app <strong>Arquivos</strong>.");
+    lista.push("Se aparecer “não pode instalar apps desconhecidos desta fonte”, toque em <strong>Configurações</strong>, ligue <strong>Permitir desta fonte</strong> e volte.");
+    if (m.fonte) lista.push(m.fonte);
+    lista.push(m.semGoogle
+      ? "Toque em <strong>Instalar</strong>."
+      : "Toque em <strong>Instalar</strong>. Se o Play Protect avisar, toque em <strong>Mais detalhes → Instalar mesmo assim</strong>.");
+    lista.push(`Para a música não parar com a tela bloqueada: ${m.bateria}.`);
+
+    let brasil = "";
+    if (!m.semGoogle) {
+      brasil = `<p><strong>Apareceu “desenvolvedor não verificado”?</strong> No Brasil o Android pede uma liberação a mais, uma vez só,
+        com 24 horas de espera (faça hoje, instale amanhã):</p>
+        <ol>
+          <li>Ligue as Opções do desenvolvedor: ${m.versao}.</li>
+          <li>Em <strong>Opções do desenvolvedor</strong>, ligue <strong>Permitir apps de desenvolvedores não verificados</strong> e confirme que ninguém pediu para você fazer isso.</li>
+          <li>Reinicie o celular e espere 24 horas.</li>
+          <li>Volte na opção, escolha <strong>para sempre</strong> e instale o arquivo do Audial tocando em <strong>Instalar mesmo assim</strong>.</li>
+        </ol>`;
+    }
+    const versaoTxt = v !== undefined ? ` com Android ${v}` : "";
+    passos.innerHTML = `<div class="resultado">
+      <strong>Passo a passo para ${quem}${versaoTxt}</strong>
+      ${m.nome ? "" : texto ? `<p class="pequeno">Não reconhecemos a marca, então este é o passo a passo geral. A busca das Configurações (lupa) ajuda a achar cada opção.</p>` : ""}
+      <ol>${lista.map((p) => `<li>${p}</li>`).join("")}</ol>
+      ${brasil}
+    </div>`;
+  }
+
+  function escapar(t: string) {
+    return t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+  }
+
+  // pouca memória costuma ser Android Go, que muitas vezes roda em 32 bits: aí o aviso da versão de 32 bits sobe de destaque
+  const memoria = (navigator as any).deviceMemory as number | undefined;
+  if (/Android/i.test(navigator.userAgent) && memoria !== undefined && memoria <= 2) {
+    document.getElementById("apk32")?.classList.add("destaque");
+  }
+
+  modelo.addEventListener("input", montar);
+  versao.addEventListener("change", montar);
+
+  // no próprio Android: modelo e versão pelo navegador (só preenche o que a pessoa ainda não escreveu)
+  const uad = (navigator as any).userAgentData;
+  if (uad?.platform === "Android" && typeof uad.getHighEntropyValues === "function") {
+    uad.getHighEntropyValues(["model", "platformVersion"]).then((d: { model?: string; platformVersion?: string }) => {
+      if (d.model && !modelo.value) modelo.value = d.model;
+      const major = parseInt(d.platformVersion ?? "", 10);
+      if (major && !versao.value) versao.value = String(Math.max(7, Math.min(17, major)));
+      montar();
+    }).catch(() => {});
+  } else {
+    const m = /Android (\d+)/.exec(navigator.userAgent);
+    if (m && !versao.value) {
+      versao.value = String(Math.max(7, Math.min(17, parseInt(m[1], 10))));
+      montar();
+    }
+  }
+</script>
