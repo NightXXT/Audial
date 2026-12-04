@@ -30,7 +30,7 @@ const CODIGO_URL = "https://github.com/NightXXT/Audial";
     </div>
 
     <div class="baixar">
-      <a class="btn btn-primary btn-lg" href={APK_URL}>Baixar o Audial (APK)</a>
+      <a class="btn btn-primary btn-lg" id="baixar-apk" href={APK_URL} data-apk32={APK_32_URL} data-apk64={APK_URL}>Baixar o Audial (APK)</a>
       <p class="pequeno" id="apk32">
         Celular antigo ou bem simples (Android Go, 2 GB de memória ou menos)? Se o Android disser que o app
         <strong>não é compatível</strong> ou der <strong>erro ao analisar o pacote</strong>, baixe a
@@ -386,10 +386,24 @@ const CODIGO_URL = "https://github.com/NightXXT/Audial";
     return t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
   }
 
-  // pouca memória costuma ser Android Go, que muitas vezes roda em 32 bits: aí o aviso da versão de 32 bits sobe de destaque
+  // Celular de 32 bits: o botão principal já baixa o Audial-arm.apk (o de 64 bits nem instala nele).
+  // Sinais: o navigator.platform do Android diz "armv7l"/"armv8l" quando o sistema é de 32 bits, e pouca memória
+  // (2 GB ou menos) costuma ser Android Go, quase sempre de 32 bits (ex.: Moto E6 Play). O APK de 32 bits também roda
+  // na maioria dos celulares de 64 bits; os que só aceitam 64 bits são os topo de linha recentes, com bem mais memória.
+  const android = /Android/i.test(navigator.userAgent);
   const memoria = (navigator as any).deviceMemory as number | undefined;
-  if (/Android/i.test(navigator.userAgent) && memoria !== undefined && memoria <= 2) {
-    document.getElementById("apk32")?.classList.add("destaque");
+  const plataforma = navigator.platform ?? "";
+  const sistema32 = /armv7|armv8l/i.test(plataforma) && !/aarch64|arm64/i.test(plataforma);
+  if (android && (sistema32 || (memoria !== undefined && memoria <= 2))) {
+    const botao = document.getElementById("baixar-apk") as HTMLAnchorElement | null;
+    const aviso = document.getElementById("apk32");
+    if (botao && aviso) {
+      botao.href = botao.dataset.apk32!;
+      botao.textContent = "Baixar o Audial (APK de 32 bits)";
+      aviso.innerHTML = `Escolhemos a versão de <strong>32 bits</strong>, que é a que funciona no seu celular. Se mesmo assim
+        não instalar, tente a <a href="${botao.dataset.apk64}">versão de 64 bits</a>.`;
+      aviso.classList.add("destaque");
+    }
   }
 
   modelo.addEventListener("input", montar);
