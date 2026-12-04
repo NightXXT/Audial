@@ -32,8 +32,8 @@
     <!-- o código vai dentro do APK também no Debug: sem isso (o "fast deployment" do .NET) o app só abre se for
          instalado pelo adb, e um APK copiado para o celular fecha na hora -->
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
-    <!-- celulares de hoje (arm64) e o emulador (x64): APK menor que com as 4 arquiteturas -->
-    <RuntimeIdentifiers Condition="'$(AudialPreview)' != 'true'">android-arm64;android-x64</RuntimeIdentifiers>
+    <!-- celulares de hoje (arm64), os antigos com sistema de 32 bits (arm, muitos Android 9 e 10 baratos) e o emulador (x64) -->
+    <RuntimeIdentifiers Condition="'$(AudialPreview)' != 'true'">android-arm64;android-arm;android-x64</RuntimeIdentifiers>
 
     <!-- HttpClient gerenciado (SocketsHttpHandler) em vez do AndroidMessageHandler: o handler do Android lê a resposta
          com E/S bloqueante do Java na thread que continua o await, e na thread principal isso dá
