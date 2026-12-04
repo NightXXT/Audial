@@ -7,6 +7,8 @@ public partial class App : Application
 {
 	public App()
 	{
+		// texto em Roboto, como no Android
+		Uno.UI.FeatureConfiguration.Font.DefaultTextFontFamily = "ms-appx:///Uno.Fonts.Roboto/Fonts/Roboto.ttf";
 		InitializeComponent();
 		// um erro numa tela não derruba o app: vai para o logcat (e a tela segue)
 		UnhandledException += (_, e) =>
@@ -30,6 +32,7 @@ public partial class App : Application
 		// a Activity pode ser recriada com o app vivo (a música segue no serviço): as peças são feitas uma vez só
 		Services ??= AudialServices.Build(new UiDispatcher(DispatcherQueue.GetForCurrentThread()));
 		MainWindow = new Window { Title = "Audial" };
+		Theme.Apply();
 #if !__ANDROID__
 		// prévia no Windows: janela do tamanho de um celular; --shots começa do zero e tira as fotos
 		MainWindow.AppWindow.Resize(new Windows.Graphics.SizeInt32(412, 915));

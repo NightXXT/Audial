@@ -11,23 +11,25 @@ public abstract class Sheet : UserControl
 {
 	protected readonly StackPanel Items = new() { Spacing = 2 };
 
+	private readonly Border _dim;
+
+	private readonly Border _panel;
+
 	protected Sheet()
 	{
 		var root = new Grid();
-		var dim = new Border { Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x99, 0, 0, 0)) };
+		var dim = _dim = new Border { Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x99, 0, 0, 0)) };
 		dim.Tapped += (_, _) => Close();
 		root.Children.Add(dim);
-		var panel = new Border
+		var panel = _panel = new Border
 		{
 			VerticalAlignment = VerticalAlignment.Bottom,
-			Background = Ui.Brush("SurfaceBrush"),
-			BorderBrush = Ui.Brush("StrokeBrush"),
-			BorderThickness = new Thickness(0, 1, 0, 0),
-			CornerRadius = new CornerRadius(24, 24, 0, 0),
+			Background = Ui.Brush("ContainerLowBrush"),
+			CornerRadius = new CornerRadius(28, 28, 0, 0),
 			Padding = new Thickness(8, 8, 8, 16),
 		};
 		var stack = new StackPanel { Spacing = 8 };
-		stack.Children.Add(new Border { Width = 36, Height = 4, CornerRadius = new CornerRadius(2), Background = Ui.Brush("TextMutedBrush"), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 8) });
+		stack.Children.Add(new Border { Width = 32, Height = 4, CornerRadius = new CornerRadius(2), Background = Ui.Brush("TextSecondaryBrush"), Opacity = 0.4, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 8) });
 		stack.Children.Add(Items);
 		panel.Child = new ScrollViewer { Content = stack, MaxHeight = 640 };
 		root.Children.Add(panel);
@@ -36,6 +38,19 @@ public abstract class Sheet : UserControl
 
 	protected void Close() => MainPage.Current.CloseFull();
 
+	/// <summary>Fundo escurece e a folha sobe com desaceleração enfática.</summary>
+	public void AnimateIn()
+	{
+		Motion.FadeIn(_dim, 300);
+		Motion.EnterFromBottom(_panel, 420);
+	}
+
+	public void AnimateOut(Action done)
+	{
+		Motion.FadeOut(_dim, () => { }, 220);
+		Motion.ExitToBottom(_panel, 500, done);
+	}
+
 	protected void Option(string glyph, string text, Action onTap, string brush = "TextPrimaryBrush")
 	{
 		var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Padding = new Thickness(16, 0, 16, 0) };
@@ -43,7 +58,7 @@ public abstract class Sheet : UserControl
 		row.Children.Add(Ui.Text(text, "Title", brush));
 		Button button = Ui.Tap(row, onTap);
 		button.MinHeight = 52;
-		button.CornerRadius = new CornerRadius(12);
+		button.CornerRadius = new CornerRadius(16);
 		Items.Children.Add(button);
 	}
 
@@ -52,7 +67,7 @@ public abstract class Sheet : UserControl
 		var head = new Grid { ColumnSpacing = 12, Padding = new Thickness(12, 0, 12, 12) };
 		head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 		head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-		head.Children.Add(Ui.Cover(artwork, 56, 10));
+		head.Children.Add(Ui.Cover(artwork, 56, 16));
 		var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
 		text.Children.Add(Ui.Text(title, "Title"));
 		text.Children.Add(Ui.Text(subtitle, "BodySm"));

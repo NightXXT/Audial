@@ -29,16 +29,18 @@ public sealed partial class MainPage : Page
 
 	private readonly StackPanel[] _tabButtons = new StackPanel[3];
 
+	private readonly Border[] _tabPills = new Border[3];
+
 	private readonly List<FrameworkElement> _stack = new();
 
 	private readonly List<FrameworkElement> _fullStack = new();
 
-	private readonly Border _errorBar = new() { Visibility = Visibility.Collapsed, Padding = new Thickness(16, 10, 16, 10), Margin = new Thickness(8, 0, 8, 6), CornerRadius = new CornerRadius(12) };
+	private readonly Border _errorBar = new() { Visibility = Visibility.Collapsed, Padding = new Thickness(16, 12, 16, 12), Margin = new Thickness(12, 0, 12, 8), CornerRadius = new CornerRadius(16) };
 
-	private readonly TextBlock _errorText = Ui.Text("", "BodySm", "TextPrimaryBrush");
+	private readonly TextBlock _errorText = Ui.Text("", "BodySm", "OnErrorBrush");
 
 	// mini player
-	private readonly Grid _mini = new() { Height = 64, Margin = new Thickness(8, 0, 8, 6) };
+	private readonly Grid _mini = new() { Height = 68, Margin = new Thickness(12, 0, 12, 8) };
 
 	private readonly Border _miniArt = new();
 
@@ -46,7 +48,7 @@ public sealed partial class MainPage : Page
 
 	private readonly TextBlock _miniArtist = Ui.Text("", "BodySm");
 
-	private readonly FontIcon _miniPlay = Ui.Icon(Ui.Play, 20);
+	private readonly FontIcon _miniPlay = Ui.Icon(Ui.Play, 20, "WhiteBrush");
 
 	private readonly Border _miniFill = new() { Height = 2, HorizontalAlignment = HorizontalAlignment.Left, Background = Ui.Brush("ProgressBrush") };
 
@@ -145,21 +147,31 @@ public sealed partial class MainPage : Page
 		{
 			Pop();
 		}
+		bool changed = _tab != index;
 		_tab = index;
 		for (int i = 0; i < _tabs.Length; i++)
 		{
-			_tabs[i].Visibility = i == index ? Visibility.Visible : Visibility.Collapsed;
-			foreach (UIElement child in _tabButtons[i].Children)
+			bool on = i == index;
+			_tabs[i].Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+			// Material 3: pílula tonal atrás do ícone da aba ativa e rótulo mais forte
+			_tabPills[i].Background = Ui.Brush(on ? "SecondaryContainerBrush" : "TransparentBrush");
+			if (_tabPills[i].Child is FontIcon icon)
 			{
-				if (child is FontIcon icon)
-				{
-					icon.Foreground = Ui.Brush(i == index ? "AccentLightBrush" : "TextSecondaryBrush");
-				}
-				else if (child is TextBlock label)
-				{
-					label.Foreground = Ui.Brush(i == index ? "AccentLightBrush" : "TextSecondaryBrush");
-				}
+				icon.Foreground = Ui.Brush(on ? "OnSecondaryContainerBrush" : "TextSecondaryBrush");
 			}
+			if (_tabButtons[i].Children[1] is TextBlock label)
+			{
+				label.Foreground = Ui.Brush(on ? "TextPrimaryBrush" : "TextSecondaryBrush");
+				label.FontWeight = on ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
+				label.FontFamily = on ? new FontFamily("ms-appx:///Uno.Fonts.Roboto/Fonts/Roboto.ttf") : (FontFamily)Application.Current.Resources["RobotoMedium"];
+			}
+		}
+		if (changed)
+		{
+			// troca de aba: a tela aparece crescendo de leve e a pílula da aba ativa se abre a partir do ícone
+			Motion.FadeThrough(_tabs[index]);
+			Border pill = _tabPills[index];
+			Motion.Tween(32, 64, 450, w => pill.Width = Math.Max(0, w));
 		}
 		if (_tabs[index] is IShownView shown)
 		{
@@ -182,6 +194,7 @@ public sealed partial class MainPage : Page
 		host.Children.Add(view);
 		_stack.Add(host);
 		_body.Children.Add(host);
+		Motion.EnterFromRight(host);
 	}
 
 	public void Pop()
@@ -192,7 +205,8 @@ public sealed partial class MainPage : Page
 		}
 		FrameworkElement top = _stack[^1];
 		_stack.RemoveAt(_stack.Count - 1);
-		_body.Children.Remove(top);
+		top.IsHitTestVisible = false;
+		Motion.ExitToRight(top, () => _body.Children.Remove(top));
 	}
 
 	/// <summary>Tela cheia, por cima de tudo (Tocando agora, menu da música, boas-vindas).</summary>
@@ -200,6 +214,18 @@ public sealed partial class MainPage : Page
 	{
 		_fullStack.Add(view);
 		_full.Children.Add(view);
+		if (view is Sheet sheet)
+		{
+			sheet.AnimateIn();
+		}
+		else if (view is WelcomeView)
+		{
+			Motion.FadeIn(view, 400);
+		}
+		else
+		{
+			Motion.EnterFromBottom(view, Math.Max(400, _root.ActualHeight));
+		}
 	}
 
 	public void CloseFull()
@@ -210,8 +236,21 @@ public sealed partial class MainPage : Page
 		}
 		FrameworkElement top = _fullStack[^1];
 		_fullStack.RemoveAt(_fullStack.Count - 1);
-		_full.Children.Remove(top);
 		(top as IClosingView)?.OnClosed();
+		top.IsHitTestVisible = false;
+		Action remove = () => _full.Children.Remove(top);
+		if (top is Sheet sheet)
+		{
+			sheet.AnimateOut(remove);
+		}
+		else if (top is WelcomeView)
+		{
+			Motion.FadeOut(top, remove, 300);
+		}
+		else
+		{
+			Motion.ExitToBottom(top, Math.Max(400, _root.ActualHeight), remove);
+		}
 	}
 
 	public void OpenNowPlaying()
@@ -254,7 +293,11 @@ public sealed partial class MainPage : Page
 	{
 		YtMusic.App.App.Diagnose("Erro ao tocar: " + message);
 		_errorText.Text = "Não deu para tocar esta música. " + message;
-		_errorBar.Visibility = Visibility.Visible;
+		if (_errorBar.Visibility != Visibility.Visible)
+		{
+			_errorBar.Visibility = Visibility.Visible;
+			Motion.EnterFromBottom(_errorBar, 40);
+		}
 	}
 
 	private void BuildMiniPlayer()
@@ -262,10 +305,8 @@ public sealed partial class MainPage : Page
 		var card = new Grid
 		{
 			Background = Ui.Brush("RaisedBrush"),
-			BorderBrush = Ui.Brush("StrokeBrush"),
-			BorderThickness = new Thickness(1),
-			CornerRadius = new CornerRadius(16),
-			Padding = new Thickness(10, 0, 4, 0),
+			CornerRadius = new CornerRadius(24),
+			Padding = new Thickness(10, 0, 8, 0),
 			ColumnSpacing = 12,
 		};
 		card.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -279,15 +320,16 @@ public sealed partial class MainPage : Page
 		text.Children.Add(_miniArtist);
 		Grid.SetColumn(text, 1);
 		card.Children.Add(text);
-		Button play = Ui.IconButton(Ui.Play, () => _ = _playback.TogglePlayPauseAsync());
+		Button play = Ui.PlayButton(() => _ = _playback.TogglePlayPauseAsync(), 44);
 		play.Content = _miniPlay;
+		play.VerticalAlignment = VerticalAlignment.Center;
 		Grid.SetColumn(play, 2);
 		card.Children.Add(play);
 		Button next = Ui.IconButton(Ui.Next, () => _ = _playback.NextAsync());
 		Grid.SetColumn(next, 3);
 		card.Children.Add(next);
-		// progresso fininho rosa→roxo na borda de baixo
-		var track = new Grid { Height = 2, VerticalAlignment = VerticalAlignment.Bottom, Background = Ui.Brush("SelectedBrush") };
+		// progresso fininho na cor principal, na borda de baixo
+		var track = new Grid { Height = 3, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(14, 0, 18, 0), CornerRadius = new CornerRadius(1.5), Background = Ui.Brush("SelectedBrush") };
 		track.Children.Add(_miniFill);
 		track.SizeChanged += (_, _) => ShowProgress();
 		Grid.SetColumnSpan(track, 4);
@@ -319,12 +361,11 @@ public sealed partial class MainPage : Page
 
 	private FrameworkElement BuildTabBar()
 	{
+		// barra de navegação do Material 3: sem linha em cima, pílula atrás do ícone ativo
 		var bar = new Grid
 		{
-			Height = 64,
+			Height = 80,
 			Background = Ui.Brush("SurfaceBrush"),
-			BorderBrush = Ui.Brush("StrokeBrush"),
-			BorderThickness = new Thickness(0, 1, 0, 0),
 		};
 		string[] names = { "Início", "Buscar", "Biblioteca" };
 		string[] glyphs = { Ui.Home, Ui.Search, Ui.Library };
@@ -333,8 +374,10 @@ public sealed partial class MainPage : Page
 			int index = i;
 			bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 			var item = new StackPanel { Spacing = 4, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-			item.Children.Add(Ui.Icon(glyphs[i], 20, "TextSecondaryBrush"));
-			TextBlock label = Ui.Text(names[i], "LabelSm");
+			_tabPills[i] = new Border { Width = 64, Height = 32, CornerRadius = new CornerRadius(16), Child = Ui.Icon(glyphs[i], 22, "TextSecondaryBrush") };
+			item.Children.Add(_tabPills[i]);
+			TextBlock label = Ui.Text(names[i], "LabelMd", "TextSecondaryBrush");
+			label.FontSize = 12;
 			label.HorizontalAlignment = HorizontalAlignment.Center;
 			item.Children.Add(label);
 			_tabButtons[i] = item;
@@ -350,15 +393,24 @@ public sealed partial class MainPage : Page
 	private void ShowCurrent()
 	{
 		Track? track = _playback.CurrentTrack;
+		bool appearing = track != null && _mini.Visibility == Visibility.Collapsed;
 		_mini.Visibility = track == null ? Visibility.Collapsed : Visibility.Visible;
 		if (track == null)
 		{
 			return;
 		}
+		if (appearing)
+		{
+			Motion.EnterFromBottom(_mini, 80);
+		}
+		else
+		{
+			Motion.FadeIn(_miniArt, 300);
+		}
 		_errorBar.Visibility = Visibility.Collapsed;
 		_miniTitle.Text = track.Title;
 		_miniArtist.Text = track.Artist;
-		_miniArt.Child = Ui.Cover(track.ArtworkUrl, 44, 8);
+		_miniArt.Child = Ui.Cover(track.ArtworkUrl, 48, 14);
 		ShowProgress();
 	}
 

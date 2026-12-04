@@ -17,9 +17,9 @@ public sealed class SearchView : UserControl, IShownView
 	private static readonly (string Name, string Query, string Brush, string Text)[] Genres =
 	{
 		("MPB & Pop", "MPB", "AccentDarkBrush", "WhiteBrush"),
-		("Eletrônica", "música eletrônica", "VioletBrush", "CanvasBrush"),
-		("Lo-Fi & Foco", "lofi", "RaisedBrush", "TextPrimaryBrush"),
-		("Samba & Pagode", "pagode", "SelectedBrush", "TextPrimaryBrush"),
+		("Eletrônica", "música eletrônica", "VioletBrush", "OnTertiaryBrush"),
+		("Lo-Fi & Foco", "lofi", "PrimaryContainerBrush", "OnPrimaryContainerBrush"),
+		("Samba & Pagode", "pagode", "SecondaryContainerBrush", "OnSecondaryContainerBrush"),
 		("Sertanejo", "sertanejo", "RaisedBrush", "TextPrimaryBrush"),
 		("Funk", "funk", "SelectedBrush", "TextPrimaryBrush"),
 	};
@@ -31,10 +31,10 @@ public sealed class SearchView : UserControl, IShownView
 	private readonly TextBox _box = new()
 	{
 		PlaceholderText = "Músicas, artistas, álbuns ou link",
-		MinHeight = 48,
-		Padding = new Thickness(48, 12, 48, 12),
-		CornerRadius = new CornerRadius(24),
-		BorderThickness = new Thickness(1),
+		MinHeight = 56,
+		Padding = new Thickness(52, 16, 48, 16),
+		CornerRadius = new CornerRadius(28),
+		BorderThickness = new Thickness(0),
 		VerticalContentAlignment = VerticalAlignment.Center,
 	};
 
@@ -269,7 +269,16 @@ public sealed class SearchView : UserControl, IShownView
 		{
 			_body.Children.Add(Ui.Notice(Ui.Search, "Nada encontrado", string.IsNullOrEmpty(_vm.StateMessage) ? "Tente outro nome ou confira a escrita." : _vm.StateMessage));
 		}
+		// resultados novos entram em cascata (redesenhos do mesmo resultado não repetem a animação)
+		string shown = $"{_box.Text}|{_chip}|{_vm.Best?.Id}|{_vm.Tracks.Count}|{_vm.Playlists.Count}|{_vm.Channels.Count}";
+		if (shown != _shown)
+		{
+			_shown = shown;
+			Motion.Stagger(_body);
+		}
 	}
+
+	private string? _shown;
 
 	private void RenderChips()
 	{
@@ -319,7 +328,7 @@ public sealed class SearchView : UserControl, IShownView
 					CornerRadius = new CornerRadius(22),
 					Background = Ui.Brush("RaisedBrush"),
 					BorderBrush = Ui.Brush("StrokeBrush"),
-					BorderThickness = new Thickness(1),
+					BorderThickness = new Thickness(0),
 					HorizontalAlignment = HorizontalAlignment.Left,
 				});
 			}
@@ -341,10 +350,10 @@ public sealed class SearchView : UserControl, IShownView
 			{
 				Height = 96,
 				Padding = new Thickness(16),
-				CornerRadius = new CornerRadius(20),
+				CornerRadius = new CornerRadius(28),
 				Background = Ui.Brush(brush),
 				BorderBrush = Ui.Brush("StrokeBrush"),
-				BorderThickness = new Thickness(1),
+				BorderThickness = new Thickness(0),
 				Child = label,
 			};
 			Button button = Ui.Tap(tile, () => Search(query));

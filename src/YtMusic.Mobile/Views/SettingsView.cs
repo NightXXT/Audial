@@ -19,6 +19,7 @@ public sealed class SettingsView : UserControl
 
 		string version = typeof(SettingsView).Assembly.GetName().Version?.ToString(3) ?? "?";
 		page.Children.Add(Row(Ui.Headphones, "Sobre o Audial", $"Versão {version} (prévia para Android)"));
+		page.Children.Add(ColorsRow());
 		page.Children.Add(Row(Ui.Library, "Seus dados", "Curtidas, playlists e histórico ficam só neste aparelho."));
 
 		var logCard = new StackPanel { Spacing = 12 };
@@ -52,12 +53,47 @@ public sealed class SettingsView : UserControl
 		Content = layout;
 	}
 
+	/// <summary>Cores do papel de parede (Material You), com o interruptor do Material 3.</summary>
+	private static UIElement ColorsRow()
+	{
+		bool available = Platform.Theme.WallpaperAvailable;
+		Border card = Row(Ui.Settings, "Cores do papel de parede",
+			available ? "O app usa as cores do seu papel de parede, como o resto do Android." : "Seu Android não tem cores do papel de parede; o app fica no rosa do Audial.");
+		if (!available || card.Child is not Grid grid)
+		{
+			return card;
+		}
+		grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+		var thumb = new Border { CornerRadius = new CornerRadius(12), VerticalAlignment = VerticalAlignment.Center };
+		var track = new Border { Width = 52, Height = 32, CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(2), Child = thumb, VerticalAlignment = VerticalAlignment.Center };
+		void Show()
+		{
+			bool on = Platform.Theme.UseWallpaper;
+			track.Background = Ui.Brush(on ? "AccentBrush" : "SelectedBrush");
+			track.BorderBrush = Ui.Brush(on ? "AccentBrush" : "TextMutedBrush");
+			thumb.Width = thumb.Height = on ? 24 : 16;
+			thumb.CornerRadius = new CornerRadius(on ? 12 : 8);
+			thumb.Background = Ui.Brush(on ? "WhiteBrush" : "TextMutedBrush");
+			thumb.HorizontalAlignment = on ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+			thumb.Margin = new Thickness(on ? 0 : 6, 0, on ? 2 : 0, 0);
+		}
+		Show();
+		Grid.SetColumn(track, 2);
+		grid.Children.Add(track);
+		Button tap = Ui.Tap(card, () =>
+		{
+			Platform.Theme.UseWallpaper = !Platform.Theme.UseWallpaper;
+			Show();
+		});
+		return tap;
+	}
+
 	private static Border Row(string glyph, string title, string subtitle)
 	{
 		var grid = new Grid { ColumnSpacing = 16 };
 		grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 		grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-		grid.Children.Add(new Border { Width = 44, Height = 44, CornerRadius = new CornerRadius(22), Background = Ui.Brush("RaisedBrush"), Child = Ui.Icon(glyph, 20, "AccentLightBrush") });
+		grid.Children.Add(new Border { Width = 44, Height = 44, CornerRadius = new CornerRadius(16), Background = Ui.Brush("PrimaryContainerBrush"), Child = Ui.Icon(glyph, 20, "OnPrimaryContainerBrush") });
 		var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
 		text.Children.Add(Ui.Text(title, "Title"));
 		TextBlock sub = Ui.Text(subtitle, "BodySm");

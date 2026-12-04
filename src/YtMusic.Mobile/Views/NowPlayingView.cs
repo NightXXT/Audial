@@ -32,11 +32,17 @@ public sealed class NowPlayingView : UserControl, IClosingView
 
 	private readonly FontIcon _heart = Ui.Icon(Ui.Heart, 24, "TextSecondaryBrush");
 
-	private readonly Grid _bar = new() { Height = 28, Background = Ui.Brush("TransparentBrush") };
+	private readonly WaveBar _bar = new();
 
-	private readonly Border _fill = new() { Height = 6, CornerRadius = new CornerRadius(3), HorizontalAlignment = HorizontalAlignment.Left, Background = Ui.Brush("ProgressBrush") };
+	private Button? _play;
 
-	private readonly Border _thumb = new() { Width = 14, Height = 14, CornerRadius = new CornerRadius(7), Background = Ui.Brush("TextPrimaryBrush"), HorizontalAlignment = HorizontalAlignment.Left };
+	private Border? _cover;
+
+	private bool _wasPlaying = true;
+
+	private Button? _shuffle;
+
+	private Button? _repeat;
 
 	private readonly TextBlock _elapsed = Ui.Text("0:00", "Mono");
 
@@ -90,7 +96,7 @@ public sealed class NowPlayingView : UserControl, IClosingView
 		head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 		head.Children.Add(Ui.IconButton(Ui.ChevronDown, () => MainPage.Current.CloseFull(), 22));
 		var middle = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-		TextBlock caps = Ui.Section("Tocando da fila");
+		TextBlock caps = Ui.Text("Tocando da fila", "LabelSm");
 		caps.HorizontalAlignment = HorizontalAlignment.Center;
 		middle.Children.Add(caps);
 		_from.HorizontalAlignment = HorizontalAlignment.Center;
@@ -169,6 +175,7 @@ public sealed class NowPlayingView : UserControl, IClosingView
 			if (_playback.CurrentTrack is Track track)
 			{
 				_likes.Toggle(track);
+				Motion.Pop(_heart, _likes.Contains(track) ? 1.4 : 1.15);
 			}
 		});
 		like.Content = _heart;
@@ -178,12 +185,6 @@ public sealed class NowPlayingView : UserControl, IClosingView
 
 		// progresso (tocar ou arrastar para mudar a posição)
 		var progress = new StackPanel { Spacing = 4 };
-		var rail = new Border { Height = 6, CornerRadius = new CornerRadius(3), Background = Ui.Brush("SelectedBrush"), VerticalAlignment = VerticalAlignment.Center };
-		_fill.VerticalAlignment = VerticalAlignment.Center;
-		_thumb.VerticalAlignment = VerticalAlignment.Center;
-		_bar.Children.Add(rail);
-		_bar.Children.Add(_fill);
-		_bar.Children.Add(_thumb);
 		_bar.SizeChanged += (_, _) => ShowPosition();
 		_bar.PointerPressed += (_, e) =>
 		{
@@ -226,8 +227,12 @@ public sealed class NowPlayingView : UserControl, IClosingView
 		Button shuffle = Ui.IconButton(Ui.Shuffle, () => _playback.Shuffle = !_playback.Shuffle);
 		shuffle.Content = _shuffleIcon;
 		Button previous = Ui.IconButton(Ui.Previous, () => _ = _playback.PreviousAsync(), 28);
-		Button play = Ui.PlayButton(() => _ = _playback.TogglePlayPauseAsync(), 64, Ui.Pause);
+		// tocar/pausar largo: quadrado arredondado tocando, redondo na pausa (muda de forma como no Android)
+		Button play = Ui.PlayButton(() => _ = _playback.TogglePlayPauseAsync(), 72, Ui.Pause);
+		play.Width = 96;
 		play.Content = _playIcon;
+		_play = play;
+		_shuffle = shuffle;
 		Button next = Ui.IconButton(Ui.Next, () => _ = _playback.NextAsync(), 28);
 		Button repeat = Ui.IconButton(Ui.Repeat, () => _playback.Repeat = _playback.Repeat switch
 		{
@@ -236,6 +241,7 @@ public sealed class NowPlayingView : UserControl, IClosingView
 			_ => RepeatMode.Off,
 		});
 		repeat.Content = _repeatIcon;
+		_repeat = repeat;
 		Button[] buttons = { shuffle, previous, play, next, repeat };
 		for (int i = 0; i < buttons.Length; i++)
 		{
@@ -273,6 +279,7 @@ public sealed class NowPlayingView : UserControl, IClosingView
 	{
 		_mode = mode;
 		ShowStage();
+		Motion.FadeThrough(_stage);
 	}
 
 	private void ShowTrack()
@@ -304,20 +311,41 @@ public sealed class NowPlayingView : UserControl, IClosingView
 
 	private void ShowState(PlayerState state)
 	{
-		_playIcon.Glyph = state is PlayerState.Playing or PlayerState.Loading ? Ui.Pause : Ui.Play;
+		bool playing = state is PlayerState.Playing or PlayerState.Loading;
+		_playIcon.Glyph = playing ? Ui.Pause : Ui.Play;
+		_bar.Playing = state == PlayerState.Playing;
+		if (_play != null && playing != _wasPlaying)
+		{
+			// tocando: quadrado arredondado; pausado: redondo. A capa encolhe na pausa e volta com mola.
+			Button button = _play;
+			Motion.Tween(playing ? 36 : 20, playing ? 20 : 36, 500, r => button.CornerRadius = new CornerRadius(Math.Max(0, r)));
+			if (_cover != null)
+			{
+				Motion.ScaleTo(_cover, playing ? 1 : 0.86, 550, 0.5);
+			}
+		}
+		else if (_play != null)
+		{
+			_play.CornerRadius = new CornerRadius(playing ? 20 : 36);
+		}
+		_wasPlaying = playing;
 	}
 
 	private void ShowModes()
 	{
-		_shuffleIcon.Foreground = Ui.Brush(_playback.Shuffle ? "AccentLightBrush" : "TextSecondaryBrush");
 		_repeatIcon.Glyph = _playback.Repeat == RepeatMode.One ? Ui.RepeatOne : Ui.Repeat;
-		_repeatIcon.Foreground = Ui.Brush(_playback.Repeat == RepeatMode.Off ? "TextSecondaryBrush" : "AccentLightBrush");
+		if (_shuffle != null && _repeat != null)
+		{
+			Ui.Toggled(_shuffle, _shuffleIcon, _playback.Shuffle);
+			Ui.Toggled(_repeat, _repeatIcon, _playback.Repeat != RepeatMode.Off);
+		}
 	}
 
 	private void ShowStage()
 	{
 		RenderPills();
 		_stage.Children.Clear();
+		_cover = null;
 		_lineBlocks.Clear();
 		_currentLine = -1;
 		Track? track = _playback.CurrentTrack;
@@ -338,10 +366,17 @@ public sealed class NowPlayingView : UserControl, IClosingView
 		// capa quadrada com brilho, do maior tamanho que couber
 		var glow = new Border { Background = Ui.Glow(), IsHitTestVisible = false, Margin = new Thickness(-48) };
 		_stage.Children.Add(glow);
-		Border cover = Ui.Cover(track.ArtworkUrl, 300, 20);
+		Border cover = Ui.Cover(track.ArtworkUrl, 300, 32);
 		cover.HorizontalAlignment = HorizontalAlignment.Center;
 		cover.VerticalAlignment = VerticalAlignment.Center;
 		_stage.Children.Add(cover);
+		// capa nova entra crescendo; pausada, fica menor
+		_cover = cover;
+		bool playingNow = _playback.Player.State is PlayerState.Playing or PlayerState.Loading;
+		CompositeTransform t = Motion.Transform(cover);
+		t.ScaleX = t.ScaleY = 0.8;
+		Motion.ScaleTo(cover, playingNow ? 1 : 0.86, 600, 0.5);
+		Motion.FadeIn(cover, 300);
 		_stage.SizeChanged -= FitCover;
 		_stage.SizeChanged += FitCover;
 		FitCover(null, null);
@@ -475,9 +510,7 @@ public sealed class NowPlayingView : UserControl, IClosingView
 	{
 		double total = _playback.Player.Duration.TotalSeconds;
 		double fraction = _dragFraction ?? (total > 0 ? Math.Clamp(_playback.Player.Position.TotalSeconds / total, 0, 1) : 0);
-		double width = _bar.ActualWidth;
-		_fill.Width = Math.Max(0, width * fraction);
-		_thumb.Margin = new Thickness(Math.Max(0, width * fraction - 7), 0, 0, 0);
+		_bar.Fraction = fraction;
 		_elapsed.Text = Ui.Time(TimeSpan.FromSeconds(total * fraction));
 		_total.Text = Ui.Time(_playback.Player.Duration);
 		if (_playback.CurrentTrack is Track track && _streams.FormatOf(track.Id) is string format)

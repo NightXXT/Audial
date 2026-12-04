@@ -8,7 +8,7 @@
         <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
       </ResourceDictionary.MergedDictionaries>
 
-      <!-- Identidade do Stitch (celular): as mesmas cores do Windows/Linux -->
+      <!-- Valores iniciais (rosa do Audial); o Platform/Theme.cs troca pelas cores do Material You -->
       <Color x:Key="Canvas">#0D0E12</Color>
       <Color x:Key="Surface">#14161D</Color>
       <Color x:Key="Raised">#1E2029</Color>
@@ -31,6 +31,14 @@
       <SolidColorBrush x:Key="ErrorBarBrush" Color="#3A1520" />
       <SolidColorBrush x:Key="WhiteBrush" Color="#FFFFFF" />
       <SolidColorBrush x:Key="TransparentBrush" Color="Transparent" />
+      <!-- Papéis do Material 3 (as cores certas vêm do Platform/Theme.cs: papel de parede ou rosa do Audial) -->
+      <SolidColorBrush x:Key="ContainerLowBrush" Color="#22191B" />
+      <SolidColorBrush x:Key="PrimaryContainerBrush" Color="#8E0F35" />
+      <SolidColorBrush x:Key="OnPrimaryContainerBrush" Color="#FFD9DC" />
+      <SolidColorBrush x:Key="SecondaryContainerBrush" Color="#5C3F43" />
+      <SolidColorBrush x:Key="OnSecondaryContainerBrush" Color="#FFD9DC" />
+      <SolidColorBrush x:Key="OnTertiaryBrush" Color="#381E72" />
+      <SolidColorBrush x:Key="OnErrorBrush" Color="#FFDAD6" />
 
       <LinearGradientBrush x:Key="ProgressBrush" StartPoint="0,0" EndPoint="1,0">
         <GradientStop Color="#F43F5E" Offset="0" />
@@ -40,20 +48,20 @@
       <!-- Textos (Stitch: headline-lg 28/700, headline-md 22/700, title-md 16/600, body-md 14, body-sm 13,
            label-section 11/700 maiúsculas espaçadas, label-md 13/600, label-sm 11/500, mono-sm 12) -->
       <Style x:Key="Headline" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="28" />
-        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="FontSize" Value="32" />
+        <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
       </Style>
       <Style x:Key="HeadlineMd" TargetType="TextBlock">
         <Setter Property="FontSize" Value="22" />
-        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
       </Style>
       <Style x:Key="Title" TargetType="TextBlock">
         <Setter Property="FontSize" Value="16" />
-        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="FontFamily" Value="ms-appx:///Uno.Fonts.Roboto/Fonts/Roboto-Medium.ttf" />
         <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         <Setter Property="TextWrapping" Value="NoWrap" />
@@ -70,27 +78,30 @@
         <Setter Property="TextWrapping" Value="NoWrap" />
       </Style>
       <Style x:Key="Section" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="11" />
-        <Setter Property="FontWeight" Value="Bold" />
-        <Setter Property="CharacterSpacing" Value="120" />
-        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
-      </Style>
-      <Style x:Key="LabelMd" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="20" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
       </Style>
+      <Style x:Key="LabelMd" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontFamily" Value="ms-appx:///Uno.Fonts.Roboto/Fonts/Roboto-Medium.ttf" />
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      </Style>
       <Style x:Key="LabelSm" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="11" />
-        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontFamily" Value="ms-appx:///Uno.Fonts.Roboto/Fonts/Roboto-Medium.ttf" />
         <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
       </Style>
       <Style x:Key="Mono" TargetType="TextBlock">
         <Setter Property="FontSize" Value="12" />
-        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="FontFamily" Value="ms-appx:///Uno.Fonts.Roboto/Fonts/Roboto-Medium.ttf" />
         <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
       </Style>
+
+      <!-- Roboto Medium direto pelo arquivo: o Uno não acha o peso 500 pelo manifesto e caía na Open Sans -->
+      <FontFamily x:Key="RobotoMedium">ms-appx:///Uno.Fonts.Roboto/Fonts/Roboto-Medium.ttf</FontFamily>
 
       <!-- Botão sem moldura: só o conteúdo, que apaga um pouco ao tocar -->
       <Style x:Key="PlainButton" TargetType="Button">
@@ -119,7 +130,7 @@
                     <VisualState x:Name="PointerOver" />
                     <VisualState x:Name="Pressed">
                       <VisualState.Setters>
-                        <Setter Target="Presenter.Opacity" Value="0.6" />
+                        <Setter Target="Presenter.Opacity" Value="0.85" />
                       </VisualState.Setters>
                     </VisualState>
                     <VisualState x:Name="Disabled">

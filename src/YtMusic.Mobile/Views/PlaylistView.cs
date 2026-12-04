@@ -23,6 +23,8 @@ public sealed class PlaylistView : UserControl
 
 	private List<Track> _tracks = new();
 
+	private bool _entered;
+
 	public PlaylistView(PlaylistSummary summary, bool playNow = false, IReadOnlyList<Track>? tracks = null, string kind = "Playlist")
 	{
 		_playNow = playNow;
@@ -34,10 +36,14 @@ public sealed class PlaylistView : UserControl
 		cover.HorizontalAlignment = HorizontalAlignment.Center;
 		cover.VerticalAlignment = VerticalAlignment.Center;
 		top.Children.Add(cover);
+		// a capa chega crescendo com mola
+		Motion.Transform(cover).ScaleX = 0.85;
+		Motion.Transform(cover).ScaleY = 0.85;
+		cover.Loaded += (_, _) => Motion.ScaleTo(cover, 1, 600, 0.5);
 		page.Children.Add(top);
 
 		var info = new StackPanel { Spacing = 4 };
-		info.Children.Add(Ui.Text(kind.ToUpperInvariant(), "Section", "AccentLightBrush"));
+		info.Children.Add(Ui.Text(kind, "LabelMd", "AccentLightBrush"));
 		TextBlock title = Ui.Text(summary.Title, "Headline");
 		title.TextWrapping = TextWrapping.Wrap;
 		title.MaxLines = 2;
@@ -124,6 +130,11 @@ public sealed class PlaylistView : UserControl
 			int index = i;
 			Track track = _tracks[i];
 			_rows.Children.Add(Ui.TrackRow(track, () => _ = PlayAsync(index, false), () => MainPage.Current.ShowTrackMenu(track), track.Id == playing));
+		}
+		if (!_entered)
+		{
+			_entered = true;
+			Motion.Stagger(_rows);
 		}
 	}
 

@@ -48,8 +48,8 @@ public static class Ui
 		return block;
 	}
 
-	/// <summary>Rótulo de seção: MAIÚSCULAS pequenas e espaçadas.</summary>
-	public static TextBlock Section(string text) => Text(text.ToUpperInvariant(), "Section");
+	/// <summary>Título de seção (Material 3: frase normal, sem maiúsculas).</summary>
+	public static TextBlock Section(string text) => Text(text, "Section");
 
 	public static FontIcon Icon(string glyph, double size = 20, string brush = "TextPrimaryBrush")
 	{
@@ -94,9 +94,7 @@ public static class Ui
 			Width = size,
 			Height = size,
 			CornerRadius = new CornerRadius(radius),
-			Background = Brush("RaisedBrush"),
-			BorderBrush = Brush("StrokeBrush"),
-			BorderThickness = new Thickness(1),
+			Background = Brush("SelectedBrush"),
 			Child = grid,
 		};
 	}
@@ -124,9 +122,7 @@ public static class Ui
 		{
 			Width = size,
 			Height = size,
-			CornerRadius = new CornerRadius(12),
-			BorderBrush = Brush("StrokeBrush"),
-			BorderThickness = new Thickness(1),
+			CornerRadius = new CornerRadius(20),
 			Child = grid,
 		};
 	}
@@ -141,6 +137,7 @@ public static class Ui
 			HorizontalAlignment = HorizontalAlignment.Stretch,
 		};
 		button.Click += (_, _) => onTap();
+		Motion.Press(button, 0.97);
 		return button;
 	}
 
@@ -157,39 +154,47 @@ public static class Ui
 			Content = Icon(glyph, size, brush),
 		};
 		button.Click += (_, _) => onTap();
+		Motion.Press(button, 0.85);
 		return button;
 	}
 
-	/// <summary>Botão redondo rosa (tocar).</summary>
+	/// <summary>Botão de tocar do Material 3 Expressive: quadrado de cantos bem redondos, na cor principal.</summary>
 	public static Button PlayButton(Action onTap, double box = 48, string glyph = Play)
 	{
 		var button = IconButton(glyph, onTap, box * 0.4, "WhiteBrush", box);
 		button.Background = Brush("AccentDarkBrush");
+		button.CornerRadius = new CornerRadius(box * 0.3);
 		return button;
 	}
 
-	/// <summary>Pílula (chip ou botão de texto). Selecionada: rosa; senão: superfície elevada com borda.</summary>
+	/// <summary>Botão de ícone ligado/desligado (Material 3: fundo tonal quando ligado).</summary>
+	public static void Toggled(Button button, FontIcon icon, bool on)
+	{
+		button.Background = Brush(on ? "SecondaryContainerBrush" : "TransparentBrush");
+		icon.Foreground = Brush(on ? "OnSecondaryContainerBrush" : "TextSecondaryBrush");
+	}
+
+	/// <summary>Pílula (chip ou botão tonal). Selecionada: contêiner secundário; senão: superfície alta.</summary>
 	public static Button Pill(string text, Action onTap, bool selected = false, string? glyph = null)
 	{
 		var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
 		if (glyph != null)
 		{
-			content.Children.Add(Icon(glyph, 16, "AccentLightBrush"));
+			content.Children.Add(Icon(glyph, 18, selected ? "OnSecondaryContainerBrush" : "AccentLightBrush"));
 		}
-		content.Children.Add(Text(text, "LabelMd", selected ? "WhiteBrush" : "TextPrimaryBrush"));
+		content.Children.Add(Text(text, "LabelMd", selected ? "OnSecondaryContainerBrush" : "TextPrimaryBrush"));
 		var button = new Button
 		{
 			Style = (Style)Application.Current.Resources["PlainButton"],
 			MinHeight = 44,
-			Padding = new Thickness(16, 0, 16, 0),
+			Padding = new Thickness(18, 0, 18, 0),
 			CornerRadius = new CornerRadius(22),
-			Background = Brush(selected ? "AccentDarkBrush" : "RaisedBrush"),
-			BorderBrush = Brush("StrokeBrush"),
-			BorderThickness = new Thickness(selected ? 0 : 1),
+			Background = Brush(selected ? "SecondaryContainerBrush" : "RaisedBrush"),
 			Content = content,
 			HorizontalAlignment = HorizontalAlignment.Left,
 		};
 		button.Click += (_, _) => onTap();
+		Motion.Press(button, 0.92);
 		return button;
 	}
 
@@ -213,30 +218,30 @@ public static class Ui
 			Content = content,
 		};
 		button.Click += (_, _) => onTap();
+		Motion.Press(button, 0.95);
 		return button;
 	}
 
-	/// <summary>Cartão: superfície, borda clara e cantos de 20 px.</summary>
+	/// <summary>Cartão preenchido do Material 3: sem borda e cantos de 28 px.</summary>
 	public static Border Card(UIElement child, string background = "SurfaceBrush", double padding = 12)
 	{
 		return new Border
 		{
 			Background = Brush(background),
-			BorderBrush = Brush("StrokeBrush"),
-			BorderThickness = new Thickness(1),
-			CornerRadius = new CornerRadius(20),
+			CornerRadius = new CornerRadius(28),
 			Padding = new Thickness(padding),
 			Child = child,
 		};
 	}
 
-	/// <summary>Brilho rosa/roxo atrás de uma capa (nunca chapado).</summary>
+	/// <summary>Brilho suave nas cores do tema atrás de uma capa.</summary>
 	public static Brush Glow(double strength = 1)
 	{
+		Platform.Scheme s = Platform.Theme.Current;
 		var glow = new RadialGradientBrush();
-		glow.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb((byte)(0x57 * strength), 0xF4, 0x3F, 0x5E), Offset = 0 });
-		glow.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb((byte)(0x38 * strength), 0x8B, 0x5C, 0xF6), Offset = 0.45 });
-		glow.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(0, 0x0D, 0x0E, 0x12), Offset = 0.72 });
+		glow.GradientStops.Add(new GradientStop { Color = Platform.Scheme.Alpha(s.Primary, 0.30 * strength), Offset = 0 });
+		glow.GradientStops.Add(new GradientStop { Color = Platform.Scheme.Alpha(s.Tertiary, 0.16 * strength), Offset = 0.45 });
+		glow.GradientStops.Add(new GradientStop { Color = Platform.Scheme.Alpha(s.Surface, 0), Offset = 0.72 });
 		return glow;
 	}
 
@@ -261,7 +266,7 @@ public static class Ui
 		row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 		row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 		row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-		row.Children.Add(Cover(track.ArtworkUrl, 48, 8));
+		row.Children.Add(Cover(track.ArtworkUrl, 52, 14));
 		var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
 		info.Children.Add(Text(track.Title, "Title", current ? "AccentLightBrush" : null));
 		string sub = track.Duration is TimeSpan d && d > TimeSpan.Zero ? $"{track.Artist} • {Time(d)}" : track.Artist;
@@ -275,24 +280,24 @@ public static class Ui
 			row.Children.Add(more);
 		}
 		Button button = Tap(row, onTap);
-		button.CornerRadius = new CornerRadius(16);
+		button.CornerRadius = new CornerRadius(20);
 		if (current)
 		{
-			button.Background = Brush("SurfaceBrush");
+			button.Background = Brush("SecondaryContainerBrush");
 		}
 		return button;
 	}
 
-	/// <summary>Cartão quadrado de 144 px para as fileiras horizontais.</summary>
+	/// <summary>Capa de 148 px com título e subtítulo embaixo, para as fileiras horizontais.</summary>
 	public static Button SquareCard(string title, string subtitle, string? artwork, Action onTap)
 	{
-		var panel = new StackPanel { Spacing = 8, Width = 128 };
-		panel.Children.Add(Cover(artwork, 128, 14));
+		var panel = new StackPanel { Spacing = 8, Width = 148 };
+		panel.Children.Add(Cover(artwork, 148, 24));
 		var text = new StackPanel { Padding = new Thickness(4, 0, 4, 4) };
 		text.Children.Add(Text(title, "Title"));
 		text.Children.Add(Text(subtitle, "BodySm"));
 		panel.Children.Add(text);
-		Button button = Tap(Card(panel, padding: 8), onTap);
+		Button button = Tap(panel, onTap);
 		button.HorizontalAlignment = HorizontalAlignment.Left;
 		return button;
 	}
@@ -362,12 +367,12 @@ public static class Ui
 		var panel = new StackPanel { Spacing = 12, HorizontalAlignment = HorizontalAlignment.Center, Padding = new Thickness(24, 40, 24, 24) };
 		var circle = new Border
 		{
-			Width = 72,
-			Height = 72,
-			CornerRadius = new CornerRadius(36),
-			Background = Brush("RaisedBrush"),
+			Width = 80,
+			Height = 80,
+			CornerRadius = new CornerRadius(28),
+			Background = Brush("PrimaryContainerBrush"),
 			HorizontalAlignment = HorizontalAlignment.Center,
-			Child = Icon(glyph, 28, "AccentLightBrush"),
+			Child = Icon(glyph, 32, "OnPrimaryContainerBrush"),
 		};
 		panel.Children.Add(circle);
 		TextBlock head = Text(title, "Title");
@@ -390,7 +395,7 @@ public static class Ui
 	/// <summary>Cabeçalho de aba: título grande e, à direita, um botão opcional.</summary>
 	public static Grid Header(string title, UIElement? trailing = null)
 	{
-		var grid = new Grid { Padding = new Thickness(16, 8, 8, 12) };
+		var grid = new Grid { Padding = new Thickness(20, 16, 8, 16) };
 		grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 		grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 		TextBlock head = Text(title, "Headline");

@@ -94,6 +94,12 @@ public sealed class LibraryView : UserControl, IShownView
 
 	private void Render()
 	{
+		RenderBody();
+		Motion.Stagger(_body);
+	}
+
+	private void RenderBody()
+	{
 		_chips.Children.Clear();
 		foreach ((string key, string name) in new[] { ("playlists", "Playlists"), ("albums", "Álbuns"), ("artists", "Artistas"), ("liked", "Curtidas") })
 		{

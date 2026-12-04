@@ -63,6 +63,11 @@
     <PackageReference Include="Xamarin.AndroidX.Media3.Session" Version="1.11.1" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Roboto, a fonte do Android (o Uno usa Open Sans se nada for dito) -->
+    <PackageReference Include="Uno.Fonts.Roboto" Version="2.10.1" />
+  </ItemGroup>
+
   <!-- Código do app Windows que já é portátil: entra por link, sem cópia. -->
   <ItemGroup>
     <Compile Include="..\YtMusic.App\Platform\Audio\StreamResolver.cs" Link="Shared\StreamResolver.cs" />

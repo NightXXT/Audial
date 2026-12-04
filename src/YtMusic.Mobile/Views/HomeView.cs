@@ -172,7 +172,7 @@ public sealed class HomeView : UserControl, IShownView
 		var bones = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
 		for (int i = 0; i < 3; i++)
 		{
-			bones.Children.Add(Ui.Bone(144, 190, 20));
+			bones.Children.Add(Ui.Bone(148, 200, 24));
 		}
 		_forYou.Children.Add(bones);
 		try
@@ -192,8 +192,13 @@ public sealed class HomeView : UserControl, IShownView
 			return;
 		}
 		_forYou.Children.Add(Ui.Section("Feito pra você"));
-		_forYou.Children.Add(Ui.Row(_home.Take(12).Select(p => (UIElement)Ui.SquareCard(p.Title,
-			p.ItemCount is int n ? Ui.Songs(n) : "Mix e playlists", p.ArtworkUrl, () => MainPage.Current.Push(new PlaylistView(p))))));
+		ScrollViewer row = Ui.Row(_home.Take(12).Select(p => (UIElement)Ui.SquareCard(p.Title,
+			p.ItemCount is int n ? Ui.Songs(n) : "Mix e playlists", p.ArtworkUrl, () => MainPage.Current.Push(new PlaylistView(p)))));
+		_forYou.Children.Add(row);
+		if (row.Content is Panel cards)
+		{
+			Motion.Stagger(cards, 6);
+		}
 	}
 
 	private static StackPanel Section(string title, UIElement content)
