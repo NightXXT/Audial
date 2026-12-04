@@ -7,7 +7,8 @@ import { fileURLToPath } from "node:url";
 import { SITE, alternativo } from "./src/i18n.ts";
 
 // Páginas que existem mas não entram no sitemap (são links do app, das lives ou redirecionamentos).
-const foraDoSitemap = ["/baixar", "/en/download", "/juntar", "/como-pedir", "/contagem", "/overlay"];
+// /android: beta só para quem tiver o link (tem noindex); sai daqui quando for lançada de vez.
+const foraDoSitemap = ["/baixar", "/en/download", "/juntar", "/como-pedir", "/contagem", "/overlay", "/android"];
 
 // Links para fora do site abrem numa aba nova, como no resto do site. Os do Markdown (novidades, privacidade,
 // termos) não têm como dizer isso, então o build acrescenta target/rel depois de gerar o HTML.
