@@ -46,6 +46,16 @@ internal sealed class ExoPlayerBackend : Java.Lang.Object, AudialPlayer, IPlayer
 			.Build()!;
 		_exo.AddListener(this);
 		Current = this;
+		// app de volta na tela: mostra a posição na hora e volta a avisar
+		YtMusic.Mobile.Platform.Power.VisibleChanged += visible =>
+		{
+			if (visible && (_exo.IsPlaying || _state == PlayerState.Loading))
+			{
+				ReadTimes();
+				PositionChanged?.Invoke(this, EventArgs.Empty);
+				StartTicking();
+			}
+		};
 	}
 
 	/// <summary>O player vivo (o PlaybackService pega daqui para a MediaSession).</summary>
@@ -68,7 +78,18 @@ internal sealed class ExoPlayerBackend : Java.Lang.Object, AudialPlayer, IPlayer
 
 	private TimeSpan _duration;
 
-	public TimeSpan Position => _position;
+	public TimeSpan Position
+	{
+		get
+		{
+			// com o app escondido o tique para: na thread principal (botões da notificação) lê o valor de agora
+			if (Looper.MyLooper() == Looper.MainLooper)
+			{
+				ReadTimes();
+			}
+			return _position;
+		}
+	}
 
 	public TimeSpan Duration => _duration > TimeSpan.Zero ? _duration : _track?.Duration ?? TimeSpan.Zero;
 
@@ -238,7 +259,10 @@ internal sealed class ExoPlayerBackend : Java.Lang.Object, AudialPlayer, IPlayer
 		StateChanged?.Invoke(this, state);
 	}
 
-	/// <summary>Avisa a posição a cada meio segundo enquanto toca (a barra de progresso e a letra usam).</summary>
+	/// <summary>
+	/// Avisa a posição a cada meio segundo enquanto toca e o app está na tela (a barra de progresso e a letra usam).
+	/// Escondido, não avisa: ninguém está olhando, e acordar a CPU duas vezes por segundo gasta bateria à toa.
+	/// </summary>
 	private void StartTicking()
 	{
 		if (_ticking)
@@ -253,7 +277,7 @@ internal sealed class ExoPlayerBackend : Java.Lang.Object, AudialPlayer, IPlayer
 	{
 		ReadTimes();
 		PositionChanged?.Invoke(this, EventArgs.Empty);
-		if (_exo.IsPlaying || _state == PlayerState.Loading)
+		if ((_exo.IsPlaying || _state == PlayerState.Loading) && YtMusic.Mobile.Platform.Power.Visible)
 		{
 			_main.PostDelayed(OnTick, (long)Tick.TotalMilliseconds);
 		}

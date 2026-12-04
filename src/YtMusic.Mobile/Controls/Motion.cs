@@ -51,6 +51,12 @@ public static class Motion
 	/// <summary>Roda várias animações juntas: (alvo, propriedade, de, para).</summary>
 	public static Storyboard Play(int ms, EasingFunctionBase? ease, Action? done, int delay, params (DependencyObject Target, string Property, double? From, double To)[] parts)
 	{
+		if (YtMusic.Mobile.Platform.Power.ReduceMotion)
+		{
+			// "remover animações" do Android: tudo vai direto para o fim
+			ms = 0;
+			delay = 0;
+		}
 		var board = new Storyboard();
 		foreach ((DependencyObject target, string property, double? from, double to) in parts)
 		{
@@ -150,6 +156,11 @@ public static class Motion
 	/// <summary>Anima um valor qualquer (ex.: raio dos cantos ao trocar de forma), quadro a quadro.</summary>
 	public static void Tween(double from, double to, int ms, Action<double> apply, bool spring = true)
 	{
+		if (YtMusic.Mobile.Platform.Power.ReduceMotion)
+		{
+			apply(to);
+			return;
+		}
 		DispatcherQueueTimer timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
 		timer.Interval = TimeSpan.FromMilliseconds(16);
 		var started = DateTime.UtcNow;

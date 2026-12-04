@@ -77,11 +77,14 @@ public class MainActivity : Uno.UI.Runtime.Android.ApplicationActivity
 	protected override void OnStart()
 	{
 		base.OnStart();
+		YtMusic.Mobile.Platform.Power.SetVisible(true);
 		ConnectPlayback();
 	}
 
 	protected override void OnStop()
 	{
+		// tela apagada ou outro app na frente: para de redesenhar (veja Platform/Power.cs)
+		YtMusic.Mobile.Platform.Power.SetVisible(false);
 		if (_controller is Google.Common.Util.Concurrent.IListenableFuture future)
 		{
 			// mesmo que o MediaController.releaseFuture do Java: solta o controlador pronto ou cancela o que vinha

@@ -23,9 +23,8 @@ Abre uma janela do tamanho de um celular, sem som (`Platform/SilentPlayer.cs`), 
 salva as fotos (`Platforms/Desktop/Shots.cs`) e fecha. Sem `--shots`, a janela fica aberta para usar.
 
 ## Falta para a v1
-- Ícone e splash do Audial (estão os do modelo do Uno em `Assets/`); fonte Inter.
 - Ouvir junto no celular; Configurações de som e economia de dados.
-- APK de Release assinado com a chave do Audial e checagem de versão no GitHub Releases.
+- Checagem de versão nova no GitHub Releases (o app não vem da Play Store).
 
 ## Ferramentas (uma vez por máquina)
 - SDK .NET 10 (nesta máquina: `%LOCALAPPDATA%\Microsoft\dotnet10\dotnet.exe`) com `dotnet workload install android`.
@@ -46,3 +45,19 @@ Para instalar num celular com depuração USB: `adb install -r bin\Debug\net10.0
 (`adb` fica em `%LOCALAPPDATA%\Android\Sdk\platform-tools`).
 
 Log do app: `adb logcat -s Audial`.
+
+## APK de lançamento
+    powershell -ExecutionPolicy Bypass -File publicar-android.ps1
+
+Pergunta a senha da chave e gera, em `lancamento\`, um APK por processador: `Audial-arm64.apk` (celulares de hoje)
+e `Audial-arm.apk` (os antigos de 32 bits). Na primeira vez, se a chave não existir, o script oferece criar com o keytool.
+
+A chave fica em `Documentos\Audial-backupsssinaturaudial-android.keystore` (alias `audial`) e a senha só com você:
+o csproj lê a senha da variável `AUDIAL_KEY_PASS`, que o script preenche durante o build e apaga depois.
+Sem a chave ou sem a senha, o Release para com erro, para nunca sair um APK com a chave de teste.
+**Guarde uma cópia da chave e a senha:** o Android só instala uma atualização por cima se vier assinada com a mesma chave.
+
+## Bateria
+`Platform/Power.cs`: com a tela apagada ou o app no fundo, o player para de avisar a posição, a onda da barra para
+e nada se redesenha (a música segue tocando). Com "Remover animações" ligado no Android, as animações vão direto
+para o fim e a onda fica parada.

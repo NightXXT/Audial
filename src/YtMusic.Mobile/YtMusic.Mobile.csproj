@@ -44,6 +44,34 @@
     <LangVersion>latest</LangVersion>
   </PropertyGroup>
 
+  <!--
+    APK de lançamento (o que vai para o site). Gerado pelo publicar-android.ps1 desta pasta, que pede a senha da chave.
+    - um APK por processador (o script publica uma vez com -p:AudialAbi=android-arm64 e outra com android-arm;
+      -r não serve: passaria o RID para as bibliotecas, que fixam win-x64):
+      Audial-arm64.apk (celulares de hoje) e Audial-arm.apk (os antigos de 32 bits);
+      o x64 é só do emulador e fica de fora;
+    - assinado com a chave do Audial (Documentos\Audial-backups\assinatura\audial-android.keystore, alias audial).
+      A senha nunca fica no projeto: vem da variável AUDIAL_KEY_PASS, que o script preenche só durante o build.
+      Uma atualização só instala por cima se vier assinada com a MESMA chave: perder a chave = ninguém atualiza.
+  -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' and '$(AudialPreview)' != 'true'">
+    <AudialAbi Condition="'$(AudialAbi)' == ''">android-arm64;android-arm</AudialAbi>
+    <RuntimeIdentifiers>$(AudialAbi)</RuntimeIdentifiers>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <AudialKeyStore Condition="'$(AudialKeyStore)' == ''">$(USERPROFILE)\Documents\Audial-backups\assinatura\audial-android.keystore</AudialKeyStore>
+    <AndroidKeyStore>true</AndroidKeyStore>
+    <AndroidSigningKeyStore>$(AudialKeyStore)</AndroidSigningKeyStore>
+    <AndroidSigningKeyAlias>audial</AndroidSigningKeyAlias>
+    <AndroidSigningStorePass>env:AUDIAL_KEY_PASS</AndroidSigningStorePass>
+    <AndroidSigningKeyPass>env:AUDIAL_KEY_PASS</AndroidSigningKeyPass>
+  </PropertyGroup>
+
+  <!-- sem a chave, o Release pararia assinado com a chave de teste (e depois não daria para atualizar): melhor falhar -->
+  <Target Name="AudialCheckKeyStore" BeforeTargets="Build" Condition="'$(Configuration)' == 'Release' and '$(AudialPreview)' != 'true'">
+    <Error Condition="!Exists('$(AudialKeyStore)')" Text="Falta a chave de assinatura do Audial em $(AudialKeyStore). Crie com o keytool (veja README.md, 'APK de lançamento')." />
+    <Error Condition="'$(AUDIAL_KEY_PASS)' == ''" Text="Falta a senha da chave (variável AUDIAL_KEY_PASS). Rode pelo publicar-android.ps1, que pergunta a senha." />
+  </Target>
+
   <!-- Toolchain local desta máquina (sem PATH): pastas em %LOCALAPPDATA%. Quem já tem ANDROID_HOME/JAVA_HOME usa as próprias. -->
   <PropertyGroup Condition="'$(AndroidSdkDirectory)' == '' and '$(ANDROID_HOME)' == '' and Exists('$(LOCALAPPDATA)\Android\Sdk')">
     <AndroidSdkDirectory>$(LOCALAPPDATA)\Android\Sdk</AndroidSdkDirectory>

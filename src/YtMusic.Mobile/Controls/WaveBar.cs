@@ -1,5 +1,6 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Shapes;
+using YtMusic.Mobile.Platform;
 
 namespace YtMusic.Mobile.Controls;
 
@@ -53,8 +54,17 @@ public sealed class WaveBar : Grid
 		_timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
 		_timer.Interval = TimeSpan.FromMilliseconds(33);
 		_timer.Tick += (_, _) => Tick();
-		Loaded += (_, _) => _timer.Start();
-		Unloaded += (_, _) => _timer.Stop();
+		// só anda com o app na tela (tela apagada ou app no fundo: nada para redesenhar)
+		Loaded += (_, _) =>
+		{
+			Power.VisibleChanged += OnVisibleChanged;
+			OnVisibleChanged(Power.Visible);
+		};
+		Unloaded += (_, _) =>
+		{
+			Power.VisibleChanged -= OnVisibleChanged;
+			_timer.Stop();
+		};
 	}
 
 	/// <summary>Quanto já tocou (0 a 1).</summary>
@@ -72,7 +82,28 @@ public sealed class WaveBar : Grid
 	public bool Playing
 	{
 		get => _playing;
-		set => _playing = value;
+		set
+		{
+			_playing = value;
+			if (Power.ReduceMotion)
+			{
+				// "remover animações": a onda aparece parada (sem andar nem crescer)
+				_amplitude = value ? 3.5 : 0;
+				Draw();
+			}
+		}
+	}
+
+	private void OnVisibleChanged(bool visible)
+	{
+		if (visible && !Power.ReduceMotion)
+		{
+			_timer.Start();
+		}
+		else
+		{
+			_timer.Stop();
+		}
 	}
 
 	private void Tick()
