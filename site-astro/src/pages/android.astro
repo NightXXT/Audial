@@ -29,8 +29,22 @@ const CODIGO_URL = "https://github.com/NightXXT/Audial";
       <a class="btn btn-primary btn-lg" href={APK_URL}>Baixar o Audial (APK)</a>
     </p>
 
+    <div class="dica">
+      <strong>Dica que resolve quase sempre: use a busca das Configurações</strong>
+      <p>
+        Cada marca esconde as opções num lugar diferente. Em vez de procurar nos menus, abra as
+        <strong>Configurações</strong>, toque na <strong>lupa</strong> lá em cima e digite o nome da opção:
+      </p>
+      <ul class="buscas">
+        <li><code>desconhecidos</code>: para achar <strong>Instalar apps desconhecidos</strong></li>
+        <li><code>não verificados</code>: para achar <strong>Permitir apps de desenvolvedores não verificados</strong></li>
+        <li><code>bloqueador</code>: no Samsung, para achar o <strong>Bloqueador automático</strong></li>
+        <li><code>número da versão</code>: para ligar as <strong>Opções do desenvolvedor</strong> (toque 7 vezes nele)</li>
+      </ul>
+    </div>
+
     <h2>Qual é o seu caso?</h2>
-    <p>Veja abaixo o passo a passo. Se o seu celular for Samsung, faça também a parte da Samsung.</p>
+    <p>Veja abaixo o passo a passo. Se o seu celular for Samsung, Xiaomi ou Motorola, veja também a parte da sua marca.</p>
 
     <details open>
       <summary>Na maioria dos celulares</summary>
@@ -80,6 +94,29 @@ const CODIGO_URL = "https://github.com/NightXXT/Audial";
     </details>
 
     <details>
+      <summary>Xiaomi, Redmi e Poco</summary>
+      <ol>
+        <li>Ao abrir o <strong>Audial.apk</strong>, o celular pede para liberar o app que fez o download (navegador ou
+          <strong>Arquivos</strong>). Ligue <strong>Permitir desta fonte</strong>.</li>
+        <li>Se aparecer a <strong>verificação de segurança</strong> da Xiaomi, espere ela terminar e toque em
+          <strong>Instalar mesmo assim</strong> (ou <strong>Continuar</strong>).</li>
+        <li>Para a música não parar com a tela bloqueada: <strong>Configurações → Apps → Audial → Economia de bateria</strong>
+          e escolha <strong>Sem restrições</strong>.</li>
+      </ol>
+      <p class="pequeno">No caminho para as Opções do desenvolvedor, o nome é <strong>Versão do MIUI</strong> ou
+        <strong>Versão do HyperOS</strong>, em <strong>Sobre o telefone</strong>.</p>
+    </details>
+
+    <details>
+      <summary>Motorola</summary>
+      <p>
+        A Motorola usa o Android quase sem mudanças: o passo a passo de <strong>“Na maioria dos celulares”</strong> funciona
+        igual. Se pedir “desenvolvedor verificado”, siga a parte do Brasil.
+      </p>
+      <p class="pequeno">O <strong>Número da versão</strong> fica em <strong>Configurações → Sobre o telefone</strong>, bem no final.</p>
+    </details>
+
+    <details>
       <summary>A música para sozinha com a tela bloqueada</summary>
       <p>
         Alguns celulares, principalmente Samsung, fecham apps em segundo plano para economizar bateria. Se a música parar
@@ -113,6 +150,21 @@ const CODIGO_URL = "https://github.com/NightXXT/Audial";
   }
   .android .aviso p { margin: 6px 0 0; }
   .android .baixar { margin: 28px 0 36px; }
+  .android .dica {
+    margin: 0 0 28px;
+    padding: 16px 20px;
+    border-radius: 16px;
+    background: rgba(139, 92, 246, 0.10);
+    border: 1px solid rgba(139, 92, 246, 0.30);
+  }
+  .android .dica p { margin: 6px 0 4px; }
+  .android .buscas { margin: 4px 0 0; }
+  .android .buscas code {
+    padding: 2px 8px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.08);
+    font-size: 0.92em;
+  }
   /* o .doc pinta e sublinha os links; o botão fica como os outros do site */
   .android .baixar a.btn { color: #fff; text-decoration: none; }
   .android details {
