@@ -78,7 +78,7 @@ try {
 		Copy-Item $apk.FullName $target -Force
 
 		# assina de novo com a chave do Audial (o apksigner troca qualquer assinatura que já houver) e confere
-		& $java -jar $apksigner sign --ks $keyStore --ks-key-alias audial --ks-pass env:AUDIAL_KEY_PASS --key-pass env:AUDIAL_KEY_PASS --min-sdk-version 26 $target
+		& $java -jar $apksigner sign --ks $keyStore --ks-key-alias audial --ks-pass env:AUDIAL_KEY_PASS --key-pass env:AUDIAL_KEY_PASS --min-sdk-version 26 --v4-signing-enabled false $target
 		if ($LASTEXITCODE -ne 0) { throw "Não consegui assinar $target" }
 		$check = & $java -jar $apksigner verify --min-sdk-version 26 --print-certs $target 2>&1
 		$verified = $LASTEXITCODE -eq 0
