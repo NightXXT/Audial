@@ -141,7 +141,7 @@ const pt = {
     sub: "Não tem conta nem login: o que o Audial guarda fica só no seu PC.",
     link: "Ler a política de privacidade", href: "/privacidade",
   },
-  video: { h2: "O Audial em um minuto.", aria: "Assistir ao vídeo do Audial", botao: "Assistir · 0:57" },
+  video: { h2: "O Audial em um minuto e meio.", aria: "Assistir ao vídeo do Audial", botao: "Assistir · 1:29" },
   duvidas: {
     h2: "Antes de instalar.",
     itens: [
@@ -322,7 +322,7 @@ const en: Textos = {
     sub: "There's no account and no sign-in: whatever Audial saves stays on your PC.",
     link: "Read the privacy policy", href: "/en/privacy",
   },
-  video: { h2: "Audial in one minute.", aria: "Watch the Audial video (in Portuguese)", botao: "Watch · 0:57" },
+  video: { h2: "Audial in a minute and a half.", aria: "Watch the Audial video (in Portuguese)", botao: "Watch · 1:29" },
   duvidas: {
     h2: "Before you install.",
     itens: [
