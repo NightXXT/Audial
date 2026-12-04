@@ -21,7 +21,10 @@ const linksExternos = {
         if (!arq.endsWith(".html")) continue;
         const caminho = join(raiz, arq);
         const html = await readFile(caminho, "utf8");
-        const novo = html.replace(/<a href="(https?:\/\/[^"]+)">/g, '<a href="$1" target="_blank" rel="noopener">');
+        // menos os APKs: no Android, um download aberto numa aba nova vira uma aba em branco que fecha e o arquivo não
+        // aparece (aconteceu no Moto E6 Play); na mesma aba o download começa normal e a página continua ali
+        const novo = html.replace(/<a href="(https?:\/\/[^"]+)">/g, (tag, href) =>
+          /\.apk$/i.test(href) ? tag : `<a href="${href}" target="_blank" rel="noopener">`);
         if (novo !== html) await writeFile(caminho, novo);
       }
     },
