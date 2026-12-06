@@ -31,6 +31,8 @@ public sealed class CabinMode : IDisposable
 
 	private readonly GameRadioServer _radio;
 
+	private readonly WheelRumble _rumble;
+
 	private Timer? _timer;
 
 	private MemoryMappedFile? _map;
@@ -45,14 +47,17 @@ public sealed class CabinMode : IDisposable
 
 	private bool _wasQuiet;
 
+	private bool _rumbleOn;
+
 	private float _loggedBoost;
 
-	public CabinMode(AppSettings settings, PlaybackCoordinator playback, IUiDispatcher ui, GameRadioServer radio)
+	public CabinMode(AppSettings settings, PlaybackCoordinator playback, IUiDispatcher ui, GameRadioServer radio, WheelRumble rumble)
 	{
 		_settings = settings;
 		_playback = playback;
 		_ui = ui;
 		_radio = radio;
+		_rumble = rumble;
 	}
 
 	/// <summary>Plugin seen in the last couple of seconds.</summary>
@@ -167,6 +172,14 @@ public sealed class CabinMode : IDisposable
 			}
 		}
 		_wasQuiet = quiet;
+		// the bass in the wheel: only while the truck is live and the music plays (the wheel is let go otherwise)
+		bool rumble = _settings.WheelRumble && !quiet && state == PlayerState.Playing;
+		if (rumble != _rumbleOn)
+		{
+			_rumbleOn = rumble;
+			App.Diagnose("Cabin mode: wheel bass " + (rumble ? "on" : "off") + $" (option {_settings.WheelRumble}, paused {paused}, ignition {electric}, {state})");
+		}
+		_rumble.SetActive(rumble);
 		bool viaRadio = _radio.Listeners > 0;
 		// Road noise: up to +6 dB at 90 km/h and above, only on the Audial output (the game radio has its own volume).
 		float kmh = speed * 3.6f;
@@ -217,6 +230,7 @@ public sealed class CabinMode : IDisposable
 		_map = null;
 		AudioEngine.CabinGain = 1f;
 		AudioEngine.CabinSpeaker = null;
+		_rumble.SetActive(false);
 		_wePaused = false;
 		_wasQuiet = false;
 		if (Connected)
@@ -240,6 +254,7 @@ public sealed class CabinMode : IDisposable
 		_timer?.Dispose();
 		_timer = null;
 		Disconnect();
+		_rumble.Dispose();
 	}
 }
 

@@ -805,5 +805,8 @@
  "Escolha uma pasta para ver só as músicas dela": "Pick a folder to see only its songs",
  "Todas as pastas ({0})": "All folders ({0})",
  "{0}: soltas na pasta ({1})": "{0}: loose in the folder ({1})",
- "Tirar esta pasta (os arquivos continuam no PC)": "Remove this folder (the files stay on the PC)"
+ "Tirar esta pasta (os arquivos continuam no PC)": "Remove this folder (the files stay on the PC)",
+ "Grave no volante (volantes com force feedback, como o G27)": "Bass in the wheel (force-feedback wheels like the G27)",
+ "Força do tremor": "Shake strength",
+ "Como num caminhão de verdade com o som alto: o volante treme de leve com o grave e a batida da música. Só com o jogo rodando, a ignição ligada e a música tocando; o force feedback do jogo continua funcionando junto.": "Like a real truck with the stereo up: the wheel shakes lightly with the bass and the beat of the music. Only with the game running, the ignition on and music playing; the game's own force feedback keeps working too."
 }

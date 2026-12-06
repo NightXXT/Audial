@@ -723,6 +723,36 @@ public sealed class SettingsViewModel : ObservableObject
 		}
 	}
 
+	public bool WheelRumble
+	{
+		get => _settings.WheelRumble;
+		set
+		{
+			if (_settings.WheelRumble != value)
+			{
+				_settings.WheelRumble = value;
+				Save();
+				OnPropertyChanged("WheelRumble");
+			}
+		}
+	}
+
+	/// <summary>Strength of the bass shake on the wheel, in percent (10–100).</summary>
+	public double WheelRumbleStrength
+	{
+		get => Math.Round(_settings.WheelRumbleStrength * 100);
+		set
+		{
+			double v = double.IsNaN(value) ? 40 : Math.Clamp(value, 10, 100) / 100;
+			if (Math.Abs(_settings.WheelRumbleStrength - v) > 0.001)
+			{
+				_settings.WheelRumbleStrength = v;
+				Save();
+				OnPropertyChanged("WheelRumbleStrength");
+			}
+		}
+	}
+
 	public double GameRadioPort
 	{
 		get => _settings.GameRadioPort;

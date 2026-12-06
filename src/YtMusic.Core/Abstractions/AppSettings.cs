@@ -72,6 +72,12 @@ public sealed class AppSettings
 	/// <summary>Cabin speaker tone on the Audial sound while the truck is running (Modo Cabine).</summary>
 	public bool CabinSpeakerTone { get; set; }
 
+	/// <summary>Modo Cabine: the force-feedback wheel shakes lightly with the bass of the music, like a loud stereo in a real cab.</summary>
+	public bool WheelRumble { get; set; }
+
+	/// <summary>How strong that shake is, 0–1.</summary>
+	public double WheelRumbleStrength { get; set; } = 0.4;
+
 	/// <summary>Modo Cabine "inside the cab" (camera inside): cabin tone and speed compensation apply. Remembered.</summary>
 	public bool CabinInside { get; set; } = true;
 

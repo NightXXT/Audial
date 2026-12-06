@@ -285,6 +285,27 @@ internal static class AudioSmokeTest
 		}
 	}
 
+	/// <summary>`--rumble-test`: plays a song (muted in tests) so "Grave no volante" has music to follow while the truck game
+	/// runs; the wheel's strength is logged by WheelRumble. Logs "RUMBLE TEST playing" and, after the time, "RUMBLE TEST END".</summary>
+	public static async Task RunRumbleAsync(string query, int seconds)
+	{
+		PlayerViewModel vm = App.GetService<PlayerViewModel>();
+		try
+		{
+			Track[] tracks = (await App.GetService<ILibraryProvider>().SearchAsync(query, SearchKind.Tracks, CancellationToken.None)).Tracks.Take(5).ToArray();
+			await vm.Playback.PlayQueueAsync(tracks, 0);
+			await UntilAsync(() => vm.Playback.Player.State == PlayerState.Playing && vm.Playback.Player.Position.TotalSeconds > 1.0);
+			App.Diagnose($"RUMBLE TEST playing \"{tracks[0].Title}\"");
+			await Task.Delay(TimeSpan.FromSeconds(seconds));
+			await vm.Playback.Player.PauseAsync();
+			App.Diagnose("RUMBLE TEST END");
+		}
+		catch (Exception ex)
+		{
+			App.Diagnose("RUMBLE TEST FAIL " + ex.Message);
+		}
+	}
+
 	public static async Task RunAutomixAsync(string query)
 	{
 		PlayerViewModel vm = App.GetService<PlayerViewModel>();
