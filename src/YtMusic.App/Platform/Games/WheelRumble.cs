@@ -24,8 +24,6 @@ public sealed class WheelRumble : IDisposable
 
 	private const int MaxMagnitude = 6_000; // of 10 000: at 100 % strength still a rumble, never a jolt
 
-	private const double KickSeconds = 0.09; // each kick is a thump this long, fading fast (dry, like "tum")
-
 	private const double LeadSeconds = 0.035; // the wheel motor reacts about this late
 
 	[DllImport("winmm.dll")]
@@ -158,7 +156,7 @@ public sealed class WheelRumble : IDisposable
 		int sent = 0;
 		// a 4 ms loop needs the 1 ms timer while it runs (the default tick is 15.6 ms: thumps would land late and uneven)
 		timeBeginPeriod(1);
-		int peak = 0, updates = 0, kicks = 0, lastBeats = -1;
+		int peak = 0, updates = 0;
 		long statsAt = Environment.TickCount64;
 		try
 		{
@@ -170,17 +168,9 @@ public sealed class WheelRumble : IDisposable
 					// look a little ahead: the wheel's motor needs a moment to spin up, so the thump lands with the kick
 					double at = LiveMeter.Now + LeadSeconds;
 					MeterFrame f = meter.At(at);
-					// only the kick (the "tum"): a short, dry thump on each beat, a bit stronger when the bass is big
-					if (f.Beats != lastBeats)
-					{
-						kicks += lastBeats >= 0 && f.Beats > lastBeats ? f.Beats - lastBeats : 0;
-						lastBeats = f.Beats;
-					}
-					double since = at - f.LastBeat;
-					if (since >= 0 && since < KickSeconds)
-					{
-						level = (float)Math.Exp(-since / (KickSeconds / 2)) * (0.75f + 0.25f * f.Bass);
-					}
+					// like a DualSense: the wheel follows the shape of the deep bass itself (its attacks), so each kick is
+					// a thump that fades as the drum does, and nothing has to guess where the beat is
+					level = f.Haptic;
 				}
 				float strength = (float)Math.Clamp(_settings.WheelRumbleStrength, 0, 1);
 				int magnitude = (int)(level * strength * MaxMagnitude);
@@ -199,10 +189,9 @@ public sealed class WheelRumble : IDisposable
 				peak = Math.Max(peak, magnitude);
 				if (Environment.TickCount64 - statsAt >= 2000)
 				{
-					App.Diagnose($"Wheel rumble: {kicks} kicks, peak {peak * 100 / 10_000}% of the wheel's force, {updates} updates in 2 s");
+					App.Diagnose($"Wheel rumble: peak {peak * 100 / 10_000}% of the wheel's force, {updates} updates in 2 s");
 					peak = 0;
 					updates = 0;
-					kicks = 0;
 					statsAt = Environment.TickCount64;
 				}
 				Thread.Sleep(4);
