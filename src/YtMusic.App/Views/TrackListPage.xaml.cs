@@ -363,17 +363,28 @@ public sealed partial class TrackListPage : Page, IReloadablePage
 			chips.Add(chip);
 		}
 		FolderList.ItemsSource = chips;
+		DefaultFoldersHint.Visibility = library.UsesDefaultFolders || library.Folders.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+		DefaultFoldersHint.Text = library.Folders.Count == 0
+			? L.T("Nenhuma pasta escolhida. Adicione uma pasta com músicas.")
+			: L.T("Você ainda não escolheu pastas, então o Audial usa a pasta Música do Windows.");
 	}
 
-	private async void OnAddFolder(object sender, RoutedEventArgs e)
+	/// <summary>Windows' folder picker on the main window; null when the person cancels (or picks a folder with no path).</summary>
+	public static async Task<string?> PickFolderAsync()
 	{
 		Windows.Storage.Pickers.FolderPicker picker = new Windows.Storage.Pickers.FolderPicker { SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.MusicLibrary };
 		picker.FileTypeFilter.Add("*");
 		WinRT.Interop.InitializeWithWindow.Initialize(picker, ((App)Application.Current).MainWindowHandle);
 		Windows.Storage.StorageFolder? folder = await picker.PickSingleFolderAsync();
-		if (folder != null && !string.IsNullOrEmpty(folder.Path))
+		return folder != null && !string.IsNullOrEmpty(folder.Path) ? folder.Path : null;
+	}
+
+	private async void OnAddFolder(object sender, RoutedEventArgs e)
+	{
+		string? folder = await PickFolderAsync();
+		if (folder != null)
 		{
-			ViewModel.Computer.AddFolder(folder.Path);
+			ViewModel.Computer.AddFolder(folder);
 		}
 	}
 

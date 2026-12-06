@@ -79,6 +79,7 @@
                                             </ItemsPanelTemplate>
                                         </ItemsControl.ItemsPanel>
                                     </ItemsControl>
+                                    <TextBlock x:Name="DefaultFoldersHint" Visibility="Collapsed" Style="{StaticResource Text.Time}" TextWrapping="Wrap" />
                                     <TextBlock Text="{l:Tx T='Os arquivos tocam do seu PC e nunca são enviados: nem o arquivo, nem as tags, nem o caminho.'}" Style="{StaticResource Text.Time}" TextWrapping="Wrap" />
                                 </StackPanel>
                             </StackPanel>

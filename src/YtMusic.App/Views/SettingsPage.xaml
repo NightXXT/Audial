@@ -110,6 +110,26 @@
                     <TextBlock Text="{l:Tx T='A preferência fica salva, mas a integração atual não controla a qualidade do áudio, então ainda não reduz o consumo.'}" Style="{StaticResource Text.Secondary}" FontSize="13" TextWrapping="Wrap" TextTrimming="None" />
                 </StackPanel>
             </Border>
+            <Border x:Name="ComputerCard" Style="{StaticResource Card.Border}">
+                <StackPanel Spacing="12">
+                    <StackPanel Orientation="Horizontal" Spacing="14">
+                        <Border Width="40" Height="40" CornerRadius="12" Background="{StaticResource Brush.AccentSoft}"><FontIcon Glyph="&#xE7F4;" FontSize="20" Foreground="{StaticResource Brush.Rose}" /></Border>
+                        <TextBlock Text="{l:Tx T='Músicas do PC'}" Style="{StaticResource Text.Heading}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="{l:Tx T='As pastas de onde vêm as músicas da página Músicas do PC. Os arquivos tocam do seu PC e nunca são enviados.'}" Style="{StaticResource Text.Secondary}" FontSize="13" TextWrapping="Wrap" TextTrimming="None" />
+                    <StackPanel x:Name="ComputerFolderList" Spacing="8" />
+                    <TextBlock x:Name="ComputerFoldersHint" Style="{StaticResource Text.Secondary}" FontSize="13" TextWrapping="Wrap" TextTrimming="None" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Click="OnAddComputerFolder" Style="{StaticResource Button.Glass}" ToolTipService.ToolTip="{l:Tx T='Escolher uma pasta do PC com músicas'}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE8F4;" FontSize="14" />
+                                <TextBlock Text="{l:Tx T='Adicionar pasta'}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Click="OnOpenComputerMusic" Content="{l:Tx T='Abrir Músicas do PC'}" Style="{StaticResource Button.Glass}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
             <Border Style="{StaticResource Card.Border}">
                 <StackPanel Spacing="12">
                     <StackPanel Orientation="Horizontal" Spacing="14">

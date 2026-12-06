@@ -793,5 +793,12 @@
  "Mix de ": "Mix of ",
  "Montando o mix…": "Making the mix…",
  "Não deu pra montar o mix agora": "Couldn't make the mix right now",
- "Mix só para músicas do catálogo": "Mixes are only for catalog songs"
+ "Mix só para músicas do catálogo": "Mixes are only for catalog songs",
+ "Tirar": "Remove",
+ "Nenhuma pasta escolhida. Adicione uma pasta com músicas.": "No folder chosen. Add a folder with music.",
+ "Você ainda não escolheu pastas, então o Audial usa a pasta Música do Windows.": "You haven't chosen any folders yet, so Audial uses your Windows Music folder.",
+ "Lendo as pastas…": "Reading the folders…",
+ "{0} músicas nestas pastas.": "{0} songs in these folders.",
+ "As pastas de onde vêm as músicas da página Músicas do PC. Os arquivos tocam do seu PC e nunca são enviados.": "The folders the songs on the PC music page come from. The files play from your PC and are never uploaded.",
+ "Abrir Músicas do PC": "Open PC music"
 }

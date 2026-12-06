@@ -117,6 +117,7 @@ public sealed partial class SettingsPage : Page
 		// BuildProfile(); perfil fora desde o lançamento
 		BuildAppearance();
 		InitGames();
+		InitComputerFolders();
 	}
 
 	// ---------- Aparência: cor de destaque e fundo ----------

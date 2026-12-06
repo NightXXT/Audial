@@ -29,8 +29,22 @@ public sealed partial class MainWindow
 		string? shots = Environment.GetEnvironmentVariable("AUDIAL_SHOTS_DIR");
 		try
 		{
+			// 0. with no folder picked (a fresh data folder) the system's Music folder is listed; the test swaps it for its own
+			App.Diagnose($"LOCAL TEST default folders: {library.UsesDefaultFolders} [{string.Join(" | ", library.Folders)}]");
+			if (library.Folders.Count > 0)
+			{
+				Check(library.UsesDefaultFolders && library.Folders.SequenceEqual(YtMusic.Services.Library.LocalMusicLibrary.DefaultFolders(), StringComparer.OrdinalIgnoreCase), "a fresh library lists the Music folder");
+			}
+			foreach (string old in library.Folders.ToArray())
+			{
+				library.RemoveFolder(old);
+			}
+			Check(library.Folders.Count == 0, "taking the default folder out leaves no folder (and it stays out)");
+
 			// 1. the folder is read
 			library.AddFolder(folder);
+			Check(library.Folders.Count == 1 && !library.UsesDefaultFolders, "only the picked folder is listed");
+			App.Diagnose("LOCAL TEST picked folder: " + string.Join(" | ", library.Folders));
 			NavigateTo("pc");
 			await UntilAsync(() => !library.IsScanning && library.Tracks.Count >= 5, 60);
 			await Task.Delay(1500);
@@ -182,6 +196,12 @@ public sealed partial class MainWindow
 			library.AddFolder(folder);
 			await UntilAsync(() => !library.IsScanning && library.Tracks.Count == 5, 30);
 			App.Diagnose("LOCAL TEST remove and add folder OK");
+
+			// 11. the settings list the picked folder too
+			NavigateTo("settings");
+			await UntilAsync(() => ContentFrame.Content is Views.SettingsPage { ComputerFolderRows: 1 }, 10);
+			App.Diagnose("LOCAL TEST settings list the folder OK");
+			await ShotAsync(shots, "local-configuracoes");
 
 			await player.PauseAsync();
 			App.Diagnose("LOCAL TEST PASS");
