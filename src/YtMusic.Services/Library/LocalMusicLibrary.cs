@@ -608,6 +608,11 @@ public sealed class LocalMusicLibrary : ILocalMusicLibrary, IDisposable
 		try
 		{
 			Index? index = File.Exists(_indexPath) ? JsonSerializer.Deserialize<Index>(File.ReadAllText(_indexPath)) : null;
+			// an index from before 1.0.9 (Version 1) with no folder in it means nothing was picked: the defaults apply too
+			if (index != null && index.Version < 2 && !index.Folders.Any(f => !string.IsNullOrWhiteSpace(f)))
+			{
+				index.Configured = false;
+			}
 			if (index == null || !index.Configured)
 			{
 				_usingDefaults = true;

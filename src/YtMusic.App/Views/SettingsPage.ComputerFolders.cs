@@ -15,6 +15,9 @@ public sealed partial class SettingsPage
 	/// <summary>How many folder rows the card shows (for --local-music-test).</summary>
 	internal int ComputerFolderRows => ComputerFolderList.Children.Count;
 
+	/// <summary>Scrolls the "Músicas do PC" card into view (for the --local-music-test print).</summary>
+	internal void ShowComputerCard() => ComputerCard.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.1 });
+
 	private void InitComputerFolders()
 	{
 		ILocalMusicLibrary library = App.GetService<ILocalMusicLibrary>();

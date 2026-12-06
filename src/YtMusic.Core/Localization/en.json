@@ -800,5 +800,10 @@
  "Lendo as pastas…": "Reading the folders…",
  "{0} músicas nestas pastas.": "{0} songs in these folders.",
  "As pastas de onde vêm as músicas da página Músicas do PC. Os arquivos tocam do seu PC e nunca são enviados.": "The folders the songs on the PC music page come from. The files play from your PC and are never uploaded.",
- "Abrir Músicas do PC": "Open PC music"
+ "Abrir Músicas do PC": "Open PC music",
+ "Ver a pasta": "Show folder",
+ "Escolha uma pasta para ver só as músicas dela": "Pick a folder to see only its songs",
+ "Todas as pastas ({0})": "All folders ({0})",
+ "{0}: soltas na pasta ({1})": "{0}: loose in the folder ({1})",
+ "Tirar esta pasta (os arquivos continuam no PC)": "Remove this folder (the files stay on the PC)"
 }

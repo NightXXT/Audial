@@ -340,33 +340,109 @@ public sealed partial class TrackListPage : Page, IReloadablePage
 		ILocalMusicLibrary library = ViewModel.Computer;
 		ScanRing.IsActive = library.IsScanning;
 		RescanButton.IsEnabled = !library.IsScanning && library.Folders.Count > 0;
+		// the picked folders: only the small "x" takes one out (clicking the name used to take it out too, by surprise)
 		List<UIElement> chips = new List<UIElement>();
 		foreach (string folder in library.Folders)
 		{
 			string path = folder;
 			StackPanel content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0 };
-			content.Children.Add(new FontIcon { Glyph = "", FontSize = 12.0 });
-			content.Children.Add(new TextBlock { Text = System.IO.Path.GetFileName(path) is { Length: > 0 } name ? name : path, FontSize = 12.0, VerticalAlignment = VerticalAlignment.Center });
-			content.Children.Add(new FontIcon { Glyph = "", FontSize = 10.0, Margin = new Thickness(4.0, 0.0, 0.0, 0.0) });
-			Button chip = new Button
+			content.Children.Add(new FontIcon { Glyph = "", FontSize = 12.0, VerticalAlignment = VerticalAlignment.Center });
+			TextBlock name = new TextBlock { Text = System.IO.Path.GetFileName(path) is { Length: > 0 } n ? n : path, FontSize = 12.0, VerticalAlignment = VerticalAlignment.Center };
+			ToolTipService.SetToolTip(name, path);
+			content.Children.Add(name);
+			Button remove = new Button
 			{
-				Content = content,
-				Style = (Style)Application.Current.Resources["Button.Glass"],
-				Padding = new Thickness(10.0, 4.0, 10.0, 4.0)
+				Content = new FontIcon { Glyph = "", FontSize = 9.0 },
+				Padding = new Thickness(5.0),
+				MinWidth = 0.0,
+				MinHeight = 0.0,
+				Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
+				BorderThickness = new Thickness(0.0),
+				VerticalAlignment = VerticalAlignment.Center
 			};
-			ToolTipService.SetToolTip(chip, path + Environment.NewLine + L.T("Clique para tirar esta pasta (os arquivos continuam no PC)"));
-			AutomationProperties.SetName(chip, L.T("Tirar a pasta ") + path);
-			chip.Click += delegate
+			ToolTipService.SetToolTip(remove, L.T("Tirar esta pasta (os arquivos continuam no PC)"));
+			AutomationProperties.SetName(remove, L.T("Tirar a pasta ") + path);
+			remove.Click += delegate
 			{
 				library.RemoveFolder(path);
 			};
-			chips.Add(chip);
+			content.Children.Add(remove);
+			chips.Add(new Border
+			{
+				Child = content,
+				Padding = new Thickness(10.0, 2.0, 4.0, 2.0),
+				CornerRadius = new CornerRadius(14.0),
+				Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["Brush.AccentSoft"]
+			});
 		}
 		FolderList.ItemsSource = chips;
+		ShowFolderFilter();
 		DefaultFoldersHint.Visibility = library.UsesDefaultFolders || library.Folders.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 		DefaultFoldersHint.Text = library.Folders.Count == 0
 			? L.T("Nenhuma pasta escolhida. Adicione uma pasta com músicas.")
 			: L.T("Você ainda não escolheu pastas, então o Audial usa a pasta Música do Windows.");
+	}
+
+	private bool _fillingFilter;
+
+	/// <summary>How many places the folder selector offers besides "Todas as pastas" (for --local-music-test).</summary>
+	internal int FolderFilterPlaces => ViewModel.ComputerFolders.Count;
+
+	/// <summary>Picks a place in the folder selector by name, as a click would (for --local-music-test); null shows them all.</summary>
+	internal void PickFolderFilter(string? name)
+	{
+		object? item = FolderFilter.Items.FirstOrDefault(i => i is ComboBoxItem { Tag: TrackListViewModel.ComputerFolder f } && f.Name == name);
+		FolderFilter.SelectedItem = item ?? (FolderFilter.Items.Count > 0 ? FolderFilter.Items[0] : null);
+	}
+
+	// the folder selector: "Todas as pastas" or one folder at a time (each folder inside a picked one, and its loose files)
+	private void ShowFolderFilter()
+	{
+		IReadOnlyList<TrackListViewModel.ComputerFolder> places = ViewModel.ComputerFolders;
+		TrackListViewModel.ComputerFolder? selected = ViewModel.SelectedComputerFolder;
+		FolderFilterPanel.Visibility = places.Count > 1 || selected != null ? Visibility.Visible : Visibility.Collapsed;
+		KindLabel.Text = selected == null ? L.T("NO SEU PC") : L.T("NO SEU PC") + " · " + selected.Name.ToUpperInvariant();
+		_fillingFilter = true;
+		try
+		{
+			FolderFilter.Items.Clear();
+			ComboBoxItem all = new ComboBoxItem { Content = L.F("Todas as pastas ({0})", ViewModel.ComputerTotal) };
+			FolderFilter.Items.Add(all);
+			ComboBoxItem? pick = null;
+			foreach (TrackListViewModel.ComputerFolder place in places)
+			{
+				ComboBoxItem item = new ComboBoxItem
+				{
+					Content = place.DirectOnly && places.Count > 1
+						? L.F("{0}: soltas na pasta ({1})", place.Name, place.Count)
+						: $"{place.Name} ({place.Count})",
+					Tag = place
+				};
+				ToolTipService.SetToolTip(item, place.Path);
+				FolderFilter.Items.Add(item);
+				if (place == selected)
+				{
+					pick = item;
+				}
+			}
+			FolderFilter.SelectedItem = pick ?? all;
+		}
+		finally
+		{
+			_fillingFilter = false;
+		}
+	}
+
+	private void OnFolderFilterChanged(object sender, SelectionChangedEventArgs e)
+	{
+		if (_fillingFilter || FolderFilter.SelectedItem is not ComboBoxItem item)
+		{
+			return;
+		}
+		ViewModel.SelectComputerFolder(item.Tag as TrackListViewModel.ComputerFolder);
+		ShowFolderFilter();
+		_heroKey = null;
+		UpdateHero();
 	}
 
 	/// <summary>Windows' folder picker on the main window; null when the person cancels (or picks a folder with no path).</summary>
