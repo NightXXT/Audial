@@ -24,6 +24,16 @@ public sealed class WheelRumble : IDisposable
 
 	private const int MaxMagnitude = 6_000; // of 10 000: at 100 % strength still a rumble, never a jolt
 
+	private const double KickSeconds = 0.09; // each kick is a thump this long, fading fast (dry, like "tum")
+
+	private const double LeadSeconds = 0.035; // the wheel motor reacts about this late
+
+	[DllImport("winmm.dll")]
+	private static extern uint timeBeginPeriod(uint ms);
+
+	[DllImport("winmm.dll")]
+	private static extern uint timeEndPeriod(uint ms);
+
 	private readonly AppSettings _settings;
 
 	private readonly PlaybackCoordinator _playback;
@@ -144,31 +154,41 @@ public sealed class WheelRumble : IDisposable
 		};
 		using IDirectInputEffect effect = wheel.CreateEffect(EffectGuid.Sine, parameters);
 		effect.Start(1, EffectPlayFlags.None);
-		float level = 0;
+		float level;
 		int sent = 0;
-		int peak = 0, updates = 0;
+		// a 4 ms loop needs the 1 ms timer while it runs (the default tick is 15.6 ms: thumps would land late and uneven)
+		timeBeginPeriod(1);
+		int peak = 0, updates = 0, kicks = 0, lastBeats = -1;
 		long statsAt = Environment.TickCount64;
 		try
 		{
 			while (_active && !_disposed)
 			{
-				float target = 0;
+				level = 0;
 				if (meter != null && _playback.Player.State == PlayerState.Playing)
 				{
-					double now = LiveMeter.Now;
-					MeterFrame f = meter.At(now);
-					// the kick (beat pulse) gives the punch, the bass level the body under it
-					target = Math.Clamp(0.6f * f.PulseAt(now) + 0.45f * f.Bass * f.Bass, 0f, 1f);
+					// look a little ahead: the wheel's motor needs a moment to spin up, so the thump lands with the kick
+					double at = LiveMeter.Now + LeadSeconds;
+					MeterFrame f = meter.At(at);
+					// only the kick (the "tum"): a short, dry thump on each beat, a bit stronger when the bass is big
+					if (f.Beats != lastBeats)
+					{
+						kicks += lastBeats >= 0 && f.Beats > lastBeats ? f.Beats - lastBeats : 0;
+						lastBeats = f.Beats;
+					}
+					double since = at - f.LastBeat;
+					if (since >= 0 && since < KickSeconds)
+					{
+						level = (float)Math.Exp(-since / (KickSeconds / 2)) * (0.75f + 0.25f * f.Bass);
+					}
 				}
-				// quick to rise, a little slower to let go: like a cab panel that rings for a moment
-				level += (target - level) * (target > level ? 0.7f : 0.25f);
 				float strength = (float)Math.Clamp(_settings.WheelRumbleStrength, 0, 1);
 				int magnitude = (int)(level * strength * MaxMagnitude);
 				if (magnitude < 120)
 				{
 					magnitude = 0;
 				}
-				if (Math.Abs(magnitude - sent) >= 120 || (magnitude == 0 && sent != 0))
+				if (Math.Abs(magnitude - sent) >= 200 || (magnitude == 0 && sent != 0))
 				{
 					shake.Magnitude = magnitude;
 					parameters.Parameters = shake;
@@ -179,16 +199,18 @@ public sealed class WheelRumble : IDisposable
 				peak = Math.Max(peak, magnitude);
 				if (Environment.TickCount64 - statsAt >= 2000)
 				{
-					App.Diagnose($"Wheel rumble: peak {peak * 100 / 10_000}% of the wheel's force, {updates} updates in 2 s");
+					App.Diagnose($"Wheel rumble: {kicks} kicks, peak {peak * 100 / 10_000}% of the wheel's force, {updates} updates in 2 s");
 					peak = 0;
 					updates = 0;
+					kicks = 0;
 					statsAt = Environment.TickCount64;
 				}
-				Thread.Sleep(10);
+				Thread.Sleep(4);
 			}
 		}
 		finally
 		{
+			timeEndPeriod(1);
 			try
 			{
 				effect.Stop();
