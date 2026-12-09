@@ -808,5 +808,7 @@
  "Tirar esta pasta (os arquivos continuam no PC)": "Remove this folder (the files stay on the PC)",
  "Grave no volante (volantes com force feedback, como o G27)": "Bass in the wheel (force-feedback wheels like the G27)",
  "Força do tremor": "Shake strength",
+ "Atraso do rádio do jogo (segundos)": "Game radio delay (seconds)",
+ "Ouvindo pelo rádio do caminhão, o jogo toca a música alguns segundos depois do Audial. Enquanto o jogo está sintonizado no Audial, o volante espera esse tempo para tremer junto com o bumbo do rádio. Se o tranco vier antes do som, aumente; se vier depois, diminua.": "When you listen on the truck radio, the game plays the music a few seconds after Audial. While the game is tuned in to Audial, the wheel waits this long so it shakes with the kick on the radio. If the thump comes before the sound, raise it; if it comes after, lower it.",
  "Como num caminhão de verdade com o som alto: o volante treme de leve com o grave e a batida da música. Só com o jogo rodando, a ignição ligada e a música tocando; o force feedback do jogo continua funcionando junto.": "Like a real truck with the stereo up: the wheel shakes lightly with the bass and the beat of the music. Only with the game running, the ignition on and music playing; the game's own force feedback keeps working too."
 }

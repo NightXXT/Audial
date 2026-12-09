@@ -30,7 +30,7 @@ internal sealed class LiveMeter
 {
 	private const int Hop = 240; // 5 ms at 48 kHz
 
-	private const int Ring = 512;
+	private const int Ring = 2048; // ~10 s: the wheel can look back as far as the game radio lags
 
 	private readonly double _rate;
 

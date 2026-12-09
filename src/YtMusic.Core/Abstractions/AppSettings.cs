@@ -78,6 +78,10 @@ public sealed class AppSettings
 	/// <summary>How strong that shake is, 0–1.</summary>
 	public double WheelRumbleStrength { get; set; } = 0.4;
 
+	/// <summary>How late the game's own radio plays what Audial streams to it, in seconds: while the game is tuned in, the
+	/// shake waits this long so it lands on the beat heard on the radio.</summary>
+	public double WheelRumbleRadioDelay { get; set; } = 2.0;
+
 	/// <summary>Modo Cabine "inside the cab" (camera inside): cabin tone and speed compensation apply. Remembered.</summary>
 	public bool CabinInside { get; set; } = true;
 

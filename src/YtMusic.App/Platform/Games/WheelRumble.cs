@@ -36,6 +36,8 @@ public sealed class WheelRumble : IDisposable
 
 	private readonly PlaybackCoordinator _playback;
 
+	private readonly GameRadioServer _radio;
+
 	private readonly object _gate = new object();
 
 	private Thread? _thread;
@@ -44,10 +46,11 @@ public sealed class WheelRumble : IDisposable
 
 	private volatile bool _disposed;
 
-	public WheelRumble(AppSettings settings, PlaybackCoordinator playback)
+	public WheelRumble(AppSettings settings, PlaybackCoordinator playback, GameRadioServer radio)
 	{
 		_settings = settings;
 		_playback = playback;
+		_radio = radio;
 	}
 
 	/// <summary>Set by Modo Cabine ten times a second: true while the truck is live and the option is on.</summary>
@@ -158,15 +161,28 @@ public sealed class WheelRumble : IDisposable
 		timeBeginPeriod(1);
 		int peak = 0, updates = 0;
 		long statsAt = Environment.TickCount64;
+		bool onRadio = false;
+		long radioCheckedAt = 0;
 		try
 		{
 			while (_active && !_disposed)
 			{
 				level = 0;
+				if (Environment.TickCount64 - radioCheckedAt >= 500)
+				{
+					radioCheckedAt = Environment.TickCount64;
+					bool tuned = _radio.Listeners > 0;
+					if (tuned != onRadio)
+					{
+						App.Diagnose("Wheel rumble: " + (tuned ? $"game radio tuned in, waiting {_settings.WheelRumbleRadioDelay:0.0} s" : "game radio off, following Audial's own output"));
+					}
+					onRadio = tuned;
+				}
 				if (meter != null && _playback.Player.State == PlayerState.Playing)
 				{
 					// look a little ahead: the wheel's motor needs a moment to spin up, so the thump lands with the kick
-					double at = LiveMeter.Now + LeadSeconds;
+					// heard on the game's radio, the music comes out that much later than from Audial itself
+					double at = LiveMeter.Now + LeadSeconds - (onRadio ? Math.Clamp(_settings.WheelRumbleRadioDelay, 0, 8) : 0);
 					MeterFrame f = meter.At(at);
 					// like a DualSense: the wheel follows the shape of the deep bass itself (its attacks), so each kick is
 					// a thump that fades as the drum does, and nothing has to guess where the beat is
