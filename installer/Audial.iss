@@ -6,7 +6,7 @@
 ; Na release do GitHub vão os dois arquivos: AudialSetup.exe e AudialSetup.exe.sig.
 
 #define AppName "Audial"
-#define AppVersion "1.0.13"
+#define AppVersion "1.0.14"
 #define AppExe "YtMusicDesktop.exe"
 #define BuildDir "..\src\YtMusic.App\bin\x64\Release\net10.0-windows10.0.19041.0\win-x64\publish"
 
