@@ -43,7 +43,6 @@
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
     <!-- WASAPI output for Audial's own audio engine (Platform\Audio). MIT, see THIRD-PARTY\NAudio. -->
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
-    <PackageReference Include="Vortice.DirectInput" Version="3.6.2" />
   </ItemGroup>
   <!-- ETS2/ATS telemetry plugin (tools\truck-plugin\build.cmd), installed into the games from Settings > Jogos. -->
   <ItemGroup Condition="Exists('..\..\tools\truck-plugin\out\audial_truck.dll')">

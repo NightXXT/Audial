@@ -534,7 +534,6 @@ public partial class App : Application
 		});
 		services.AddSingleton<LiveOverlayService>();
 		services.AddSingleton<Platform.Games.GameRadioServer>();
-		services.AddSingleton<Platform.Games.WheelRumble>();
 		services.AddSingleton<Platform.Games.CabinMode>();
 		services.AddSingleton<Platform.Games.GameButtons>();
 		services.AddSingleton<PlaybackMemory>();

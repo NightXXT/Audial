@@ -377,11 +377,6 @@ public sealed partial class MainWindow : Window
 			{
 				await AudioSmokeTest.RunAsync();
 			}
-			if (Shell.IsPublicMusic && Environment.GetCommandLineArgs().Contains("--rumble-test") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")))
-			{
-				string? query = Environment.GetEnvironmentVariable("AUDIAL_RUMBLE_QUERY");
-				_ = AudioSmokeTest.RunRumbleAsync(string.IsNullOrWhiteSpace(query) ? "Alok" : query, 60);
-			}
 			if (Shell.IsPublicMusic && Environment.GetCommandLineArgs().Contains("--automix-test") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")))
 			{
 				string? query = Environment.GetEnvironmentVariable("AUDIAL_AUTOMIX_QUERY");
@@ -834,7 +829,7 @@ public sealed partial class MainWindow : Window
 		{
 			App.GetService<Platform.Games.GameRadioServer>().ApplySettings();
 		}
-		if (e.PropertyName == "CabinModeEnabled" || e.PropertyName == "CabinSpeakerTone" || e.PropertyName == "CabinInside" || e.PropertyName == "WheelRumble")
+		if (e.PropertyName == "CabinModeEnabled" || e.PropertyName == "CabinSpeakerTone" || e.PropertyName == "CabinInside")
 		{
 			App.GetService<Platform.Games.CabinMode>().ApplySettings();
 			App.GetService<Platform.Games.GameButtons>().ApplySettings();

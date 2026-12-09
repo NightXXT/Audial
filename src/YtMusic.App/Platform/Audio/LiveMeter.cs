@@ -7,10 +7,7 @@ namespace YtMusic.App.Platform.Audio;
 
 /// <summary>What the music is doing at one instant, for the lights: bass, mids and highs (0–1, adapted to the
 /// track's own level), the overall level and the last beat. <see cref="Time"/> is when this moment is heard.</summary>
-/// <para><see cref="Haptic"/> is for touch (the wheel's "Grave no volante", like a DualSense): the shape of the deep bass
-/// below ~80 Hz with only its attacks kept, 0–1 against the track's recent strongest hit. A kick is a sharp peak that
-/// fades as the drum does; a bass line held under it barely registers.</para>
-internal sealed record MeterFrame(double Time, float Bass, float Mid, float High, float Level, int Beats, double LastBeat, float Haptic = 0)
+internal sealed record MeterFrame(double Time, float Bass, float Mid, float High, float Level, int Beats, double LastBeat)
 {
 	public static readonly MeterFrame Silent = new MeterFrame(0, 0, 0, 0, 0, 0, double.NegativeInfinity);
 
@@ -30,20 +27,13 @@ internal sealed class LiveMeter
 {
 	private const int Hop = 240; // 5 ms at 48 kHz
 
-	private const int Ring = 2048; // ~10 s: the wheel can look back as far as the game radio lags
+	private const int Ring = 512;
 
 	private readonly double _rate;
 
-	private readonly Biquad _low, _mid, _high, _sub;
+	private readonly Biquad _low, _mid, _high;
 
-	private BiquadState _lowState, _midState, _highState, _subState1, _subState2;
-
-	// touch: power of the last 4 hops (20 ms, about one cycle of a 50 Hz kick), what the bass sits at, the strongest hit
-	private readonly double[] _subHops = new double[4];
-
-	private int _subHop;
-
-	private double _sumSub, _subSlow, _subPeak = 1e-4;
+	private BiquadState _lowState, _midState, _highState;
 
 	private double _sumLow, _sumMid, _sumHigh, _sumAll;
 
@@ -67,7 +57,6 @@ internal sealed class LiveMeter
 		_low = Biquad.LowPass(rate, 150);
 		_mid = Biquad.BandPass(rate, 1000, 0.6);
 		_high = Biquad.HighPass(rate, 4000);
-		_sub = Biquad.LowPass(rate, 80);
 		for (int i = 0; i < Ring; i++)
 		{
 			_frames[i] = MeterFrame.Silent;
@@ -86,8 +75,6 @@ internal sealed class LiveMeter
 			float lo = _lowState.Process(in _low, mono);
 			float mi = _midState.Process(in _mid, mono);
 			float hi = _highState.Process(in _high, mono);
-			float sub = _subState2.Process(in _sub, _subState1.Process(in _sub, mono));
-			_sumSub += sub * sub;
 			_sumLow += lo * lo;
 			_sumMid += mi * mi;
 			_sumHigh += hi * hi;
@@ -100,24 +87,14 @@ internal sealed class LiveMeter
 		_lowState.Sanitize();
 		_midState.Sanitize();
 		_highState.Sanitize();
-		_subState1.Sanitize();
-		_subState2.Sanitize();
 	}
 
 	private void Publish(double time)
 	{
 		double bassDb = Db(_sumLow / _count), midDb = Db(_sumMid / _count), highDb = Db(_sumHigh / _count), allDb = Db(_sumAll / _count);
-		double hop = Hop / _rate;
-		// touch (measured on recordings, 12/2026: peaks land on the kick at the song's own tempo)
-		_subHops[_subHop++ % _subHops.Length] = _sumSub / _count;
-		double sub = Math.Sqrt((_subHops[0] + _subHops[1] + _subHops[2] + _subHops[3]) / 4);
-		_subSlow += (sub - _subSlow) * (hop / 0.25);
-		double attack = Math.Max(0, sub - 0.85 * _subSlow);
-		// a floor so near-silence (a fade, a quiet intro) never reads as a full hit
-		_subPeak = Math.Max(Math.Max(attack, _subPeak * Math.Exp(-hop / 4)), 0.003);
-		float haptic = (float)Math.Min(1, Math.Pow(attack / _subPeak, 0.8));
-		_sumLow = _sumMid = _sumHigh = _sumAll = _sumSub = 0;
+		_sumLow = _sumMid = _sumHigh = _sumAll = 0;
 		_count = 0;
+		double hop = Hop / _rate;
 		// a beat: the bass jumps well above its recent average, and not too soon after the last one
 		_slowBassDb += (bassDb - _slowBassDb) * (hop / 0.8);
 		double rise = bassDb - _prevBassDb;
@@ -127,7 +104,7 @@ internal sealed class LiveMeter
 			_lastBeat = time;
 			_beats++;
 		}
-		var frame = new MeterFrame(time, _bass.Update(bassDb, hop), _mids.Update(midDb, hop), _highs.Update(highDb, hop), _level.Update(allDb, hop), _beats, _lastBeat, haptic);
+		var frame = new MeterFrame(time, _bass.Update(bassDb, hop), _mids.Update(midDb, hop), _highs.Update(highDb, hop), _level.Update(allDb, hop), _beats, _lastBeat);
 		long n = _written;
 		_frames[n % Ring] = frame;
 		Volatile.Write(ref _written, n + 1);
