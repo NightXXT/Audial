@@ -118,7 +118,7 @@ const pt = {
         ["pasta-musica", "Músicas do PC", "Seus arquivos mp3, flac, m4a, ogg e wav tocam junto com o resto, sem sair do computador."],
       ]],
       ["Pra jogar e pra live", [
-        ["caminhao", "Rádio do caminhão", "No Euro Truck Simulator 2 e no American Truck Simulator, suas músicas tocam no rádio da cabine."],
+        ["caminhao", "Rádio do caminhão", "No Euro Truck Simulator 2 e no American Truck Simulator, suas músicas tocam no rádio da cabine. Com um volante com force feedback, como o G27, o grave da música treme no volante como num caminhão de verdade."],
         ["chat", "Pedidos pelo chat da live", "Quem assiste pede música com <code>!musica</code>, com filtro de palavras e limite por pessoa. O overlay mostra seguidores, inscritos e presentes."],
         ["teclado-luz", "Luz no teclado e no mouse", "Teclados, mouses e fitas de LED dançam nas cores da capa. Funciona com a Iluminação dinâmica do Windows, Razer Chroma, SteelSeries e OpenRGB."],
         ["microfone", "Abaixa quando alguém fala", "Numa chamada do Discord, Teams ou Zoom, a música baixa sozinha e volta quando o papo acaba."],
@@ -299,7 +299,7 @@ const en: Textos = {
         ["pasta-musica", "Music on your PC", "Your mp3, flac, m4a, ogg and wav files play alongside everything else, without leaving the computer."],
       ]],
       ["For gaming and streaming", [
-        ["caminhao", "Truck radio", "In Euro Truck Simulator 2 and American Truck Simulator, your music plays on the cab radio."],
+        ["caminhao", "Truck radio", "In Euro Truck Simulator 2 and American Truck Simulator, your music plays on the cab radio. On a force-feedback wheel like the G27, the bass of the music shakes the wheel like in a real truck."],
         ["chat", "Song requests from chat", "Viewers request songs with <code>!sr</code>, with a word filter and a limit per person. The overlay shows followers, subscribers and gifts."],
         ["teclado-luz", "Lights on your keyboard and mouse", "Keyboards, mice and LED strips dance in the cover's colors. Works with Windows Dynamic Lighting, Razer Chroma, SteelSeries and OpenRGB."],
         ["microfone", "Goes quiet when someone talks", "On a Discord, Teams or Zoom call, the music lowers by itself and comes back when the talking stops."],
