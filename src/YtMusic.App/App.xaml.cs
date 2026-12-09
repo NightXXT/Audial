@@ -538,7 +538,6 @@ public partial class App : Application
 		services.AddSingleton<Platform.Games.GameButtons>();
 		services.AddSingleton<PlaybackMemory>();
 		services.AddSingleton<YtMusic.App.Theme.ThemeService>();
-		services.AddSingleton<YtMusic.App.Platform.Lighting.LightingService>();
 		services.AddSingleton<PlayerViewModel>();
 		services.AddSingleton((IServiceProvider sp) => new ShellViewModel(sp.GetRequiredService<IAuthProvider>(), sp.GetRequiredService<PlayerViewModel>(), sp.GetRequiredService<IUiDispatcher>(), demo));
 		services.AddSingleton((IServiceProvider sp) => new SettingsViewModel(sp.GetRequiredService<AppSettings>(), sp.GetRequiredService<ISettingsStore>(), sp.GetRequiredService<IAuthProvider>(), sp.GetRequiredService<PlayerViewModel>(), demo));

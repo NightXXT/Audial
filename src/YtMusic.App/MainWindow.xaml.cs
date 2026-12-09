@@ -32,7 +32,6 @@ using Windows.System;
 using Windows.UI;
 using Windows.UI.ViewManagement;
 using YtMusic.App.Platform;
-using YtMusic.App.Platform.Lighting;
 using YtMusic.App.Views;
 using YtMusic.Core.Abstractions;
 using YtMusic.Core.Models;
@@ -147,7 +146,6 @@ public sealed partial class MainWindow : Window
 		App.Diagnose("Startup: appearance applied");
 		App.GetService<DiscordPresenceService>().ApplySettings();
 		App.GetService<LiveOverlayService>().ApplySettings();
-		App.GetService<LightingService>().ApplySettings();
 		App.GetService<Platform.Games.GameRadioServer>().ApplySettings();
 		App.GetService<Platform.Games.CabinMode>().ApplySettings();
 		App.GetService<Platform.Games.GameButtons>().ApplySettings();
@@ -593,7 +591,7 @@ public sealed partial class MainWindow : Window
 		Workspace.Visibility = Visibility.Visible;
 		UpdateAlbumsVisibility();
 		UpdateSidebar("home");
-		LoadSidebarAsync();
+		_ = LoadSidebarAsync();
 		ContentFrame.Navigate(typeof(HomePage));
 		// the last song of the previous session, ready in the player bar
 		App.GetService<PlaybackMemory>().Restore();
@@ -846,10 +844,6 @@ public sealed partial class MainWindow : Window
 		if (SettingsViewModel.SoundProperties.Contains(propertyName))
 		{
 			(App.GetService<IPlayer>() as NativeAudioPlayer)?.ApplySoundSettings();
-		}
-		if (propertyName == "LightsEnabled")
-		{
-			App.GetService<LightingService>().ApplySettings();
 		}
 	}
 
@@ -1280,7 +1274,6 @@ public sealed partial class MainWindow : Window
 		ShutdownStep("game radio", () => Own<Platform.Games.GameRadioServer>().Dispose());
 		ShutdownStep("discord", () => Own<DiscordPresenceService>().Dispose());
 		ShutdownStep("receiver", () => Own<GoogleMusicReceiver>().Dispose());
-		ShutdownStep("lights", () => Own<LightingService>().Dispose());
 		ShutdownStep("playback memory", () => Own<PlaybackMemory>().Dispose());
 	}
 

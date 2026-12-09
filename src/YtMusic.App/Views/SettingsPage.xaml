@@ -208,11 +208,6 @@
                         <Slider Header="{l:Tx T='Intensidade'}" Minimum="0" Maximum="100" StepFrequency="1" Value="{x:Bind ViewModel.SpatialIntensity, Mode=TwoWay}" MaxWidth="360" HorizontalAlignment="Left" Width="360" />
                         <TextBlock Text="{x:Bind ViewModel.SpatialDescription, Mode=OneWay}" Style="{StaticResource Text.Secondary}" FontSize="13" TextWrapping="Wrap" TextTrimming="None" />
                     </StackPanel>
-                    <Rectangle Height="1" Fill="{StaticResource Brush.Border}" />
-                    <StackPanel Spacing="8">
-                        <ToggleSwitch OnContent="{l:Tx T='Ativado'}" OffContent="{l:Tx T='Desativado'}" IsOn="{x:Bind ViewModel.LightsEnabled, Mode=TwoWay}" Header="{l:Tx T='Luz que dança nos aparelhos RGB'}" />
-                        <TextBlock x:Name="LightsStatus" Style="{StaticResource Text.Secondary}" FontSize="13" TextWrapping="Wrap" TextTrimming="None" />
-                    </StackPanel>
                 </StackPanel>
             </Border>
             <Border Style="{StaticResource Card.Border}">

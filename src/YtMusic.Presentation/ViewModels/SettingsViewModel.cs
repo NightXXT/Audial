@@ -369,23 +369,6 @@ public sealed class SettingsViewModel : ObservableObject
 		}
 	}
 
-	public bool LightsEnabled
-	{
-		get
-		{
-			return _settings.LightsEnabled;
-		}
-		set
-		{
-			if (_settings.LightsEnabled != value)
-			{
-				_settings.LightsEnabled = value;
-				Save();
-				OnPropertyChanged(nameof(LightsEnabled));
-			}
-		}
-	}
-
 	public bool WindowGlowEnabled
 	{
 		get

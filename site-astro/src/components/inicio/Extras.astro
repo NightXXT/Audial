@@ -6,7 +6,7 @@ import Letras from "../../icons/letras.svg";
 import PastaMusica from "../../icons/pasta-musica.svg";
 import Caminhao from "../../icons/caminhao.svg";
 import Chat from "../../icons/chat.svg";
-import TecladoLuz from "../../icons/teclado-luz.svg";
+import Play from "../../icons/play.svg";
 import Microfone from "../../icons/microfone.svg";
 import Importar from "../../icons/importar.svg";
 import Clipe from "../../icons/clipe.svg";
@@ -18,7 +18,7 @@ interface Props { t: Textos }
 const { t } = Astro.props;
 const ICONES: Record<string, typeof Fone> = {
   fone: Fone, qualidade: Qualidade, letras: Letras, "pasta-musica": PastaMusica, caminhao: Caminhao, chat: Chat,
-  "teclado-luz": TecladoLuz, microfone: Microfone, importar: Importar, clipe: Clipe, estrela: Estrela, teclado: Teclado,
+  play: Play, microfone: Microfone, importar: Importar, clipe: Clipe, estrela: Estrela, teclado: Teclado,
 };
 const grupos = t.extras.grupos as unknown as [string, [string, string, string][]][];
 ---

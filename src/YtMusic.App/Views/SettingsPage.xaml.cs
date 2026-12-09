@@ -12,7 +12,6 @@ using Windows.UI;
 using YtMusic.Services.Beta;
 using Windows.ApplicationModel.DataTransfer;
 using YtMusic.App.Platform;
-using YtMusic.App.Platform.Lighting;
 using YtMusic.App.Theme;
 using YtMusic.Core.Abstractions;
 using YtMusic.Presentation.ViewModels;
@@ -75,11 +74,6 @@ public sealed partial class SettingsPage : Page
 			liveTimer.Stop();
 		};
 		BuildEqualizer();
-		LightingService lights = App.GetService<LightingService>();
-		EventHandler onDevices = delegate
-		{
-			DispatcherQueue.TryEnqueue(UpdateLightsStatus);
-		};
 		PropertyChangedEventHandler onSettings = delegate(object? _, PropertyChangedEventArgs e)
 		{
 			if (e.PropertyName == nameof(SettingsViewModel.EqualizerBands))
@@ -94,25 +88,18 @@ public sealed partial class SettingsPage : Page
 			{
 				DrawEqualizerCurve();
 			}
-			if (e.PropertyName == nameof(SettingsViewModel.LightsEnabled))
-			{
-				UpdateLightsStatus();
-			}
 		};
 		EventHandler onBeta = delegate
 		{
 			DispatcherQueue.TryEnqueue(UpdateBeta);
 		};
-		lights.DevicesChanged += onDevices;
 		ViewModel.PropertyChanged += onSettings;
 		App.Beta.Changed += onBeta;
 		base.Unloaded += delegate
 		{
-			lights.DevicesChanged -= onDevices;
 			ViewModel.PropertyChanged -= onSettings;
 			App.Beta.Changed -= onBeta;
 		};
-		UpdateLightsStatus();
 		UpdateBeta();
 		// BuildProfile(); perfil fora desde o lançamento
 		BuildAppearance();
@@ -482,33 +469,6 @@ public sealed partial class SettingsPage : Page
 	private static string Format(double db)
 	{
 		return db == 0 ? "0" : db.ToString("+0.#;-0.#", CultureInfo.GetCultureInfo("pt-BR"));
-	}
-
-	private void UpdateLightsStatus()
-	{
-		LightingService lights = App.GetService<LightingService>();
-		string status;
-		if (!lights.Supported)
-		{
-			status = L.T("Funciona com o áudio do Audial (fora do modo demonstração).");
-		}
-		else if (!ViewModel.LightsEnabled)
-		{
-			status = L.T("Desligada.");
-		}
-		else if (lights.DeviceCount == 0)
-		{
-			status = L.T("Nenhum aparelho encontrado. O Audial acende teclados, mouses, headsets e fitas de LED pela Iluminação dinâmica do Windows (Configurações › Personalização › Iluminação dinâmica), pelo Razer Synapse, pelo SteelSeries GG ou pelo OpenRGB (grátis, em openrgb.org: serve para HyperX antigos e novos, Corsair, Logitech, ASUS, MSI e outros; ligue o SDK Server nele). Deixe o programa da marca aberto.");
-		}
-		else
-		{
-			status = L.T("Ligada por: ") + lights.Summary + ".";
-			if (lights.ForegroundOnly)
-			{
-				status += L.T(" Pela Iluminação dinâmica, o Windows só deixa o Audial controlar as luzes enquanto a janela dele está em primeiro plano.");
-			}
-		}
-		LightsStatus.Text = status + L.T(" As cores vêm da capa e as luzes pulsam na batida.");
 	}
 
 	private async void OnForgetTaste(object sender, RoutedEventArgs e)

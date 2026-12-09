@@ -92,7 +92,6 @@
                                 <ComboBox Header="{l:Tx T='Equalizador'}" ItemsSource="{x:Bind Sound.EqualizerPresetNames}" SelectedIndex="{x:Bind Sound.EqualizerPresetIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" />
                                 <ToggleSwitch OnContent="{l:Tx T='Ativado'}" OffContent="{l:Tx T='Desativado'}" IsOn="{x:Bind Sound.EqualizerEnabled, Mode=TwoWay}" Header="{l:Tx T='Equalizador ligado'}" />
                                 <ComboBox Header="{l:Tx T='Som espacial'}" ItemsSource="{x:Bind Sound.SpatialModeNames}" SelectedIndex="{x:Bind Sound.SpatialModeIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" />
-                                <ToggleSwitch OnContent="{l:Tx T='Ativado'}" OffContent="{l:Tx T='Desativado'}" IsOn="{x:Bind Sound.LightsEnabled, Mode=TwoWay}" Header="{l:Tx T='Luz que dança (aparelhos RGB)'}" />
                                 <HyperlinkButton Click="OnSoundSettings" Content="{l:Tx T='Mais ajustes de som'}" Padding="0" />
                             </StackPanel>
                         </Flyout>
