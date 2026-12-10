@@ -19,6 +19,7 @@ public sealed class SettingsView : UserControl
 
 		string version = typeof(SettingsView).Assembly.GetName().Version?.ToString(3) ?? "?";
 		page.Children.Add(Row(Ui.Headphones, "Sobre o Audial", $"Versão {version} (prévia para Android)"));
+		page.Children.Add(Ui.Tap(Row(Ui.Note, "Som e efeitos", "Equalizador e som espacial, os mesmos do Audial do PC"), () => MainPage.Current.Push(new SoundView())));
 		page.Children.Add(ColorsRow());
 		page.Children.Add(Row(Ui.Library, "Seus dados", "Curtidas, playlists e histórico ficam só neste aparelho."));
 

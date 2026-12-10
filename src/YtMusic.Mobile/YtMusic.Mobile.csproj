@@ -101,5 +101,12 @@
   <!-- Código do app Windows que já é portátil: entra por link, sem cópia. -->
   <ItemGroup>
     <Compile Include="..\YtMusic.App\Platform\Audio\StreamResolver.cs" Link="Shared\StreamResolver.cs" />
+    <!-- o som do Windows (equalizador, som espacial, Voz colada, limitador): os mesmos arquivos, o mesmo som -->
+    <Compile Include="..\YtMusic.App\Platform\Audio\Dsp\Biquad.cs" Link="Shared\Dsp\Biquad.cs" />
+    <Compile Include="..\YtMusic.App\Platform\Audio\Dsp\Equalizer.cs" Link="Shared\Dsp\Equalizer.cs" />
+    <Compile Include="..\YtMusic.App\Platform\Audio\Dsp\Spatializer.cs" Link="Shared\Dsp\Spatializer.cs" />
+    <Compile Include="..\YtMusic.App\Platform\Audio\Dsp\VoiceSide.cs" Link="Shared\Dsp\VoiceSide.cs" />
+    <Compile Include="..\YtMusic.App\Platform\Audio\Dsp\Reverb.cs" Link="Shared\Dsp\Reverb.cs" />
+    <Compile Include="..\YtMusic.App\Platform\Audio\Dsp\Limiter.cs" Link="Shared\Dsp\Limiter.cs" />
   </ItemGroup>
 </Project>

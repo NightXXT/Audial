@@ -36,7 +36,8 @@ internal sealed class ExoPlayerBackend : Java.Lang.Object, AudialPlayer, IPlayer
 			.SetUsage(C.UsageMedia)!
 			.SetContentType(C.AudioContentTypeMusic)!
 			.Build()!;
-		_exo = new ExoPlayerBuilder(global::Android.App.Application.Context)
+		// o som do Audial (equalizador e som espacial do Windows) entra pela saída de áudio, veja SoundProcessor
+		_exo = new ExoPlayerBuilder(global::Android.App.Application.Context, new SoundRenderersFactory(global::Android.App.Application.Context))
 			// pausa quando outro app toca e quando o fone é tirado
 			.SetAudioAttributes(attributes, true)!
 			.SetHandleAudioBecomingNoisy(true)!

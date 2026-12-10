@@ -93,6 +93,20 @@ internal static class Shots
 				await Task.Delay(8000);
 				await SaveAsync(folder, "13-album");
 			}
+			MainPage.Current.Push(new SettingsView());
+			await Task.Delay(800);
+			await SaveAsync(folder, "15-configuracoes");
+			Platform.Sound.Set(Platform.SoundSettings.Default);
+			MainPage.Current.Push(new SoundView());
+			await Task.Delay(800);
+			await SaveAsync(folder, "16-som");
+			MainPage.Current.Pop();
+			Platform.Sound.Set(Platform.SoundSettings.Default with { EqualizerEnabled = true, Preset = "bass", Bands = new double[] { 6, 5.5, 4.5, 2.5, 0.5, 0, 0, 0, 0, 0 }, Spatial = "voice-headphones", Intensity = 100 });
+			MainPage.Current.Push(new SoundView());
+			await Task.Delay(800);
+			await SaveAsync(folder, "17-som-ligado");
+			MainPage.Current.Pop();
+			MainPage.Current.Pop();
 			MainPage.Current.ShowError("Não deu para tocar esta música agora.");
 			await Task.Delay(500);
 			await SaveAsync(folder, "14-erro");
