@@ -65,6 +65,13 @@ public sealed partial class MainWindow
 				SearchResults r = await library.SearchAsync(query, SearchKind.Tracks, CancellationToken.None);
 				queue.AddRange(r.Tracks.Take(8).Where(t => queue.All(q => q.Id != t.Id)));
 			}
+			// AUDIAL_MEMTEST_LONG: a long track (a DJ mix) put fourth in the queue, so every run goes through one
+			string? longId = Environment.GetEnvironmentVariable("AUDIAL_MEMTEST_LONG");
+			if (!string.IsNullOrWhiteSpace(longId))
+			{
+				queue.RemoveAll(t => t.Id == longId);
+				queue.Insert(Math.Min(3, queue.Count), new Track(longId, "Mix longo (teste)", "Teste", null, null, null));
+			}
 			App.Diagnose($"MEM queue {queue.Count} tracks");
 			NavigateTo("home");
 			await vm.Playback.PlayQueueAsync(queue, 0);

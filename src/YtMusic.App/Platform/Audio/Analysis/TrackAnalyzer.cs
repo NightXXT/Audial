@@ -119,10 +119,10 @@ internal sealed class TrackAnalyzer
 			long td = watch.ElapsedMilliseconds;
 			await TranscodeAsync(vlc, source, wav);
 			long t1 = watch.ElapsedMilliseconds;
-			float[] mono = ReadWavResampled(wav, BeatAnalysis.SampleRate, out BeatAnalysis.StereoLoudnessMeter? stereo);
+			BeatAnalysis.Stream mono = ReadWavResampled(wav, BeatAnalysis.SampleRate, out BeatAnalysis.StereoLoudnessMeter? stereo);
 			int rate = BeatAnalysis.SampleRate;
 			long t2 = watch.ElapsedMilliseconds;
-			TrackAnalysis result = BeatAnalysis.Analyze(mono, rate);
+			TrackAnalysis result = BeatAnalysis.Analyze(mono);
 			long t3 = watch.ElapsedMilliseconds;
 			if (stereo != null && mono.Length >= rate * 5)
 			{
@@ -335,11 +335,11 @@ internal sealed class TrackAnalyzer
 	}
 
 	/// <summary>
-	/// Reads LibVLC's 16-bit WAV straight to the mono mix at <paramref name="to"/> Hz, a block at a time: the same samples
-	/// as <see cref="ReadWav"/> followed by <see cref="Resample"/>, bit for bit, without the whole song at the file's rate in
-	/// memory (46 MB for 4 minutes at 48 kHz, measured 9/12/2026).
+	/// Reads LibVLC's 16-bit WAV a block at a time, resamples it to <paramref name="to"/> Hz and feeds the analysis as it
+	/// goes: the same samples as <see cref="ReadWav"/> followed by <see cref="Resample"/>, bit for bit, without the song in
+	/// memory (measured 10/12/2026: a 30-minute mix allocated 507 MB the old way, 27 MB this way).
 	/// </summary>
-	internal static float[] ReadWavResampled(string path, int to, out BeatAnalysis.StereoLoudnessMeter? stereo)
+	internal static BeatAnalysis.Stream ReadWavResampled(string path, int to, out BeatAnalysis.StereoLoudnessMeter? stereo)
 	{
 		using FileStream file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, FileOptions.SequentialScan);
 		ReadWavHeader(file, out int rate, out int channels, out long dataStart, out long dataLength);
@@ -348,12 +348,17 @@ internal sealed class TrackAnalyzer
 		if (rate == to || frames == 0)
 		{
 			file.Position = 0;
-			stereo = null;
-			return ReadWav(path, out _, out stereo);
+			float[] same = ReadWav(path, out _, out stereo);
+			var direct = new BeatAnalysis.Stream(same.Length, to);
+			foreach (float v in same)
+			{
+				direct.Add(v);
+			}
+			return direct;
 		}
 		float[] kernels = ResampleKernels(rate, to, out int up, out int down);
 		int length = (int)((long)frames * up / down);
-		float[] output = new float[length];
+		var output = new BeatAnalysis.Stream(length, to);
 		// the input still needed: samples [bufStart, bufStart + bufCount); unread ones (a short file) count as silence
 		float[] buf = new float[1 << 17];
 		long bufStart = 0;
@@ -426,7 +431,7 @@ internal sealed class TrackAnalyzer
 					float x = j < 0 || j >= frames || j >= bufStart + bufCount ? 0f : buf[j - bufStart];
 					sum += kernels[k0 + k] * x;
 				}
-				output[next] = sum;
+				output.Add(sum);
 			}
 		}
 		return output;
@@ -586,21 +591,15 @@ internal sealed class TrackAnalyzer
 					oldMono = Resample(oldMono, rate, BeatAnalysis.SampleRate);
 				}
 				long a1 = GC.GetAllocatedBytesForCurrentThread();
-				float[] newMono = ReadWavResampled(wav, BeatAnalysis.SampleRate, out BeatAnalysis.StereoLoudnessMeter? newStereo);
+				TrackAnalysis r1 = BeatAnalysis.Analyze(oldMono, BeatAnalysis.SampleRate);
 				long a2 = GC.GetAllocatedBytesForCurrentThread();
-				int diff = oldMono.Length == newMono.Length ? -1 : 0;
-				for (int i = 0; diff < 0 && i < oldMono.Length; i++)
-				{
-					if (BitConverter.SingleToInt32Bits(oldMono[i]) != BitConverter.SingleToInt32Bits(newMono[i]))
-					{
-						diff = i + 1;
-					}
-				}
+				BeatAnalysis.Stream newMono = ReadWavResampled(wav, BeatAnalysis.SampleRate, out BeatAnalysis.StereoLoudnessMeter? newStereo);
+				TrackAnalysis r2 = BeatAnalysis.Analyze(newMono);
+				long a3 = GC.GetAllocatedBytesForCurrentThread();
 				double? l1 = oldStereo?.Result(), l2 = newStereo?.Result();
-				bool same = diff < 0 && Nullable.Equals(l1, l2);
-				TrackAnalysis r1 = BeatAnalysis.Analyze(oldMono, BeatAnalysis.SampleRate), r2 = BeatAnalysis.Analyze(newMono, BeatAnalysis.SampleRate);
-				same &= JsonSerializer.Serialize(r1) == JsonSerializer.Serialize(r2);
-				App.Diagnose($"ANALYSIS READ {Path.GetFileName(wav)}: {rate} Hz, {oldMono.Length} samples, {(same ? "identical" : $"DIFFERENT (length {oldMono.Length}/{newMono.Length}, first sample {diff}, loudness {l1}/{l2})")}, {r2.Bpm:0.0} BPM, allocated {(a1 - a0) / 1048576.0:0.0} MB before, {(a2 - a1) / 1048576.0:0.0} MB now");
+				string j1 = JsonSerializer.Serialize(r1), j2 = JsonSerializer.Serialize(r2);
+				bool same = oldMono.Length == newMono.Length && Nullable.Equals(l1, l2) && j1 == j2;
+				App.Diagnose($"ANALYSIS READ {Path.GetFileName(wav)}: {rate} Hz, {oldMono.Length} samples, {(same ? "identical" : $"DIFFERENT (length {oldMono.Length}/{newMono.Length}, loudness {l1}/{l2}) {j1} || {j2}")}, {r2.Bpm:0.0} BPM, allocated {(a2 - a0) / 1048576.0:0.0} MB before, {(a3 - a2) / 1048576.0:0.0} MB now");
 				if (!same)
 				{
 					App.Diagnose("ANALYSIS READ TEST FAIL");
