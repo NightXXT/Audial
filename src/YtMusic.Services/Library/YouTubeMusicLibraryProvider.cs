@@ -578,6 +578,45 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 		return new Track(id, title, artist, album, duration, Artwork(row), IsExplicit: IsExplicit(row));
 	}
 
+	/// <summary>"Tocou 2,5 mi vezes" (songs: its own column) or "178 mi de visualizações" (videos: a part of the byline).</summary>
+	private static long? PlaysIn(IEnumerable<JsonElement> columns, out bool views)
+	{
+		foreach (JsonElement column in columns)
+		{
+			foreach (string part in Text(column).Split('•'))
+			{
+				long? n = PlayCount.Parse(part, out views);
+				if (n.HasValue)
+				{
+					return n;
+				}
+			}
+		}
+		views = false;
+		return null;
+	}
+
+	private readonly System.Collections.Concurrent.ConcurrentDictionary<string, long?> _viewCounts = new System.Collections.Concurrent.ConcurrentDictionary<string, long?>();
+
+	/// <summary>The exact count of plays (songs) or views (videos) of one video, from the player data. Null when the
+	/// catalog does not say.</summary>
+	public async Task<long?> GetPlayCountAsync(string videoId, CancellationToken ct)
+	{
+		if (_viewCounts.TryGetValue(videoId, out long? cached))
+		{
+			return cached;
+		}
+		using JsonDocument doc = await SendAsync("player", new Dictionary<string, object> { ["videoId"] = videoId }, null, ct, useGoogleAuthorization: false);
+		string? raw = StringAt(At(doc.RootElement, "videoDetails"), "viewCount");
+		long? count = long.TryParse(raw, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out long n) ? n : null;
+		if (_viewCounts.Count > 2000)
+		{
+			_viewCounts.Clear();
+		}
+		_viewCounts[videoId] = count;
+		return count;
+	}
+
 	/// <summary>The row carries the "E" badge (explicit lyrics) YouTube Music shows next to the song or album.</summary>
 	private static bool IsExplicit(JsonElement row)
 	{
@@ -742,7 +781,8 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 					int[] array3 = text6.Split(':').Select(int.Parse).ToArray();
 					duration = ((array3.Length == 3) ? new TimeSpan(array3[0], array3[1], array3[2]) : new TimeSpan(0, array3[0], array3[1]));
 				}
-				list.Add(new Track(text4, text3, text5, StringAt(node2, "text") ?? ((!isAlbum || string.IsNullOrWhiteSpace(text)) ? null : text), duration, Artwork(item) ?? text2, IsExplicit: IsExplicit(item)));
+				long? plays = PlaysIn(array, out bool views);
+				list.Add(new Track(text4, text3, text5, StringAt(node2, "text") ?? ((!isAlbum || string.IsNullOrWhiteSpace(text)) ? null : text), duration, Artwork(item) ?? text2, IsExplicit: IsExplicit(item), Plays: plays, PlaysAreViews: views));
 			}
 		}
 		return list.DistinctBy((Track x) => x.Id).ToArray();

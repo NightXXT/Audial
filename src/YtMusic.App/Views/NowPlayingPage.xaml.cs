@@ -54,6 +54,7 @@ public sealed partial class NowPlayingPage : Page
 		base.Loaded += delegate
 		{
 			ViewModel.PropertyChanged += OnPlayerChanged;
+			_ = ShowPlaysAsync();
 			RefreshSeek();
 			if (_tab == "lyrics" && _synced != null)
 			{
@@ -76,9 +77,47 @@ public sealed partial class NowPlayingPage : Page
 			_posAt = ViewModel.PositionSeconds;
 			_posClock.Restart();
 		}
-		else if (propertyName == "CurrentTrack" && _tab == "lyrics")
+		else if (propertyName == "CurrentTrack")
 		{
-			_ = LoadLyricsAsync();
+			_ = ShowPlaysAsync();
+			if (_tab == "lyrics")
+			{
+				_ = LoadLyricsAsync();
+			}
+		}
+	}
+
+	private CancellationTokenSource? _playsCts;
+
+	/// <summary>The plays under the album: the list's number, or the exact count of this upload when the list had none.</summary>
+	private async Task ShowPlaysAsync()
+	{
+		_playsCts?.Cancel();
+		CancellationTokenSource cts = _playsCts = new CancellationTokenSource();
+		Track? track = ViewModel.CurrentTrack;
+		PlaysLine.Text = track?.PlaysText ?? "";
+		PlaysLine.Visibility = string.IsNullOrEmpty(PlaysLine.Text) ? Visibility.Collapsed : Visibility.Visible;
+		// the list's number is the one YouTube Music shows (every upload of the song together); the player's count is
+		// only this upload's, so it is asked for only when the list did not say (the radio, a saved playlist)
+		if ((object?)track == null || track.IsLocal || track.IsDemo || track.HasPlays)
+		{
+			return;
+		}
+		try
+		{
+			long? exact = await App.GetService<YouTubeMusicLibraryProvider>().GetPlayCountAsync(track.Id, cts.Token);
+			if (cts.IsCancellationRequested || exact is not long n)
+			{
+				return;
+			}
+			// a video counts views; a song (or a track the list did not say) counts plays
+			PlaysLine.Text = YtMusic.Core.Models.PlayCount.FormatFull(n, track.PlaysAreViews);
+			PlaysLine.Visibility = Visibility.Visible;
+			App.Diagnose($"Tocando agora: {track.Id} {PlaysLine.Text}");
+		}
+		catch (Exception ex) when (!(ex is OutOfMemoryException))
+		{
+			// no count today: the line stays as the list said, or hidden
 		}
 	}
 

@@ -808,5 +808,7 @@
  "Escolha uma pasta para ver só as músicas dela": "Pick a folder to see only its songs",
  "Todas as pastas ({0})": "All folders ({0})",
  "{0}: soltas na pasta ({1})": "{0}: loose in the folder ({1})",
- "Tirar esta pasta (os arquivos continuam no PC)": "Remove this folder (the files stay on the PC)"
+ "Tirar esta pasta (os arquivos continuam no PC)": "Remove this folder (the files stay on the PC)",
+ "{0} plays": "{0} plays",
+ "{0} visualizações": "{0} views"
 }

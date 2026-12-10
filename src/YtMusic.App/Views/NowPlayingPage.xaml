@@ -55,6 +55,7 @@
                         <TextBlock Text="{x:Bind ViewModel.Artist, Mode=OneWay}" FontSize="24" LineHeight="32" />
                     </HyperlinkButton>
                     <TextBlock Text="{x:Bind ViewModel.Album, Mode=OneWay}" FontSize="18" Foreground="{StaticResource Brush.TextSecondary}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="PlaysLine" FontSize="14" Foreground="{StaticResource Brush.TextSecondary}" Visibility="Collapsed" />
                     <TextBlock Visibility="{x:Bind platform:UiHelpers.Not(ViewModel.HasTrack), Mode=OneWay}" Text="{l:Tx T='Escolha uma faixa para começar.'}" Style="{StaticResource Text.Secondary}" />
                     <TextBlock Visibility="{x:Bind ViewModel.IsDemoTrack, Mode=OneWay}" Text="{l:Tx T='DEMONSTRAÇÃO • reprodução simulada, sem áudio'}" Foreground="{StaticResource Brush.Rose}" FontSize="12" />
                     <Grid ColumnSpacing="12" Margin="0,16,0,0">
