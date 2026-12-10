@@ -9,7 +9,7 @@
     <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
     <RootNamespace>YtMusic.App</RootNamespace>
     <AssemblyName>YtMusicDesktop</AssemblyName>
-    <Version>1.0.17</Version>
+    <Version>1.0.18</Version>
     <!-- What Windows shows for the program (Task Manager, file properties, firewall prompts). -->
     <Product>Audial</Product>
     <AssemblyTitle>Audial</AssemblyTitle>
