@@ -30,8 +30,8 @@ internal sealed class VoiceSide
 	private BiquadState _hpS, _lpS, _sideHpS, _hp2S, _sideHp2S, _bLpS, _bLp2S, _sideLpS, _sideLp2S;
 
 	// the voice's colour and the kick, from the intensity
-	private Biquad _proximity = Biquad.Identity, _mud = Biquad.Identity, _presence = Biquad.Identity, _punch = Biquad.Identity, _body = Biquad.Identity;
-	private BiquadState _proxS, _mudS, _presS, _punchS, _bodyS, _sideBodyS, _bassBodyS, _sideProxS;
+	private Biquad _proximity = Biquad.Identity, _mud = Biquad.Identity, _presence = Biquad.Identity, _punch = Biquad.Identity, _body = Biquad.Identity, _pressure = Biquad.Identity;
+	private BiquadState _proxS, _mudS, _presS, _punchS, _bodyS, _sideBodyS, _bassBodyS, _sideProxS, _pressureS;
 	private float _configuredK = -1;
 
 	private float _voiceGain, _bandGain, _width, _lift, _bassGain, _airGain;
@@ -135,6 +135,10 @@ internal sealed class VoiceSide
 			_body = Biquad.Peaking(_rate, 170, 0.7, (_speakers ? -2.5 : -6) * kb); // on speakers less: the kick's "thump" a small speaker can play lives here // the low mids that smear over the kick ("wet") come out, so each hit is dry and shakes the ear
 			_presence = Biquad.Peaking(_rate, 3500, 0.9, 0.3 * k); // the breath and the lips, without edge
 			_punch = Biquad.Peaking(_rate, 55, 1.0, (_speakers ? 6 : 8) * kb); // the dry kick's body (30–90 Hz); the hit comes from the transient shaper
+			// the pressure on the ear (headphones only: speakers barely play it): the deep sub under the kick, held as long
+			// as the note lasts, what makes closed headphones press on the ear. The punch above only lifted 20–45 Hz by 0–3 dB
+			// on real tracks (measured 10/12/2026); this adds about 1.5 dB there after the peak control, for 0.2-0.7 dB less voice
+			_pressure = Biquad.Peaking(_rate, 35, 0.8, (_speakers ? 0 : 6.5) * kb);
 		}
 	}
 
@@ -142,7 +146,7 @@ internal sealed class VoiceSide
 	{
 		_hpS.Reset(); _lpS.Reset(); _sideHpS.Reset(); _sideAirS.Reset();
 		_hp2S.Reset(); _sideHp2S.Reset(); _bLpS.Reset(); _bLp2S.Reset(); _sideLpS.Reset(); _sideLp2S.Reset();
-		_proxS.Reset(); _mudS.Reset(); _presS.Reset(); _punchS.Reset(); _bodyS.Reset(); _sideBodyS.Reset(); _bassBodyS.Reset(); _sideProxS.Reset();
+		_proxS.Reset(); _mudS.Reset(); _presS.Reset(); _punchS.Reset(); _bodyS.Reset(); _sideBodyS.Reset(); _bassBodyS.Reset(); _sideProxS.Reset(); _pressureS.Reset();
 		_bassEnv = 0;
 		_subS.Reset();
 		_tFast = _tSlow = 0; _tGain = 1;
@@ -169,7 +173,7 @@ internal sealed class VoiceSide
 			voice = _presS.Process(in _presence, _bodyS.Process(in _body, _mudS.Process(in _mud, _proxS.Process(in _proximity, voice)))) * _voiceGain;
 			// the bass: whole, with the kick's punch, the same in both ears
 			// the bass's own upper part (100–150 Hz) is where it gets "wet": the same cut as the rest, so only the dry sub hits
-			bass = _punchS.Process(in _punch, _bassBodyS.Process(in _body, _subS.Process(in _subsonic, bass))) * _bassGain;
+			bass = _punchS.Process(in _punch, _pressureS.Process(in _pressure, _bassBodyS.Process(in _body, _subS.Process(in _subsonic, bass)))) * _bassGain;
 			// the punch: bring up only the start of each kick
 			float tb = Math.Abs(bass);
 			_tFast = tb > _tFast ? tb + (_tFast - tb) * _tFastAtk : tb + (_tFast - tb) * _tFastRel;
@@ -249,7 +253,7 @@ internal sealed class VoiceSide
 		}
 		_hpS.Sanitize(); _lpS.Sanitize(); _sideHpS.Sanitize(); _sideAirS.Sanitize();
 		_hp2S.Sanitize(); _sideHp2S.Sanitize(); _bLpS.Sanitize(); _bLp2S.Sanitize(); _sideLpS.Sanitize(); _sideLp2S.Sanitize();
-		_proxS.Sanitize(); _mudS.Sanitize(); _presS.Sanitize(); _punchS.Sanitize(); _bodyS.Sanitize(); _sideBodyS.Sanitize(); _bassBodyS.Sanitize(); _sideProxS.Sanitize();
+		_proxS.Sanitize(); _mudS.Sanitize(); _presS.Sanitize(); _punchS.Sanitize(); _bodyS.Sanitize(); _sideBodyS.Sanitize(); _bassBodyS.Sanitize(); _sideProxS.Sanitize(); _pressureS.Sanitize();
 		_subS.Sanitize();
 		if (!float.IsFinite(_bassEnv) || !float.IsFinite(_gCur) || !float.IsFinite(_gTarget) || !float.IsFinite(_tGain) || !float.IsFinite(_bCur) || !float.IsFinite(_bTarget) || !float.IsFinite(_room) || !float.IsFinite(_bSlow))
 		{

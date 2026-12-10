@@ -178,6 +178,87 @@ public sealed class TrackListViewModel : LoadableViewModel
 		State = ViewState.Empty;
 	}
 
+	/// <summary>One place the PC's songs can be shown from: a picked folder's own files, or one folder inside it.</summary>
+	public sealed record ComputerFolder(string Path, string Name, int Count, bool DirectOnly)
+	{
+		public bool Holds(string file)
+		{
+			string? dir = System.IO.Path.GetDirectoryName(file);
+			if (dir == null)
+			{
+				return false;
+			}
+			return DirectOnly
+				? string.Equals(System.IO.Path.TrimEndingDirectorySeparator(dir), Path, StringComparison.OrdinalIgnoreCase)
+				: string.Equals(System.IO.Path.TrimEndingDirectorySeparator(dir), Path, StringComparison.OrdinalIgnoreCase)
+					|| dir.StartsWith(Path + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+		}
+	}
+
+	// the folder picked in "Músicas do PC" stays picked while the app is open (null: every folder)
+	private static string? _computerFolderKey;
+
+	/// <summary>The places "Músicas do PC" can show apart: every folder right inside a picked one, and its loose files.</summary>
+	public IReadOnlyList<ComputerFolder> ComputerFolders { get; private set; } = Array.Empty<ComputerFolder>();
+
+	/// <summary>The place shown now, or null for all of them.</summary>
+	public ComputerFolder? SelectedComputerFolder => ComputerFolders.FirstOrDefault(f => f.Path + "|" + f.DirectOnly == _computerFolderKey);
+
+	/// <summary>How many songs every folder has together.</summary>
+	public int ComputerTotal { get; private set; }
+
+	public void SelectComputerFolder(ComputerFolder? folder)
+	{
+		_computerFolderKey = folder == null ? null : folder.Path + "|" + folder.DirectOnly;
+		ShowComputer();
+	}
+
+	private List<ComputerFolder> BuildComputerFolders(IReadOnlyList<Track> tracks)
+	{
+		Dictionary<string, (string Path, string Name, bool Direct, int Count)> places = new(StringComparer.OrdinalIgnoreCase);
+		List<string> roots = _computer.Folders.ToList();
+		foreach (Track track in tracks)
+		{
+			string? file = _computer.PathOf(track.Id);
+			string? dir = file == null ? null : System.IO.Path.GetDirectoryName(file);
+			if (dir == null)
+			{
+				continue;
+			}
+			dir = System.IO.Path.TrimEndingDirectorySeparator(dir);
+			string? root = roots.FirstOrDefault(r => string.Equals(dir, r, StringComparison.OrdinalIgnoreCase) || dir.StartsWith(r + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+			if (root == null)
+			{
+				continue;
+			}
+			string path;
+			string name;
+			bool direct;
+			if (string.Equals(dir, root, StringComparison.OrdinalIgnoreCase))
+			{
+				path = root;
+				name = System.IO.Path.GetFileName(root) is { Length: > 0 } n ? n : root;
+				direct = true;
+			}
+			else
+			{
+				string first = dir.Substring(root.Length + 1).Split(System.IO.Path.DirectorySeparatorChar)[0];
+				path = System.IO.Path.Combine(root, first);
+				name = first;
+				direct = false;
+			}
+			string key = path + "|" + direct;
+			places[key] = places.TryGetValue(key, out var p) ? (p.Path, p.Name, p.Direct, p.Count + 1) : (path, name, direct, 1);
+		}
+		// the same name in two picked folders: say which one
+		HashSet<string> twice = places.Values.GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+		return places.Values
+			.Select(p => new ComputerFolder(p.Path, twice.Contains(p.Name) ? p.Name + " (" + System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(p.Path) ?? p.Path) + ")" : p.Name, p.Count, p.Direct))
+			.OrderBy(f => f.DirectOnly ? 0 : 1)
+			.ThenBy(f => f.Name, StringComparer.CurrentCultureIgnoreCase)
+			.ToList();
+	}
+
 	/// <summary>"Músicas do PC": the library is on this PC and needs no account. Call on the UI thread when it changes.</summary>
 	public void ShowComputer()
 	{
@@ -185,7 +266,15 @@ public sealed class TrackListViewModel : LoadableViewModel
 		{
 			return;
 		}
-		IReadOnlyList<Track> tracks = _computer.Tracks;
+		IReadOnlyList<Track> all = _computer.Tracks;
+		ComputerTotal = all.Count;
+		ComputerFolders = BuildComputerFolders(all);
+		ComputerFolder? selected = SelectedComputerFolder;
+		if (selected == null)
+		{
+			_computerFolderKey = null;
+		}
+		IReadOnlyList<Track> tracks = selected == null ? all : all.Where(t => _computer.PathOf(t.Id) is string f && selected.Holds(f)).ToList();
 		if (!Tracks.Select((Track t) => t).SequenceEqual(tracks))
 		{
 			Tracks.Clear();

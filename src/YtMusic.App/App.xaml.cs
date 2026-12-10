@@ -421,6 +421,7 @@ public partial class App : Application
 		// an invite clicked on Discord ("Entrar") goes the same way as an audial://sala/ link
 		GetService<YtMusic.App.Platform.DiscordPresenceService>().JoinRequested += (_, code) =>
 		{
+			Diagnose("Discord: invite accepted");
 			_pendingLink = "audial://sala/" + code;
 			_ = OpenPendingLinkAsync();
 		};
@@ -537,7 +538,6 @@ public partial class App : Application
 		services.AddSingleton<Platform.Games.GameButtons>();
 		services.AddSingleton<PlaybackMemory>();
 		services.AddSingleton<YtMusic.App.Theme.ThemeService>();
-		services.AddSingleton<YtMusic.App.Platform.Lighting.LightingService>();
 		services.AddSingleton<PlayerViewModel>();
 		services.AddSingleton((IServiceProvider sp) => new ShellViewModel(sp.GetRequiredService<IAuthProvider>(), sp.GetRequiredService<PlayerViewModel>(), sp.GetRequiredService<IUiDispatcher>(), demo));
 		services.AddSingleton((IServiceProvider sp) => new SettingsViewModel(sp.GetRequiredService<AppSettings>(), sp.GetRequiredService<ISettingsStore>(), sp.GetRequiredService<IAuthProvider>(), sp.GetRequiredService<PlayerViewModel>(), demo));

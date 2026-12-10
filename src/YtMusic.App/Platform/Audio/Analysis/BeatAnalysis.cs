@@ -28,10 +28,29 @@ internal static class BeatAnalysis
 			result.OutroStart = result.Duration;
 			return result;
 		}
-		double fps = rate / (double)Hop;
 		Spectral(mono, out double[] flux, out double[] lowFlux, out double[] rms);
+		return AnalyzeFrames(result, flux, lowFlux, rms, Loudness(mono, rate), rate);
+	}
+
+	/// <summary>The same analysis from <see cref="Stream"/>, fed the samples one by one (the whole song is never in memory).</summary>
+	public static TrackAnalysis Analyze(Stream features)
+	{
+		features.Finish();
+		var result = new TrackAnalysis { Duration = features.Length / (double)features.Rate };
+		if (features.Length < features.Rate * 5)
+		{
+			result.AudibleEnd = result.Duration;
+			result.OutroStart = result.Duration;
+			return result;
+		}
+		return AnalyzeFrames(result, features.FluxFrames, features.LowFluxFrames, features.RmsFrames, features.Loudness(), features.Rate);
+	}
+
+	private static TrackAnalysis AnalyzeFrames(TrackAnalysis result, double[] flux, double[] lowFlux, double[] rms, double loudness, int rate)
+	{
+		double fps = rate / (double)Hop;
 		Bounds(rms, fps, result);
-		result.Loudness = Loudness(mono, rate);
+		result.Loudness = loudness;
 
 		// the kick region counts as much as the whole spectrum, so the beat locks on the kicks, not on off-beat hi-hats
 		double[] all = Normalise(flux, fps), low = Normalise(lowFlux, fps);
@@ -611,6 +630,175 @@ internal static class BeatAnalysis
 		public double Result()
 		{
 			return Math.Round(GatedLoudness(_steps, _block), 2);
+		}
+	}
+
+	/// <summary>
+	/// Everything the analysis takes from the samples (spectral flux, kick flux, energy per frame and the loudness steps),
+	/// computed as the samples arrive, in the same order and with the same arithmetic as <see cref="Spectral"/> and
+	/// <see cref="Loudness"/>: the results match bit for bit, and a one-hour mix needs a few MB instead of 300+
+	/// (measured 9/12/2026). <paramref name="length"/> is the number of samples that will be added.
+	/// </summary>
+	public sealed class Stream
+	{
+		public readonly int Length, Rate;
+
+		public readonly double[] FluxFrames, LowFluxFrames, RmsFrames;
+
+		private readonly int _frames, _bins, _maxBin, _lowBin;
+
+		private readonly double[] _window, _re, _im, _prev, _cur, _next;
+
+		private readonly Fft _fft;
+
+		private bool _havePrev, _finished;
+
+		private int _t; // next pair of frames to transform
+
+		// recent samples: _buf[i] is sample _bufStart + i
+		private float[] _buf = new float[16384];
+
+		private long _bufStart;
+
+		private int _bufCount;
+
+		private long _count;
+
+		private readonly int _step, _block, _steps;
+
+		private readonly double[] _stepPower;
+
+		private readonly Biquad _shelf, _highPass;
+
+		private BiquadState _s1, _s2;
+
+		public Stream(int length, int rate)
+		{
+			Length = length;
+			Rate = rate;
+			_frames = length / Hop + 1;
+			FluxFrames = new double[_frames];
+			LowFluxFrames = new double[_frames];
+			RmsFrames = new double[_frames];
+			_bins = FftSize / 2;
+			_maxBin = Math.Min(_bins, (int)(8000.0 * FftSize / SampleRate));
+			_lowBin = Math.Max(2, (int)(200.0 * FftSize / SampleRate));
+			_window = new double[FftSize];
+			for (int i = 0; i < FftSize; i++)
+			{
+				_window[i] = 0.5 - 0.5 * Math.Cos(2 * Math.PI * i / FftSize);
+			}
+			_fft = new Fft(FftSize);
+			_re = new double[FftSize];
+			_im = new double[FftSize];
+			_prev = new double[_bins + 1];
+			_cur = new double[_bins + 1];
+			_next = new double[_bins + 1];
+			_step = (int)(0.1 * rate);
+			_block = (int)(0.4 * rate);
+			_steps = length / _step;
+			_stepPower = new double[_steps];
+			_shelf = Biquad.HighShelf(rate, 1681.97, 3.99984);
+			_highPass = Biquad.HighPass(rate, 38.135, 0.5003);
+		}
+
+		public void Add(float v)
+		{
+			if (_count >= Length)
+			{
+				return;
+			}
+			long i = _count++;
+			RmsFrames[i / Hop] += v * (double)v;
+			if (i < (long)_steps * _step)
+			{
+				float k = _s2.Process(in _highPass, _s1.Process(in _shelf, v));
+				_stepPower[i / _step] += k * (double)k;
+			}
+			if (_bufCount == _buf.Length)
+			{
+				// keep only what the next transforms still read
+				long keepFrom = Math.Max(_bufStart, (long)_t * Hop - FftSize / 2);
+				int drop = (int)Math.Min(_bufCount, keepFrom - _bufStart);
+				if (drop > 0)
+				{
+					Array.Copy(_buf, drop, _buf, 0, _bufCount - drop);
+					_bufStart += drop;
+					_bufCount -= drop;
+				}
+				if (_bufCount == _buf.Length)
+				{
+					Array.Resize(ref _buf, _buf.Length * 2);
+				}
+			}
+			_buf[_bufCount++] = v;
+			// a pair of frames reads up to sample t * Hop - FftSize / 2 + FftSize - 1 + Hop
+			while (_t < _frames && (long)_t * Hop + FftSize / 2 + Hop <= _count)
+			{
+				TransformPair();
+			}
+		}
+
+		public void Finish()
+		{
+			if (_finished)
+			{
+				return;
+			}
+			_finished = true;
+			while (_t < _frames)
+			{
+				TransformPair();
+			}
+			for (int t = 0; t < _frames; t++)
+			{
+				int start = t * Hop, end = Math.Min(Length, start + Hop);
+				RmsFrames[t] = end > start ? Math.Sqrt(RmsFrames[t] / (end - start)) : 0;
+			}
+		}
+
+		public double Loudness()
+		{
+			return Math.Round(GatedLoudness(_stepPower, _block) + 3.0, 2);
+		}
+
+		private float At(long s)
+		{
+			// past what was added (a short file): silence, like the zeros of the whole-song array
+			return s < 0 || s >= Length || s >= _bufStart + _bufCount || s < _bufStart ? 0 : _buf[s - _bufStart];
+		}
+
+		private void TransformPair()
+		{
+			int t = _t;
+			for (int i = 0; i < FftSize; i++)
+			{
+				long s0 = (long)t * Hop - FftSize / 2 + i, s1 = s0 + Hop;
+				_re[i] = At(s0) * _window[i];
+				_im[i] = (t + 1 < _frames ? At(s1) : 0) * _window[i];
+			}
+			_fft.Transform(_re, _im);
+			double scale = 4.0 / FftSize;
+			for (int k = 0; k <= _bins; k++)
+			{
+				int nk = (FftSize - k) % FftSize;
+				double ar = (_re[k] + _re[nk]) / 2, ai = (_im[k] - _im[nk]) / 2;
+				double br = (_im[k] + _im[nk]) / 2, bi = -(_re[k] - _re[nk]) / 2;
+				_cur[k] = Math.Log(1 + 100 * Math.Sqrt(ar * ar + ai * ai) * scale);
+				_next[k] = Math.Log(1 + 100 * Math.Sqrt(br * br + bi * bi) * scale);
+			}
+			Flux(_havePrev ? _prev : _cur, _cur, _maxBin, _lowBin, out FluxFrames[t], out LowFluxFrames[t]);
+			if (t + 1 < _frames)
+			{
+				Flux(_cur, _next, _maxBin, _lowBin, out FluxFrames[t + 1], out LowFluxFrames[t + 1]);
+				Array.Copy(_next, _prev, _bins + 1);
+			}
+			else
+			{
+				Array.Copy(_cur, _prev, _bins + 1);
+			}
+			_havePrev = true;
+			_t += 2;
 		}
 	}
 

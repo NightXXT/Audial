@@ -1,0 +1,9 @@
+# renders e arquivos que os scripts geram de novo
+out/
+narracao/*.wav
+narracao/ref/
+narracao/provisoria/
+narracao/cortes.json
+# áudio: a música (Suno) e a locução (ElevenLabs) ficam fora do git; veja o README
+assets/
+narracao/*.mp3

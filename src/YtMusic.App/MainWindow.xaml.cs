@@ -32,7 +32,6 @@ using Windows.System;
 using Windows.UI;
 using Windows.UI.ViewManagement;
 using YtMusic.App.Platform;
-using YtMusic.App.Platform.Lighting;
 using YtMusic.App.Views;
 using YtMusic.Core.Abstractions;
 using YtMusic.Core.Models;
@@ -147,7 +146,6 @@ public sealed partial class MainWindow : Window
 		App.Diagnose("Startup: appearance applied");
 		App.GetService<DiscordPresenceService>().ApplySettings();
 		App.GetService<LiveOverlayService>().ApplySettings();
-		App.GetService<LightingService>().ApplySettings();
 		App.GetService<Platform.Games.GameRadioServer>().ApplySettings();
 		App.GetService<Platform.Games.CabinMode>().ApplySettings();
 		App.GetService<Platform.Games.GameButtons>().ApplySettings();
@@ -459,6 +457,11 @@ public sealed partial class MainWindow : Window
 				string? query = Environment.GetEnvironmentVariable("AUDIAL_AUTOMIX_QUERY");
 				_ = UiLagTest.RunAsync(string.IsNullOrWhiteSpace(query) ? "Alok" : query, NavigateTo, () => ContentFrame.Content as UIElement, base.AppWindow);
 			}
+			if (Environment.GetCommandLineArgs().Contains("--analysis-read-test") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")) && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_WAV_DIR")))
+			{
+				string wavDir = Environment.GetEnvironmentVariable("AUDIAL_WAV_DIR")!;
+				_ = Task.Run(() => Platform.Audio.Analysis.TrackAnalyzer.RunReadTest(wavDir));
+			}
 			if (Shell.IsPublicMusic && Environment.GetCommandLineArgs().Contains("--memory-test") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")))
 			{
 				_ = RunMemoryTestAsync();
@@ -593,7 +596,7 @@ public sealed partial class MainWindow : Window
 		Workspace.Visibility = Visibility.Visible;
 		UpdateAlbumsVisibility();
 		UpdateSidebar("home");
-		LoadSidebarAsync();
+		_ = LoadSidebarAsync();
 		ContentFrame.Navigate(typeof(HomePage));
 		// the last song of the previous session, ready in the player bar
 		App.GetService<PlaybackMemory>().Restore();
@@ -846,10 +849,6 @@ public sealed partial class MainWindow : Window
 		if (SettingsViewModel.SoundProperties.Contains(propertyName))
 		{
 			(App.GetService<IPlayer>() as NativeAudioPlayer)?.ApplySoundSettings();
-		}
-		if (propertyName == "LightsEnabled")
-		{
-			App.GetService<LightingService>().ApplySettings();
 		}
 	}
 
@@ -1280,7 +1279,6 @@ public sealed partial class MainWindow : Window
 		ShutdownStep("game radio", () => Own<Platform.Games.GameRadioServer>().Dispose());
 		ShutdownStep("discord", () => Own<DiscordPresenceService>().Dispose());
 		ShutdownStep("receiver", () => Own<GoogleMusicReceiver>().Dispose());
-		ShutdownStep("lights", () => Own<LightingService>().Dispose());
 		ShutdownStep("playback memory", () => Own<PlaybackMemory>().Dispose());
 	}
 

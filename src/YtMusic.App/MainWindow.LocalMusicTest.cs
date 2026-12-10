@@ -29,8 +29,22 @@ public sealed partial class MainWindow
 		string? shots = Environment.GetEnvironmentVariable("AUDIAL_SHOTS_DIR");
 		try
 		{
+			// 0. with no folder picked (a fresh data folder) the system's Music folder is listed; the test swaps it for its own
+			App.Diagnose($"LOCAL TEST default folders: {library.UsesDefaultFolders} [{string.Join(" | ", library.Folders)}]");
+			if (library.Folders.Count > 0)
+			{
+				Check(library.UsesDefaultFolders && library.Folders.SequenceEqual(YtMusic.Services.Library.LocalMusicLibrary.DefaultFolders(), StringComparer.OrdinalIgnoreCase), "a fresh library lists the Music folder");
+			}
+			foreach (string old in library.Folders.ToArray())
+			{
+				library.RemoveFolder(old);
+			}
+			Check(library.Folders.Count == 0, "taking the default folder out leaves no folder (and it stays out)");
+
 			// 1. the folder is read
 			library.AddFolder(folder);
+			Check(library.Folders.Count == 1 && !library.UsesDefaultFolders, "only the picked folder is listed");
+			App.Diagnose("LOCAL TEST picked folder: " + string.Join(" | ", library.Folders));
 			NavigateTo("pc");
 			await UntilAsync(() => !library.IsScanning && library.Tracks.Count >= 5, 60);
 			await Task.Delay(1500);
@@ -182,6 +196,32 @@ public sealed partial class MainWindow
 			library.AddFolder(folder);
 			await UntilAsync(() => !library.IsScanning && library.Tracks.Count == 5, 30);
 			App.Diagnose("LOCAL TEST remove and add folder OK");
+
+			// 11. the folder selector shows one folder at a time: the loose files and the "Ogg" folder inside the picked one
+			NavigateTo("pc");
+			await UntilAsync(() => ContentFrame.Content is Views.TrackListPage { FolderFilterPlaces: 2 }, 10);
+			Check(ContentFrame.Content is Views.TrackListPage { FolderFilterPlaces: 2 }, "the selector offers the loose files and the Ogg folder");
+			Views.TrackListPage list = (Views.TrackListPage)ContentFrame.Content;
+			list.PickFolderFilter("Ogg");
+			await UntilAsync(() => list.ViewModel.Tracks.Count == 1, 5);
+			Check(list.ViewModel.Tracks.Count == 1 && list.ViewModel.Tracks[0].Title == "Ogg do Zé", "the Ogg folder shows only its song");
+			await Task.Delay(800);
+			await ShotAsync(shots, "local-pasta-ogg");
+			list.PickFolderFilter(System.IO.Path.GetFileName(folder.TrimEnd('\\')));
+			await UntilAsync(() => list.ViewModel.Tracks.Count == 4, 5);
+			Check(list.ViewModel.Tracks.Count == 4 && list.ViewModel.Tracks.All(t => t.Title != "Ogg do Zé"), "the loose files show without the Ogg folder");
+			list.PickFolderFilter(null);
+			await UntilAsync(() => list.ViewModel.Tracks.Count == 5, 5);
+			Check(list.ViewModel.Tracks.Count == 5, "all folders show every song again");
+			App.Diagnose("LOCAL TEST folder selector OK");
+
+			// 12. the settings list the picked folder too
+			NavigateTo("settings");
+			await UntilAsync(() => ContentFrame.Content is Views.SettingsPage { ComputerFolderRows: 1 }, 10);
+			App.Diagnose("LOCAL TEST settings list the folder OK");
+			((Views.SettingsPage)ContentFrame.Content).ShowComputerCard();
+			await Task.Delay(1200);
+			await ShotAsync(shots, "local-configuracoes");
 
 			await player.PauseAsync();
 			App.Diagnose("LOCAL TEST PASS");

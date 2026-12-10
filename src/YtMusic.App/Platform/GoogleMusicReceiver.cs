@@ -153,8 +153,8 @@ public sealed class GoogleMusicReceiver : ObservableObject, IDisposable
 			IsRunning = true;
 			Status = L.T("Conectando ao Google…");
 			PairingCode = "";
-			ReadAsync(_process, _lifetime.Token);
-			DrainErrorsAsync(_process, _lifetime.Token);
+			_ = ReadAsync(_process, _lifetime.Token);
+			_ = DrainErrorsAsync(_process, _lifetime.Token);
 			_timer.Start();
 		}
 		catch (Exception ex) when (((ex is IOException || ex is JsonException || ex is Win32Exception) ? 1 : 0) != 0)

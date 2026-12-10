@@ -32,7 +32,7 @@ const pt = {
   },
   parceiros: {
     h2: "Funciona junto com o que você já usa",
-    itens: ["Windows 10 e 11", "Discord", "OBS", "TikTok LIVE Studio", "Euro Truck Simulator 2", "American Truck Simulator", "Razer Chroma", "SteelSeries", "OpenRGB", "Teams e Zoom"],
+    itens: ["Windows 10 e 11", "Discord", "OBS", "TikTok LIVE Studio", "Euro Truck Simulator 2", "American Truck Simulator", "Teams e Zoom"],
   },
   recursos: { kicker: "Recursos", abas: ["Busca", "Mini player", "Ouvir junto", "Som"] },
   beneficios: {
@@ -120,7 +120,7 @@ const pt = {
       ["Pra jogar e pra live", [
         ["caminhao", "Rádio do caminhão", "No Euro Truck Simulator 2 e no American Truck Simulator, suas músicas tocam no rádio da cabine."],
         ["chat", "Pedidos pelo chat da live", "Quem assiste pede música com <code>!musica</code>, com filtro de palavras e limite por pessoa. O overlay mostra seguidores, inscritos e presentes."],
-        ["teclado-luz", "Luz no teclado e no mouse", "Teclados, mouses e fitas de LED dançam nas cores da capa. Funciona com a Iluminação dinâmica do Windows, Razer Chroma, SteelSeries e OpenRGB."],
+        ["play", "Música nos botões do volante", "No ETS2 e no ATS, os botões do volante, do joystick ou do controle passam, voltam e pausam a música sem sair do jogo."],
         ["microfone", "Abaixa quando alguém fala", "Numa chamada do Discord, Teams ou Zoom, a música baixa sozinha e volta quando o papo acaba."],
       ]],
       ["No dia a dia", [
@@ -141,7 +141,7 @@ const pt = {
     sub: "Não tem conta nem login: o que o Audial guarda fica só no seu PC.",
     link: "Ler a política de privacidade", href: "/privacidade",
   },
-  video: { h2: "O Audial em um minuto.", aria: "Assistir ao vídeo do Audial", botao: "Assistir · 0:57" },
+  video: { h2: "O Audial em um minuto e meio.", aria: "Assistir ao vídeo do Audial", botao: "Assistir · 1:29" },
   duvidas: {
     h2: "Antes de instalar.",
     itens: [
@@ -213,7 +213,7 @@ const en: Textos = {
   },
   parceiros: {
     h2: "Works with what you already use",
-    itens: ["Windows 10 and 11", "Discord", "OBS", "TikTok LIVE Studio", "Euro Truck Simulator 2", "American Truck Simulator", "Razer Chroma", "SteelSeries", "OpenRGB", "Teams and Zoom"],
+    itens: ["Windows 10 and 11", "Discord", "OBS", "TikTok LIVE Studio", "Euro Truck Simulator 2", "American Truck Simulator", "Teams and Zoom"],
   },
   recursos: { kicker: "Features", abas: ["Search", "Mini player", "Listen together", "Sound"] },
   beneficios: {
@@ -301,7 +301,7 @@ const en: Textos = {
       ["For gaming and streaming", [
         ["caminhao", "Truck radio", "In Euro Truck Simulator 2 and American Truck Simulator, your music plays on the cab radio."],
         ["chat", "Song requests from chat", "Viewers request songs with <code>!sr</code>, with a word filter and a limit per person. The overlay shows followers, subscribers and gifts."],
-        ["teclado-luz", "Lights on your keyboard and mouse", "Keyboards, mice and LED strips dance in the cover's colors. Works with Windows Dynamic Lighting, Razer Chroma, SteelSeries and OpenRGB."],
+        ["play", "Music on your wheel buttons", "In ETS2 and ATS, the buttons on your wheel, joystick or gamepad skip, go back and pause the music without leaving the game."],
         ["microfone", "Goes quiet when someone talks", "On a Discord, Teams or Zoom call, the music lowers by itself and comes back when the talking stops."],
       ]],
       ["Every day", [
@@ -322,7 +322,7 @@ const en: Textos = {
     sub: "There's no account and no sign-in: whatever Audial saves stays on your PC.",
     link: "Read the privacy policy", href: "/en/privacy",
   },
-  video: { h2: "Audial in one minute.", aria: "Watch the Audial video (in Portuguese)", botao: "Watch · 0:57" },
+  video: { h2: "Audial in a minute and a half.", aria: "Watch the Audial video (in Portuguese)", botao: "Watch · 1:29" },
   duvidas: {
     h2: "Before you install.",
     itens: [

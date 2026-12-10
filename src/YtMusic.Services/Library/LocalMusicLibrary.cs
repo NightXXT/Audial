@@ -53,6 +53,9 @@ public sealed class LocalMusicLibrary : ILocalMusicLibrary, IDisposable
 
 	private bool _disposed;
 
+	// nothing picked yet: the system's Music folder stands in until the person adds or removes a folder
+	private bool _usingDefaults;
+
 	/// <summary>Where the covers taken out of the tags are kept (the UI only shows local images from here).</summary>
 	public static string CoversDirectory => Path.Combine(AppPaths.DataDirectory, "local-covers");
 
@@ -68,6 +71,26 @@ public sealed class LocalMusicLibrary : ILocalMusicLibrary, IDisposable
 	}
 
 	public IReadOnlyList<Track> Tracks => _tracks;
+
+	public bool UsesDefaultFolders => _usingDefaults;
+
+	/// <summary>The folders listed while the person has picked none: the Music folder (Windows' "Música", ~/Music on Linux).</summary>
+	public static IReadOnlyList<string> DefaultFolders()
+	{
+		List<string> list = new List<string>();
+		try
+		{
+			string music = Environment.GetFolderPath(Environment.SpecialFolder.MyMusic);
+			if (!string.IsNullOrEmpty(music) && Directory.Exists(music))
+			{
+				list.Add(Path.TrimEndingDirectorySeparator(Path.GetFullPath(music)));
+			}
+		}
+		catch (Exception ex) when (ex is ArgumentException || ex is IOException || ex is NotSupportedException || ex is System.Security.SecurityException || ex is PlatformNotSupportedException)
+		{
+		}
+		return list;
+	}
 
 	public bool IsScanning => _scanning;
 
@@ -111,6 +134,7 @@ public sealed class LocalMusicLibrary : ILocalMusicLibrary, IDisposable
 			}
 			_folders.RemoveAll(f => IsInside(f, full));
 			_folders.Add(full);
+			_usingDefaults = false;
 		}
 		Watch(full);
 		Save();
@@ -126,6 +150,7 @@ public sealed class LocalMusicLibrary : ILocalMusicLibrary, IDisposable
 			{
 				return;
 			}
+			_usingDefaults = false;
 			if (_watchers.Remove(path, out FileSystemWatcher? w))
 			{
 				w.Dispose();
@@ -570,6 +595,9 @@ public sealed class LocalMusicLibrary : ILocalMusicLibrary, IDisposable
 	{
 		public int Version { get; set; } = 1;
 
+		/// <summary>False while the folders are only the defaults (indexes saved before this field count as picked).</summary>
+		public bool Configured { get; set; } = true;
+
 		public List<string> Folders { get; set; } = new List<string>();
 
 		public List<Entry> Files { get; set; } = new List<Entry>();
@@ -579,16 +607,25 @@ public sealed class LocalMusicLibrary : ILocalMusicLibrary, IDisposable
 	{
 		try
 		{
-			if (!File.Exists(_indexPath))
+			Index? index = File.Exists(_indexPath) ? JsonSerializer.Deserialize<Index>(File.ReadAllText(_indexPath)) : null;
+			// an index from before 1.0.9 (Version 1) with no folder in it means nothing was picked: the defaults apply too
+			if (index != null && index.Version < 2 && !index.Folders.Any(f => !string.IsNullOrWhiteSpace(f)))
 			{
-				return;
+				index.Configured = false;
 			}
-			Index? index = JsonSerializer.Deserialize<Index>(File.ReadAllText(_indexPath));
+			if (index == null || !index.Configured)
+			{
+				_usingDefaults = true;
+				_folders = DefaultFolders().ToList();
+			}
 			if (index == null)
 			{
 				return;
 			}
-			_folders = index.Folders.Where(f => !string.IsNullOrWhiteSpace(f)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+			if (index.Configured)
+			{
+				_folders = index.Folders.Where(f => !string.IsNullOrWhiteSpace(f)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+			}
 			foreach (Entry e in index.Files)
 			{
 				if (!string.IsNullOrEmpty(e.Path) && _folders.Any(f => IsInside(e.Path, f)))
@@ -600,6 +637,11 @@ public sealed class LocalMusicLibrary : ILocalMusicLibrary, IDisposable
 		}
 		catch (Exception ex) when (ex is IOException || ex is JsonException || ex is UnauthorizedAccessException)
 		{
+			if (_folders.Count == 0 && !File.Exists(_indexPath))
+			{
+				_usingDefaults = true;
+				_folders = DefaultFolders().ToList();
+			}
 		}
 	}
 
@@ -610,7 +652,7 @@ public sealed class LocalMusicLibrary : ILocalMusicLibrary, IDisposable
 			Index index;
 			lock (_gate)
 			{
-				index = new Index { Folders = _folders.ToList(), Files = _entries.Values.ToList() };
+				index = new Index { Version = 2, Configured = !_usingDefaults, Folders = _folders.ToList(), Files = _entries.Values.ToList() };
 			}
 			string temp = _indexPath + ".tmp";
 			File.WriteAllText(temp, JsonSerializer.Serialize(index));

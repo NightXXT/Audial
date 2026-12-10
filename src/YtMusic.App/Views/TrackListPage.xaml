@@ -72,6 +72,11 @@
                                         </Button>
                                         <ProgressRing x:Name="ScanRing" Width="18" Height="18" IsActive="False" VerticalAlignment="Center" />
                                     </StackPanel>
+                                    <StackPanel x:Name="FolderFilterPanel" Orientation="Horizontal" Spacing="10" Visibility="Collapsed">
+                                        <FontIcon Glyph="&#xE8B7;" FontSize="14" VerticalAlignment="Center" />
+                                        <TextBlock Text="{l:Tx T='Ver a pasta'}" Style="{StaticResource Text.Secondary}" VerticalAlignment="Center" />
+                                        <ComboBox x:Name="FolderFilter" MinWidth="260" MaxWidth="420" SelectionChanged="OnFolderFilterChanged" ToolTipService.ToolTip="{l:Tx T='Escolha uma pasta para ver só as músicas dela'}" />
+                                    </StackPanel>
                                     <ItemsControl x:Name="FolderList">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
@@ -79,6 +84,7 @@
                                             </ItemsPanelTemplate>
                                         </ItemsControl.ItemsPanel>
                                     </ItemsControl>
+                                    <TextBlock x:Name="DefaultFoldersHint" Visibility="Collapsed" Style="{StaticResource Text.Time}" TextWrapping="Wrap" />
                                     <TextBlock Text="{l:Tx T='Os arquivos tocam do seu PC e nunca são enviados: nem o arquivo, nem as tags, nem o caminho.'}" Style="{StaticResource Text.Time}" TextWrapping="Wrap" />
                                 </StackPanel>
                             </StackPanel>

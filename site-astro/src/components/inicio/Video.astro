@@ -9,7 +9,7 @@ const { t } = Astro.props;
     <h2>{t.video.h2}</h2>
     <div class="player">
       <button class="player-cover" id="playVideo" aria-label={t.video.aria}>
-        <img src="/img/video-poster.webp?v=4" alt="" width="1280" height="720" loading="lazy">
+        <img src="/img/video-poster.webp?v=5" alt="" width="1280" height="720" loading="lazy">
         <span class="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></svg>{t.video.botao}</span>
       </button>
     </div>
@@ -20,8 +20,8 @@ const { t } = Astro.props;
   const btn = document.getElementById("playVideo");
   btn?.addEventListener("click", () => {
     const v = document.createElement("video");
-    v.src = "/video/audial.mp4?v=5";
-    v.poster = "/img/video-poster.webp?v=4";
+    v.src = "/video/audial.mp4?v=6";
+    v.poster = "/img/video-poster.webp?v=5";
     v.controls = true; v.autoplay = true; v.playsInline = true; v.preload = "auto";
     btn.replaceWith(v);
     v.play().catch(() => {});

@@ -156,9 +156,6 @@ public sealed class AppSettings
 
 	public string AutomixLength { get; set; } = "auto";
 
-	/// <summary>Keyboards, mice and LED strips (Windows Dynamic Lighting, Razer, SteelSeries, OpenRGB).</summary>
-	public bool LightsEnabled { get; set; } = true;
-
 	/// <summary>The glow in the player bar and on Tocando agora.</summary>
 	public bool WindowGlowEnabled { get; set; } = true;
 

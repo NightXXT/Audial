@@ -84,7 +84,9 @@ public sealed class DiscordPresenceService : IDisposable
 		}
 		// with the room's code on Discord ("Juntar-se"), whoever arrives asks first
 		_room.AskBeforeJoin = _settings.DiscordPresenceEnabled;
-		if (!_settings.DiscordPresenceEnabled || !text.All(char.IsAsciiDigit))
+		// with "Mostrar no Discord" off Audial still connects, showing nothing: a friend's invite ("Entrar") needs this
+		// link to Discord to open Audial and reach the room (RefreshPresence keeps the activity clear)
+		if (!text.All(char.IsAsciiDigit))
 		{
 			ReleaseClient();
 			return;
@@ -99,7 +101,9 @@ public sealed class DiscordPresenceService : IDisposable
 				// and Discord opens Audial first when it is closed (the discord-<id> scheme points at this exe)
 				try
 				{
-					_client.RegisterUriScheme(null, Environment.ProcessPath);
+					// quoted: the library writes the path as the command as-is, and an unquoted one breaks on a folder
+					// with a space (C:\Users\Maria Silva\...), so Discord could not open Audial
+					_client.RegisterUriScheme(null, "\"" + Environment.ProcessPath + "\"");
 				}
 				catch (Exception ex) when (!(ex is OutOfMemoryException))
 				{
@@ -157,6 +161,11 @@ public sealed class DiscordPresenceService : IDisposable
 	{
 		if (_disposed || _client == null)
 		{
+			return;
+		}
+		if (!_settings.DiscordPresenceEnabled)
+		{
+			ClearPresence();
 			return;
 		}
 		PlayerState state = _playback.Player.State;

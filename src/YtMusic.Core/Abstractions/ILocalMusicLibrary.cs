@@ -13,6 +13,9 @@ public interface ILocalMusicLibrary
 {
 	IReadOnlyList<string> Folders { get; }
 
+	/// <summary>True while the person has picked no folder and the system's Music folder is listed in its place.</summary>
+	bool UsesDefaultFolders => false;
+
 	/// <summary>Every track found, sorted by artist, album and track number.</summary>
 	IReadOnlyList<Track> Tracks { get; }
 

@@ -119,14 +119,10 @@ internal sealed class TrackAnalyzer
 			long td = watch.ElapsedMilliseconds;
 			await TranscodeAsync(vlc, source, wav);
 			long t1 = watch.ElapsedMilliseconds;
-			float[] mono = ReadWav(wav, out int rate, out BeatAnalysis.StereoLoudnessMeter? stereo);
-			if (rate != BeatAnalysis.SampleRate)
-			{
-				mono = Resample(mono, rate, BeatAnalysis.SampleRate);
-				rate = BeatAnalysis.SampleRate;
-			}
+			BeatAnalysis.Stream mono = ReadWavResampled(wav, BeatAnalysis.SampleRate, out BeatAnalysis.StereoLoudnessMeter? stereo);
+			int rate = BeatAnalysis.SampleRate;
 			long t2 = watch.ElapsedMilliseconds;
-			TrackAnalysis result = BeatAnalysis.Analyze(mono, rate);
+			TrackAnalysis result = BeatAnalysis.Analyze(mono);
 			long t3 = watch.ElapsedMilliseconds;
 			if (stereo != null && mono.Length >= rate * 5)
 			{
@@ -167,17 +163,14 @@ internal sealed class TrackAnalyzer
 	/// </summary>
 	private const int TranscodeRate = 48000;
 
-	/// <summary>Windowed-sinc resampling (Blackman, 32 taps a side, cut at 90% of the lower Nyquist): what LibVLC's
-	/// resampler did, for the analysis only (the music you hear never goes through here).</summary>
-	internal static float[] Resample(float[] input, int from, int to)
+	private const int Half = 32;
+
+	/// <summary>The resampler's normalised 64-tap kernels, one per phase (output i uses phase i % up).</summary>
+	private static float[] ResampleKernels(int from, int to, out int up, out int down)
 	{
-		if (from == to || input.Length == 0)
-		{
-			return input;
-		}
-		const int Half = 32;
 		int g = Gcd(from, to);
-		int up = to / g, down = from / g; // output i sits at input (i * down) / up: the phase repeats every `up` outputs
+		up = to / g;
+		down = from / g; // output i sits at input (i * down) / up: the phase repeats every `up` outputs
 		if (up > 4096)
 		{
 			throw new ArgumentException("Unsupported rate pair");
@@ -203,6 +196,18 @@ internal sealed class TrackAnalyzer
 				kernels[phase * 2 * Half + k] = (float)(kernels[phase * 2 * Half + k] / total);
 			}
 		}
+		return kernels;
+	}
+
+	/// <summary>Windowed-sinc resampling (Blackman, 32 taps a side, cut at 90% of the lower Nyquist): what LibVLC's
+	/// resampler did, for the analysis only (the music you hear never goes through here).</summary>
+	internal static float[] Resample(float[] input, int from, int to)
+	{
+		if (from == to || input.Length == 0)
+		{
+			return input;
+		}
+		float[] kernels = ResampleKernels(from, to, out int up, out int down);
 		int length = (int)((long)input.Length * up / down);
 		float[] output = new float[length];
 		System.Threading.Tasks.Parallel.For(0, (length + 65535) / 65536, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 2 }, block =>
@@ -329,6 +334,145 @@ internal sealed class TrackAnalyzer
 		}
 	}
 
+	/// <summary>
+	/// Reads LibVLC's 16-bit WAV a block at a time, resamples it to <paramref name="to"/> Hz and feeds the analysis as it
+	/// goes: the same samples as <see cref="ReadWav"/> followed by <see cref="Resample"/>, bit for bit, without the song in
+	/// memory (measured 10/12/2026: a 30-minute mix allocated 507 MB the old way, 27 MB this way).
+	/// </summary>
+	internal static BeatAnalysis.Stream ReadWavResampled(string path, int to, out BeatAnalysis.StereoLoudnessMeter? stereo)
+	{
+		using FileStream file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, FileOptions.SequentialScan);
+		ReadWavHeader(file, out int rate, out int channels, out long dataStart, out long dataLength);
+		int frames = (int)Math.Min(int.MaxValue / 4, dataLength / (2 * channels));
+		stereo = channels >= 2 ? new BeatAnalysis.StereoLoudnessMeter(rate) : null;
+		if (rate == to || frames == 0)
+		{
+			file.Position = 0;
+			float[] same = ReadWav(path, out _, out stereo);
+			var direct = new BeatAnalysis.Stream(same.Length, to);
+			foreach (float v in same)
+			{
+				direct.Add(v);
+			}
+			return direct;
+		}
+		float[] kernels = ResampleKernels(rate, to, out int up, out int down);
+		int length = (int)((long)frames * up / down);
+		var output = new BeatAnalysis.Stream(length, to);
+		// the input still needed: samples [bufStart, bufStart + bufCount); unread ones (a short file) count as silence
+		float[] buf = new float[1 << 17];
+		long bufStart = 0;
+		int bufCount = 0;
+		int next = 0;
+		long available = 0;
+		file.Position = dataStart;
+		byte[] block = new byte[65536 - 65536 % (2 * channels)];
+		bool ended = false;
+		while (next < length)
+		{
+			if (!ended && available < frames)
+			{
+				int want = (int)Math.Min(block.Length, (frames - available) * 2 * channels);
+				int got = 0;
+				while (got < want)
+				{
+					int n = file.Read(block, got, want - got);
+					if (n <= 0)
+					{
+						break;
+					}
+					got += n;
+				}
+				int count = got / (2 * channels);
+				if (count == 0)
+				{
+					ended = true;
+				}
+				// drop what no output needs any more, then make room
+				long keepFrom = Math.Max(bufStart, (long)next * down / up - Half + 1);
+				int drop = (int)Math.Max(0, Math.Min(bufCount, keepFrom - bufStart));
+				if (drop > 0)
+				{
+					Array.Copy(buf, drop, buf, 0, bufCount - drop);
+					bufStart += drop;
+					bufCount -= drop;
+				}
+				if (bufCount + count > buf.Length)
+				{
+					Array.Resize(ref buf, Math.Max(buf.Length * 2, bufCount + count));
+				}
+				for (int k = 0; k < count; k++)
+				{
+					int sum = 0;
+					for (int c = 0; c < channels; c++)
+					{
+						sum += BitConverter.ToInt16(block, (k * channels + c) * 2);
+					}
+					buf[bufCount++] = sum / (32768f * channels);
+					stereo?.Add(BitConverter.ToInt16(block, k * channels * 2) / 32768f, BitConverter.ToInt16(block, (k * channels + 1) * 2) / 32768f);
+				}
+				available += count;
+			}
+			bool all = ended || available >= frames;
+			for (; next < length; next++)
+			{
+				long position = (long)next * down;
+				int first = (int)(position / up) - Half + 1;
+				if (!all && first + 2 * Half > available)
+				{
+					break;
+				}
+				int k0 = (next % up) * 2 * Half;
+				float sum = 0;
+				for (int k = 0; k < 2 * Half; k++)
+				{
+					long j = first + k;
+					// inside the song but past what the file held: silence, like the zeros left in ReadWav's array
+					float x = j < 0 || j >= frames || j >= bufStart + bufCount ? 0f : buf[j - bufStart];
+					sum += kernels[k0 + k] * x;
+				}
+				output.Add(sum);
+			}
+		}
+		return output;
+	}
+
+	private static void ReadWavHeader(FileStream file, out int rate, out int channels, out long dataStart, out long dataLength)
+	{
+		using BinaryReader reader = new BinaryReader(file, System.Text.Encoding.ASCII, leaveOpen: true);
+		rate = BeatAnalysis.SampleRate;
+		long pos = 12;
+		dataStart = -1;
+		dataLength = 0;
+		channels = 1;
+		int bits = 16;
+		while (pos + 8 <= file.Length)
+		{
+			file.Position = pos;
+			string id = System.Text.Encoding.ASCII.GetString(reader.ReadBytes(4));
+			int size = reader.ReadInt32();
+			if (id == "fmt ")
+			{
+				file.Position = pos + 10;
+				channels = reader.ReadInt16();
+				rate = reader.ReadInt32();
+				file.Position = pos + 22;
+				bits = reader.ReadInt16();
+			}
+			else if (id == "data")
+			{
+				dataStart = pos + 8;
+				dataLength = size <= 0 || dataStart + size > file.Length ? file.Length - dataStart : size;
+				break;
+			}
+			pos += 8 + Math.Max(0, size) + (size & 1);
+		}
+		if (dataStart < 0 || bits != 16 || channels < 1 || channels > 8)
+		{
+			throw new InvalidDataException("Unexpected WAV");
+		}
+	}
+
 	/// <summary>Reads LibVLC's 16-bit WAV (trusting the file size over the header, in case it was not finalised): the mono
 	/// mix for the beat analysis and, for a stereo file, both channels for the loudness.</summary>
 	private static float[] ReadWav(string path, out int rate, out BeatAnalysis.StereoLoudnessMeter? stereo)
@@ -427,4 +571,48 @@ internal sealed class TrackAnalyzer
 	{
 		return new string(videoId.Where(c => char.IsLetterOrDigit(c) || c == '-' || c == '_').ToArray());
 	}
+
+	/// <summary>
+	/// `--analysis-read-test` (with AUDIAL_DIAGNOSTICS and AUDIAL_WAV_DIR, a folder of 16-bit WAVs): checks that the block
+	/// reader gives exactly the samples and loudness of the old whole-file read plus <see cref="Resample"/>, and logs how much
+	/// memory each way allocates. Logs "ANALYSIS READ TEST PASS" or "ANALYSIS READ TEST FAIL".
+	/// </summary>
+	internal static void RunReadTest(string folder)
+	{
+		try
+		{
+			int files = 0;
+			foreach (string wav in Directory.GetFiles(folder, "*.wav"))
+			{
+				long a0 = GC.GetAllocatedBytesForCurrentThread();
+				float[] oldMono = ReadWav(wav, out int rate, out BeatAnalysis.StereoLoudnessMeter? oldStereo);
+				if (rate != BeatAnalysis.SampleRate)
+				{
+					oldMono = Resample(oldMono, rate, BeatAnalysis.SampleRate);
+				}
+				long a1 = GC.GetAllocatedBytesForCurrentThread();
+				TrackAnalysis r1 = BeatAnalysis.Analyze(oldMono, BeatAnalysis.SampleRate);
+				long a2 = GC.GetAllocatedBytesForCurrentThread();
+				BeatAnalysis.Stream newMono = ReadWavResampled(wav, BeatAnalysis.SampleRate, out BeatAnalysis.StereoLoudnessMeter? newStereo);
+				TrackAnalysis r2 = BeatAnalysis.Analyze(newMono);
+				long a3 = GC.GetAllocatedBytesForCurrentThread();
+				double? l1 = oldStereo?.Result(), l2 = newStereo?.Result();
+				string j1 = JsonSerializer.Serialize(r1), j2 = JsonSerializer.Serialize(r2);
+				bool same = oldMono.Length == newMono.Length && Nullable.Equals(l1, l2) && j1 == j2;
+				App.Diagnose($"ANALYSIS READ {Path.GetFileName(wav)}: {rate} Hz, {oldMono.Length} samples, {(same ? "identical" : $"DIFFERENT (length {oldMono.Length}/{newMono.Length}, loudness {l1}/{l2}) {j1} || {j2}")}, {r2.Bpm:0.0} BPM, allocated {(a2 - a0) / 1048576.0:0.0} MB before, {(a3 - a2) / 1048576.0:0.0} MB now");
+				if (!same)
+				{
+					App.Diagnose("ANALYSIS READ TEST FAIL");
+					return;
+				}
+				files++;
+			}
+			App.Diagnose(files > 0 ? "ANALYSIS READ TEST PASS" : "ANALYSIS READ TEST FAIL no wav files");
+		}
+		catch (Exception ex)
+		{
+			App.Diagnose("ANALYSIS READ TEST FAIL " + ex);
+		}
+	}
+
 }
