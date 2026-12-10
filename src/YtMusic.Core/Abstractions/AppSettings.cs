@@ -12,6 +12,9 @@ public sealed class AppSettings
 
 	public bool PreferDataSaver { get; set; }
 
+	/// <summary>"Mostrar versões explícitas": where a song has an explicit and a clean version, the explicit one is shown and played.</summary>
+	public bool ShowExplicitVersions { get; set; } = true;
+
 	public double Volume { get; set; } = 0.8;
 
 	/// <summary>Shuffle in the player bar.</summary>

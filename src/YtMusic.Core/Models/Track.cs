@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace YtMusic.Core.Models;
 
-public sealed record Track(string Id, string Title, string Artist, string? Album, TimeSpan? Duration, string? ArtworkUrl, bool IsDemo = false)
+public sealed record Track(string Id, string Title, string Artist, string? Album, TimeSpan? Duration, string? ArtworkUrl, bool IsDemo = false, bool IsExplicit = false)
 {
 	/// <summary>
 	/// A file on this PC ("Músicas do PC"). Its id, tags, cover and path never leave the computer: no catalog lookup,

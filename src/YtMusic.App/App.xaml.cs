@@ -473,6 +473,8 @@ public partial class App : Application
 		ServiceCollection services = new ServiceCollection();
 		services.AddSingleton(settingsStore);
 		services.AddSingleton(settings);
+		// "Mostrar versões explícitas": which of the two versions of a song the catalog keeps
+		YtMusic.Core.Models.ExplicitVersions.Prefer = () => settings.ShowExplicitVersions;
 		services.AddSingleton<UpdateService>();
 		((IServiceCollection)services).AddSingleton((IUiDispatcher)new DispatcherQueueDispatcher(DispatcherQueue.GetForCurrentThread()));
 		if (demo)

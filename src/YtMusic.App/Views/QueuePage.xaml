@@ -90,7 +90,7 @@
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                             <TextBlock Text="{x:Bind Title}" Style="{StaticResource Text.Body}" FontSize="18" FontWeight="SemiBold" />
-                            <StackPanel Orientation="Horizontal" Spacing="8">
+                            <StackPanel Orientation="Horizontal" Spacing="8"><Border CornerRadius="3" Width="15" Height="15" Background="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" Visibility="{x:Bind platform:UiHelpers.Visible(IsExplicit)}" ToolTipService.ToolTip="{l:Tx T='Explícita'}" AutomationProperties.Name="{l:Tx T='Explícita'}"><TextBlock Text="E" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Brush.Background}" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
                                 <Border CornerRadius="8" Padding="8,1" Background="#33FB7185" VerticalAlignment="Center" Visibility="{x:Bind rec:SuggestionBadge.Visible(Id)}" ToolTipService.ToolTip="{x:Bind rec:SuggestionBadge.Reason(Id)}">
                                     <TextBlock Text="{l:Tx T='SUGERIDA'}" FontSize="10" FontWeight="SemiBold" CharacterSpacing="40" Foreground="{StaticResource Brush.Rose}" />
                                 </Border>

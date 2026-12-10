@@ -364,7 +364,8 @@ internal sealed class Recommender
 		if (mode == Mode.SongMix)
 		{
 			// one upload of each song ("Come As You Are" and its Devonshire Mix are the same song)
-			ranked = ranked.GroupBy(c => TitleKey(c.Track)).Select(g => g.OrderByDescending(c => c.Score).First()).ToList();
+			// (an explicit and a clean upload too: the version the settings prefer stays)
+			ranked = ranked.GroupBy(c => TitleKey(c.Track)).Select(g => g.OrderByDescending(c => g.Any(o => o.Track.IsExplicit != c.Track.IsExplicit) && ExplicitVersions.IsPreferred(c.Track)).ThenByDescending(c => c.Score).First()).ToList();
 		}
 		List<Track> picked = Pick(ranked, count, artists, mode == Mode.Discover || mode == Mode.SongMix ? 2 : 3, context, mode == Mode.SongMix ? 1 : 2);
 		lock (_reasons)

@@ -192,7 +192,8 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 		{
 			SearchKind.Tracks => SearchResults.Empty with
 			{
-				Tracks = ParseTracks(jsonDocument.RootElement)
+				// both versions of a song often come up: the one the settings prefer stays, in the place of the first
+				Tracks = ExplicitVersions.Pick(ParseTracks(jsonDocument.RootElement))
 			}, 
 			SearchKind.Artists => SearchResults.Empty with
 			{
@@ -530,7 +531,7 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 			}
 			break;
 		}
-		IReadOnlyList<Track> result = list.DistinctBy((Track x) => x.Id).ToArray();
+		IReadOnlyList<Track> result = ExplicitVersions.Pick(list.DistinctBy((Track x) => x.Id).ToArray());
 		Remember(_radio, videoId, (DateTime.UtcNow, result));
 		return result;
 	}
@@ -574,7 +575,13 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 			{
 			}
 		}
-		return new Track(id, title, artist, album, duration, Artwork(row));
+		return new Track(id, title, artist, album, duration, Artwork(row), IsExplicit: IsExplicit(row));
+	}
+
+	/// <summary>The row carries the "E" badge (explicit lyrics) YouTube Music shows next to the song or album.</summary>
+	private static bool IsExplicit(JsonElement row)
+	{
+		return Find(row, "musicInlineBadgeRenderer").Any((JsonElement badge) => FirstString(At(badge, "icon"), "iconType") == "MUSIC_EXPLICIT_BADGE");
 	}
 
 	private async Task<string?> GetPlayerArtworkAsync(string videoId, CancellationToken ct)
@@ -735,7 +742,7 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 					int[] array3 = text6.Split(':').Select(int.Parse).ToArray();
 					duration = ((array3.Length == 3) ? new TimeSpan(array3[0], array3[1], array3[2]) : new TimeSpan(0, array3[0], array3[1]));
 				}
-				list.Add(new Track(text4, text3, text5, StringAt(node2, "text") ?? ((!isAlbum || string.IsNullOrWhiteSpace(text)) ? null : text), duration, Artwork(item) ?? text2));
+				list.Add(new Track(text4, text3, text5, StringAt(node2, "text") ?? ((!isAlbum || string.IsNullOrWhiteSpace(text)) ? null : text), duration, Artwork(item) ?? text2, IsExplicit: IsExplicit(item)));
 			}
 		}
 		return list.DistinctBy((Track x) => x.Id).ToArray();
@@ -744,6 +751,8 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 	public static IReadOnlyList<PlaylistSummary> ParseCollections(JsonElement root)
 	{
 		List<PlaylistSummary> list = new List<PlaylistSummary>();
+		// an album often comes twice, explicit and clean, same title and same "Álbum • artist • year" line
+		Dictionary<string, int> twins = new Dictionary<string, int>();
 		foreach (JsonElement item in Renderers(root))
 		{
 			JsonElement node = At(item, "title");
@@ -763,7 +772,27 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 				}
 				if ((!(text2 == "LM") && !(text2 == "SE")) || 1 == 0)
 				{
-					list.Add(new PlaylistSummary(text2, text, null, Artwork(item)));
+					PlaylistSummary summary = new PlaylistSummary(text2, text, null, Artwork(item), IsExplicit: IsExplicit(item));
+					bool album = text2.StartsWith("MP", StringComparison.Ordinal);
+					string subtitle = Text(At(item, "subtitle"));
+					if (string.IsNullOrWhiteSpace(subtitle))
+					{
+						subtitle = string.Join("|", Flex(item).Skip(1).Select(Text));
+					}
+					string key = ExplicitVersions.Key(text, subtitle);
+					if (album && twins.TryGetValue(key, out int at) && list[at].IsExplicit != summary.IsExplicit)
+					{
+						if (summary.IsExplicit == ExplicitVersions.Prefer())
+						{
+							list[at] = summary;
+						}
+						continue;
+					}
+					if (album)
+					{
+						twins.TryAdd(key, list.Count);
+					}
+					list.Add(summary);
 				}
 			}
 		}

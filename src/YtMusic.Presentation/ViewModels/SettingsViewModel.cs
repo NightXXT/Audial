@@ -461,6 +461,23 @@ public sealed class SettingsViewModel : ObservableObject
 		}
 	}
 
+	public bool ShowExplicitVersions
+	{
+		get
+		{
+			return _settings.ShowExplicitVersions;
+		}
+		set
+		{
+			if (_settings.ShowExplicitVersions != value)
+			{
+				_settings.ShowExplicitVersions = value;
+				Save();
+				OnPropertyChanged("ShowExplicitVersions");
+			}
+		}
+	}
+
 	public bool DiscordPresenceEnabled
 	{
 		get

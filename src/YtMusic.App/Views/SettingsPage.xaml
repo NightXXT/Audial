@@ -108,6 +108,8 @@
                     <TextBlock Text="{l:Tx T='Use o ícone na bandeja para reabrir o aplicativo ou sair. A reprodução é pausada ao fechar para a bandeja.'}" Style="{StaticResource Text.Secondary}" FontSize="13" TextWrapping="Wrap" TextTrimming="None" />
                     <ToggleSwitch OnContent="{l:Tx T='Ativado'}" OffContent="{l:Tx T='Desativado'}" IsOn="{x:Bind ViewModel.PreferDataSaver, Mode=TwoWay}" Header="{l:Tx T='Preferir economia de dados'}" />
                     <TextBlock Text="{l:Tx T='A preferência fica salva, mas a integração atual não controla a qualidade do áudio, então ainda não reduz o consumo.'}" Style="{StaticResource Text.Secondary}" FontSize="13" TextWrapping="Wrap" TextTrimming="None" />
+                    <ToggleSwitch OnContent="{l:Tx T='Ativado'}" OffContent="{l:Tx T='Desativado'}" IsOn="{x:Bind ViewModel.ShowExplicitVersions, Mode=TwoWay}" Header="{l:Tx T='Mostrar versões explícitas'}" />
+                    <TextBlock Text="{l:Tx T='Quando uma música tem a versão explícita (E) e a versão sem palavrão, mostra e toca a explícita. Desligado, fica a versão sem palavrão.'}" Style="{StaticResource Text.Secondary}" FontSize="13" TextWrapping="Wrap" TextTrimming="None" />
                 </StackPanel>
             </Border>
             <Border x:Name="ComputerCard" Style="{StaticResource Card.Border}">
