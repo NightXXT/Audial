@@ -457,6 +457,11 @@ public sealed partial class MainWindow : Window
 				string? query = Environment.GetEnvironmentVariable("AUDIAL_AUTOMIX_QUERY");
 				_ = UiLagTest.RunAsync(string.IsNullOrWhiteSpace(query) ? "Alok" : query, NavigateTo, () => ContentFrame.Content as UIElement, base.AppWindow);
 			}
+			if (Environment.GetCommandLineArgs().Contains("--analysis-read-test") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")) && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_WAV_DIR")))
+			{
+				string wavDir = Environment.GetEnvironmentVariable("AUDIAL_WAV_DIR")!;
+				_ = Task.Run(() => Platform.Audio.Analysis.TrackAnalyzer.RunReadTest(wavDir));
+			}
 			if (Shell.IsPublicMusic && Environment.GetCommandLineArgs().Contains("--memory-test") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")))
 			{
 				_ = RunMemoryTestAsync();
