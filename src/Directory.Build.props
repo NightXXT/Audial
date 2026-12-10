@@ -1,0 +1,8 @@
+<Project>
+  <!-- Vale para Core, Services, Presentation e App (Linux e Mobile têm o próprio Directory.Build.props).
+       Mac: esses projetos saem x64 (feitos para o Windows) e o Mac M1 é arm64, que recusa carregar x64.
+       No Mac eles compilam para qualquer processador; no Windows e no Linux nada muda. -->
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
+    <PlatformTarget>AnyCPU</PlatformTarget>
+  </PropertyGroup>
+</Project>

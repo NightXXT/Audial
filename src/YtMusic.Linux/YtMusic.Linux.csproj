@@ -32,6 +32,12 @@
     <ProjectReference Include="..\YtMusic.Presentation\YtMusic.Presentation.csproj" />
   </ItemGroup>
 
+  <!-- Mac: o Mac não tem libvlc do sistema; a do pacote vai dentro do app (libvlc/osx-arm64 e osx-x64), e o
+       LibVLCSharp acha sozinho. -->
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
+    <PackageReference Include="VideoLAN.LibVLC.Mac" Version="3.1.3.2" />
+  </ItemGroup>
+
   <ItemGroup>
     <!-- Linux: usa a libvlc do sistema (apt install vlc / libvlc5). Windows (só teste): a do YtMusic.App\libvlc. -->
     <PackageReference Include="LibVLCSharp" Version="3.10.2" />
