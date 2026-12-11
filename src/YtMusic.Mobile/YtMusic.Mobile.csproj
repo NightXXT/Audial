@@ -20,8 +20,8 @@
     <!-- splash no fundo escuro do app, com o logo do Audial (Assets/Splash/splash_screen.svg) -->
     <UnoSplashScreenBackgroundColor>#191113</UnoSplashScreenBackgroundColor>
     <ApplicationId>br.com.audial</ApplicationId>
-    <ApplicationDisplayVersion>0.2.0</ApplicationDisplayVersion>
-    <ApplicationVersion>2</ApplicationVersion>
+    <ApplicationDisplayVersion>0.2.1</ApplicationDisplayVersion>
+    <ApplicationVersion>3</ApplicationVersion>
     <ApplicationPublisher>Audial</ApplicationPublisher>
     <Description>Audial, player de música</Description>
     <Product>Audial</Product>
