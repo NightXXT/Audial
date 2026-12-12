@@ -44,9 +44,13 @@ internal sealed class VoiceSide
 	// a slow compressor on the bass alone, then a smooth peak control on the whole result
 	private readonly float _bassAtk, _bassRel, _peakAtk, _peakRel;
 	private float _bassEnv;
-	private const float BassThreshold = 0.7f; // about -3 dBFS: only the bass's biggest peaks are held, so the
-	private const float BassRatio = 2f; // whole-mix peak control rarely acts, and the bass keeps its body
-	private const float PeakCeiling = 0.89f; // -1 dBFS: the limiter after it only has to touch, never squeeze
+	// about -3 dBFS at 2:1 on speakers: only the bass's biggest peaks are held, so the whole-mix peak control rarely
+	// acts, and the bass keeps its body. On headphones lighter (-1.4 dBFS at 1.5:1, 12/12/2026): the kick kept less
+	// than its own shape there, and headphones take the bass's peaks without strain
+	private readonly float _bassThreshold, _bassRatio;
+	// -1 dBFS on speakers: the limiter after it only has to touch, never squeeze. On headphones -0.5 dBFS: the kick
+	// gets that much more room before anything holds it back, and the limiter still only touches
+	private readonly float PeakCeiling;
 
 	// the peak control looks 3 ms ahead: the sound is delayed that much and the gain starts coming down before a peak
 	// arrives, so it is turned down smoothly instead of the wave being bent (what a hard, late squeeze sounds like)
@@ -73,7 +77,9 @@ internal sealed class VoiceSide
 	// Slowly, each kick keeps its whole shape; the fast control above is only a last resort.
 	private float _bSlow = 1;
 	private readonly float _bSlowAtk, _bSlowRel;
-	private const float BassSlowFloor = 0.4f;
+	// how far the bass's slow level may go: on headphones only ~4 dB (it was ~8), so a busy bass line keeps its
+	// weight instead of sinking under the song; past that the room above and the fast control take over
+	private readonly float BassSlowFloor;
 
 	// below 20 Hz nobody hears anything, it only shakes the speaker's cone: cut there, so 30 Hz stays whole
 	private readonly Biquad _subsonic;
@@ -93,6 +99,10 @@ internal sealed class VoiceSide
 		_bassLp = Biquad.LowPass(rate, 150);
 		_lp = Biquad.LowPass(rate, 7000);
 		_air = Biquad.HighPass(rate, 7000);
+		PeakCeiling = speakers ? 0.89f : 0.944f;
+		BassSlowFloor = speakers ? 0.4f : 0.63f;
+		_bassThreshold = speakers ? 0.7f : 0.85f;
+		_bassRatio = speakers ? 2f : 1.5f;
 		_bassAtk = (float)Math.Exp(-1 / (0.006 * rate)); // 6 ms: the first hit of the kick goes through, the rest is held
 		_look = Math.Max(16, (int)(0.003 * rate));
 		_dl = new float[_look];
@@ -125,8 +135,9 @@ internal sealed class VoiceSide
 		_airGain = 1 + (_speakers ? 0.27f : 0.38f) * k; // and the highs a little brighter: crisp, in balance with the bass
 		_width = 1 + (_speakers ? 0.3f : 0.55f) * k; // and around
 		_lift = 1 - 0.12f * k; // room above the music for the kick to hit (the punch is the contrast, not more level) // about as loud as the original: the ear is spared, the balance does the work
-		_bassGain = 1 + 0.6f * kb; // +4 dB: the clean crossover has no bump of its own, so the lift is all here // the bass present, never lighter than the original
-		_transient = (_speakers ? 2.0f : 3.0f) * kb; // how much harder the kick's start hits
+		_bassGain = 1 + (_speakers ? 0.6f : 0.8f) * kb; // +4 dB (headphones +5 dB): the clean crossover has no bump of its own, so the lift is all here // the bass present, never lighter than the original
+		_transient = (_speakers ? 2.0f : 1.5f) * kb; // how much harder the kick's start hits; on headphones it was 3, and those
+		// starts were what kept the bass held back, so the room went to the bass itself instead (12/12/2026)
 		if (Math.Abs(k - _configuredK) > 0.005f)
 		{
 			_configuredK = k;
@@ -137,8 +148,9 @@ internal sealed class VoiceSide
 			_punch = Biquad.Peaking(_rate, 55, 1.0, (_speakers ? 6 : 8) * kb); // the dry kick's body (30–90 Hz); the hit comes from the transient shaper
 			// the pressure on the ear (headphones only: speakers barely play it): the deep sub under the kick, held as long
 			// as the note lasts, what makes closed headphones press on the ear. The punch above only lifted 20–45 Hz by 0–3 dB
-			// on real tracks (measured 10/12/2026); this adds about 1.5 dB there after the peak control, for 0.2-0.7 dB less voice
-			_pressure = Biquad.Peaking(_rate, 35, 0.8, (_speakers ? 0 : 6.5) * kb);
+			// on real tracks (measured 10/12/2026); this adds about 1.5 dB there after the peak control, for 0.2-0.7 dB less voice.
+			// 8 dB since 12/12/2026: with the lighter holds, 20–45 Hz came up another 1.2–2 dB with the voice unchanged
+			_pressure = Biquad.Peaking(_rate, 35, 0.8, (_speakers ? 0 : 8) * kb);
 		}
 	}
 
@@ -187,9 +199,9 @@ internal sealed class VoiceSide
 			_bassEnv = ab > _bassEnv ? ab + (_bassEnv - ab) * _bassAtk : ab + (_bassEnv - ab) * _bassRel;
 			// measured after the room: when the song is already turned down for the kick, the bass isn't squeezed a second time
 			float envRoom = _bassEnv * _room;
-			if (envRoom > BassThreshold)
+			if (envRoom > _bassThreshold)
 			{
-				bass *= (BassThreshold + (envRoom - BassThreshold) / BassRatio) / envRoom;
+				bass *= (_bassThreshold + (envRoom - _bassThreshold) / _bassRatio) / envRoom;
 			}
 			float bassL = bass + bassSide, bassR = bass - bassSide;
 			// the band: a step back and wider
@@ -262,7 +274,7 @@ internal sealed class VoiceSide
 	}
 
 	/// <summary>The bass gain (0–1) that keeps rest + gain × bass under the ceiling (0 when the rest alone is over it).</summary>
-	private static float BassRoom(float rest, float bass)
+	private float BassRoom(float rest, float bass)
 	{
 		float sum = rest + bass;
 		if (Math.Abs(sum) <= PeakCeiling || Math.Abs(bass) < 1e-6f)
