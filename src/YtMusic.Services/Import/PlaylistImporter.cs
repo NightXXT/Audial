@@ -221,9 +221,14 @@ public sealed class PlaylistImporter
 
 	public TimeSpan Pause { get; init; } = TimeSpan.FromMilliseconds(250);
 
-	public PlaylistImporter(Func<string, CancellationToken, Task<IReadOnlyList<Track>>> search)
+	private readonly Func<string, CancellationToken, Task<Track?>>? _lookup;
+
+	/// <param name="search">The catalog search, for songs known only by title and artist.</param>
+	/// <param name="lookup">Title, artist and cover of one video id, for songs the file already names (Google Takeout).</param>
+	public PlaylistImporter(Func<string, CancellationToken, Task<IReadOnlyList<Track>>> search, Func<string, CancellationToken, Task<Track?>>? lookup = null)
 	{
 		_search = search;
+		_lookup = lookup;
 	}
 
 	public async Task<IReadOnlyList<TrackMatch>> MatchAsync(IReadOnlyList<ImportedTrack> tracks, IProgress<ImportProgress>? progress, CancellationToken ct)
@@ -232,7 +237,16 @@ public sealed class PlaylistImporter
 		int done = 0, found = 0, maybe = 0, missing = 0;
 		Dictionary<string, Task<IReadOnlyList<Track>>> cache = new Dictionary<string, Task<IReadOnlyList<Track>>>(StringComparer.OrdinalIgnoreCase);
 		using SemaphoreSlim gate = new SemaphoreSlim(Math.Max(1, Parallel));
-		async Task<IReadOnlyList<Track>> Search(string query)
+		Task<IReadOnlyList<Track>> Search(string query)
+		{
+			return Gated(() => _search(query, ct));
+		}
+		async Task<IReadOnlyList<Track>> Lookup(string videoId)
+		{
+			Track? track = await _lookup!(videoId, ct).ConfigureAwait(false);
+			return track == null ? Array.Empty<Track>() : new[] { track };
+		}
+		async Task<IReadOnlyList<Track>> Gated(Func<Task<IReadOnlyList<Track>>> call)
 		{
 			await gate.WaitAsync(ct).ConfigureAwait(false);
 			try
@@ -241,7 +255,7 @@ public sealed class PlaylistImporter
 				{
 					try
 					{
-						return await _search(query, ct).ConfigureAwait(false);
+						return await call().ConfigureAwait(false);
 					}
 					catch (Exception) when (!ct.IsCancellationRequested && attempt < 2)
 					{
@@ -267,17 +281,22 @@ public sealed class PlaylistImporter
 		}
 		Task[] work = tracks.Select(async (ImportedTrack track, int i) =>
 		{
-			string query = TrackMatcher.Query(track);
+			bool byId = track.VideoId != null && _lookup != null;
+			string query = byId ? "id:" + track.VideoId : TrackMatcher.Query(track);
 			Task<IReadOnlyList<Track>> search;
 			lock (cache)
 			{
 				if (!cache.TryGetValue(query, out search!))
 				{
-					search = Search(query);
+					search = byId ? Gated(() => Lookup(track.VideoId!)) : Search(query);
 					cache[query] = search;
 				}
 			}
-			TrackMatch match = TrackMatcher.Match(track, await search.ConfigureAwait(false));
+			IReadOnlyList<Track> results_ = await search.ConfigureAwait(false);
+			// a song named by its id is that song: found when YouTube still has it, missing when it was taken down
+			TrackMatch match = byId
+				? new TrackMatch(track, results_.Count > 0 ? MatchStatus.Found : MatchStatus.Missing, results_.Select((Track t) => new MatchCandidate(t, 1.0)).ToArray())
+				: TrackMatcher.Match(track, results_);
 			results[i] = match;
 			switch (match.Status)
 			{

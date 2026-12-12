@@ -210,7 +210,7 @@ public sealed partial class MainWindow : Window
 			HorizontalContentAlignment = HorizontalAlignment.Stretch,
 			Visibility = Visibility.Collapsed
 		};
-		Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(indicator, L.T("Importação do Spotify"));
+		Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(indicator, L.T("Importação de playlists"));
 		indicator.Click += delegate
 		{
 			if (ContentFrame.Content is not SpotifyImportPage)
@@ -228,7 +228,7 @@ public sealed partial class MainWindow : Window
 			}
 			indicator.Visibility = Visibility.Visible;
 			bool running = job.State == SpotifyImportJob.JobState.Running;
-			title.Text = running ? L.T("Importando do Spotify…") : L.T("Importação pronta");
+			title.Text = running ? L.T("Importando playlists…") : L.T("Importação pronta");
 			detail.Text = running ? L.F("{0} de {1} músicas", job.Done, job.Total) : L.T("Clique para revisar e criar");
 			bar.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
 			bar.Maximum = Math.Max(1, job.Total);

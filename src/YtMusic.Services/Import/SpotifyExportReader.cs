@@ -14,6 +14,9 @@ namespace YtMusic.Services.Import;
 /// <summary>One song as the exported file describes it (nothing here has been looked up yet).</summary>
 public sealed record ImportedTrack(string Title, IReadOnlyList<string> Artists, string? Album, TimeSpan? Duration, string? Isrc)
 {
+	/// <summary>Set when the file already names the song on YouTube (a Google Takeout): it is looked up by id, not searched.</summary>
+	public string? VideoId { get; init; }
+
 	public string ArtistLine => string.Join(", ", Artists);
 }
 
@@ -77,6 +80,10 @@ public static class SpotifyExportReader
 			{
 				result = ReadJson(text, budget);
 			}
+			else if (YouTubeTakeoutReader.LooksLikeTakeoutCsv(text))
+			{
+				result = new List<ImportedPlaylist> { YouTubeTakeoutReader.ReadCsv(text, fileName, budget.Take) };
+			}
 			else
 			{
 				result = new List<ImportedPlaylist> { ReadCsv(text, CleanName(fileName), budget) };
@@ -85,7 +92,7 @@ public static class SpotifyExportReader
 		result = result.Where((ImportedPlaylist p) => p.Tracks.Count > 0).ToList();
 		if (result.Count == 0)
 		{
-			throw new ImportFileException("Não achei músicas nesse arquivo. Use o CSV do Exportify ou os arquivos Playlist1.json do pedido de dados.");
+			throw new ImportFileException("Não achei músicas nesse arquivo. Use o CSV do Exportify, os arquivos Playlist1.json do pedido de dados do Spotify ou o .zip do Google Takeout com as playlists do YouTube.");
 		}
 		return result;
 	}
@@ -135,15 +142,10 @@ public static class SpotifyExportReader
 				throw new ImportFileException("O .zip tem arquivos demais.");
 			}
 			long left = MaxFileBytes * 2;
-			// Only the expected JSON names are opened, by their last path part; entries are never extracted, so a
-			// name like "../../x.json" cannot point anywhere on disk.
-			foreach (ZipArchiveEntry entry in zip.Entries.OrderBy((ZipArchiveEntry e) => e.FullName, StringComparer.OrdinalIgnoreCase))
+			// Only the expected names are opened, by their path; entries are never extracted, so a name like
+			// "../../x.json" cannot point anywhere on disk.
+			string ReadEntry(ZipArchiveEntry entry)
 			{
-				string leaf = entry.FullName.Replace('\\', '/').Split('/').Last();
-				if (!PlaylistJsonName.IsMatch(leaf))
-				{
-					continue;
-				}
 				if (entry.Length > MaxFileBytes || entry.Length > left)
 				{
 					throw new ImportFileException("Um arquivo dentro do .zip passa do limite de tamanho.");
@@ -152,7 +154,18 @@ public static class SpotifyExportReader
 				using Stream s = entry.Open();
 				using MemoryStream copy = new MemoryStream();
 				CopyLimited(s, copy, MaxFileBytes);
-				all.AddRange(ReadJson(Decode(copy.ToArray()), budget));
+				return Decode(copy.ToArray());
+			}
+			// Google Takeout (YouTube e YouTube Music): one CSV per playlist under a "playlists" folder
+			all.AddRange(YouTubeTakeoutReader.ReadZip(zip, ReadEntry, budget.Take));
+			foreach (ZipArchiveEntry entry in zip.Entries.OrderBy((ZipArchiveEntry e) => e.FullName, StringComparer.OrdinalIgnoreCase))
+			{
+				string leaf = entry.FullName.Replace('\\', '/').Split('/').Last();
+				if (!PlaylistJsonName.IsMatch(leaf))
+				{
+					continue;
+				}
+				all.AddRange(ReadJson(ReadEntry(entry), budget));
 			}
 		}
 		catch (InvalidDataException)

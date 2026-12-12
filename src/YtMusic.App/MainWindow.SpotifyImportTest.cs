@@ -97,10 +97,55 @@ public sealed partial class MainWindow
 			await Task.Delay(800);
 			await Shot("importar-resumo-json");
 			Score(page, ref total, ref right);
+			string[] knownIds = page.Results.SelectMany((SpotifyImportPage.PlaylistResult r) => r.Matches).Where((TrackMatch m) => m.Status == MatchStatus.Found && m.Best != null).Select((TrackMatch m) => m.Best!.Id).Distinct().Take(3).ToArray();
 			page.Save();
 			double rate = total == 0 ? 0 : 100.0 * right / total;
 			App.Diagnose($"IMPORT RATE {right}/{total} = {rate:0.0}%");
 			Check(rate >= 85.0, "taxa de acerto de pelo menos 85%");
+
+			// Google Takeout: songs come by video id (looked up, never searched); a removed video is "missing".
+			string takeout = Path.Combine(Path.GetTempPath(), "audial-takeout-test-" + Environment.ProcessId + ".zip");
+			try
+			{
+				using (ZipArchive zip = ZipFile.Open(takeout, ZipArchiveMode.Create))
+				{
+					using (StreamWriter w = new StreamWriter(zip.CreateEntry("Takeout/YouTube e YouTube Music/playlists/Teste do Takeout-vídeos.csv").Open()))
+					{
+						w.Write("ID do vídeo,Carimbo de data/hora da criação do vídeo da playlist\n" + string.Join("", knownIds.Select((string id) => id + ",2026-01-01T00:00:00+00:00\n")) + "AAAAAAAAAAA,2026-01-01T00:00:00+00:00\n");
+					}
+					using (StreamWriter w = new StreamWriter(zip.CreateEntry("Takeout/YouTube e YouTube Music/playlists/Liked music-videos.csv").Open()))
+					{
+						w.Write("Video ID,Playlist Video Creation Timestamp\n" + knownIds[0] + ",2026\n");
+					}
+					using (StreamWriter w = new StreamWriter(zip.CreateEntry("Takeout/YouTube e YouTube Music/history/watch-history.html").Open()))
+					{
+						w.Write("<html></html>");
+					}
+				}
+				ContentFrame.Navigate(typeof(SpotifyImportPage));
+				await Task.Delay(1000);
+				page = (SpotifyImportPage)ContentFrame.Content;
+				await page.LoadAsync(takeout);
+				await Task.Delay(800);
+				Check(page.Stage == "choose", "Takeout com 2 playlists pede para escolher");
+				await Shot("importar-takeout-escolher");
+				IReadOnlyList<ImportedPlaylist> fromTakeout = SpotifyExportReader.ReadFile(takeout);
+				Check(fromTakeout.Count == 2 && fromTakeout.Any((ImportedPlaylist p) => p.Name == "Músicas curtidas") && fromTakeout.Any((ImportedPlaylist p) => p.Name == "Teste do Takeout" && p.Tracks.Count == knownIds.Length + 1), "Takeout: 2 playlists, nomes certos, histórico ignorado");
+				await page.RunAsync(fromTakeout);
+				await Task.Delay(800);
+				await Shot("importar-takeout-resumo");
+				TrackMatch[] got = page.Results.SelectMany((SpotifyImportPage.PlaylistResult r) => r.Matches).ToArray();
+				foreach (TrackMatch m in got)
+				{
+					App.Diagnose($"IMPORT TAKEOUT {m.Status,-7} {m.Source.VideoId} -> {m.Best?.Title} / {m.Best?.Artist}");
+				}
+				Check(got.Count((TrackMatch m) => m.Status == MatchStatus.Found && m.Best!.Id == m.Source.VideoId) == knownIds.Length + 1 && got.Count((TrackMatch m) => m.Status == MatchStatus.Missing) == 1, "Takeout: cada id vira a própria música e o vídeo removido fica de fora");
+				SpotifyImportJob.Clear();
+			}
+			finally
+			{
+				File.Delete(takeout);
+			}
 
 			// The search goes on while the person is elsewhere, the sidebar shows it, and the result waits on the page.
 			ContentFrame.Navigate(typeof(SpotifyImportPage));

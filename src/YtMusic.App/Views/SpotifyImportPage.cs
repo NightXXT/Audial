@@ -76,7 +76,7 @@ public sealed partial class SpotifyImportPage : Page
 			}
 		};
 		StackPanel titles = new StackPanel { Spacing = 4.0 };
-		titles.Children.Add(new TextBlock { Text = L.T("Importar do Spotify"), Style = Res<Style>("Text.Display") });
+		titles.Children.Add(new TextBlock { Text = L.T("Importar playlists"), Style = Res<Style>("Text.Display") });
 		titles.Children.Add(ArtistPage.Label(L.T("Traga suas playlists a partir do arquivo que você exporta. Sem login e sem conectar conta: o arquivo é lido só neste PC."), 13.0, "Brush.TextSecondary"));
 		StackPanel header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12.0 };
 		header.Children.Add(back);
@@ -154,9 +154,12 @@ public sealed partial class SpotifyImportPage : Page
 		return new Border { Style = Res<Style>("Card.Border"), Child = child };
 	}
 
-	private static StackPanel Step(string number, string text)
+	private static Grid Step(string number, string text)
 	{
-		StackPanel row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10.0 };
+		// a grid, not a horizontal stack: the text wraps in whatever width the card has (three cards side by side)
+		Grid row = new Grid { ColumnSpacing = 10.0 };
+		row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+		row.ColumnDefinitions.Add(new ColumnDefinition());
 		Border dot = new Border
 		{
 			Width = 22.0,
@@ -166,8 +169,10 @@ public sealed partial class SpotifyImportPage : Page
 			Child = new TextBlock { Text = number, FontSize = 12.0, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = ArtistPage.Brush("Brush.Accent") }
 		};
 		TextBlock label = ArtistPage.Label(text, 13.0, "Brush.TextSecondary");
-		label.MaxWidth = 340.0;
+		label.TextWrapping = TextWrapping.Wrap;
 		label.VerticalAlignment = VerticalAlignment.Center;
+		dot.VerticalAlignment = VerticalAlignment.Top;
+		Grid.SetColumn(label, 1);
 		row.Children.Add(dot);
 		row.Children.Add(label);
 		return row;
@@ -182,20 +187,28 @@ public sealed partial class SpotifyImportPage : Page
 		Grid how = new Grid { ColumnSpacing = 16.0 };
 		how.ColumnDefinitions.Add(new ColumnDefinition());
 		how.ColumnDefinitions.Add(new ColumnDefinition());
+		how.ColumnDefinitions.Add(new ColumnDefinition());
 		StackPanel a = new StackPanel { Spacing = 10.0 };
-		a.Children.Add(ArtistPage.Label(L.T("Mais rápido: Exportify"), 16.0));
+		a.Children.Add(ArtistPage.Label(L.T("Do Spotify: Exportify"), 16.0));
 		a.Children.Add(Step("1", L.T("Abra exportify.net no navegador e entre com a sua conta do Spotify.")));
 		a.Children.Add(Step("2", L.T("Clique em Export ao lado da playlist. Sai um arquivo .csv.")));
 		a.Children.Add(Step("3", L.T("Traga o .csv para cá. Uma playlist por arquivo.")));
 		StackPanel b = new StackPanel { Spacing = 10.0 };
-		b.Children.Add(ArtistPage.Label(L.T("Todas de uma vez: seus dados"), 16.0));
+		b.Children.Add(ArtistPage.Label(L.T("Do Spotify: seus dados"), 16.0));
 		b.Children.Add(Step("1", L.T("No site do Spotify, vá em Conta › Privacidade › Baixar seus dados.")));
 		b.Children.Add(Step("2", L.T("Peça os \"Dados da conta\". O e-mail chega em alguns dias.")));
 		b.Children.Add(Step("3", L.T("Traga o .zip (ou o Playlist1.json) e escolha quais playlists vêm.")));
-		Border ca = Card(a), cb = Card(b);
+		StackPanel c = new StackPanel { Spacing = 10.0 };
+		c.Children.Add(ArtistPage.Label(L.T("Do YouTube Music: Google Takeout"), 16.0));
+		c.Children.Add(Step("1", L.T("Abra takeout.google.com, clique em Desmarcar tudo e marque só YouTube e YouTube Music.")));
+		c.Children.Add(Step("2", L.T("Em Todos os dados do YouTube incluídos, deixe só playlists. O .zip chega por e-mail em minutos.")));
+		c.Children.Add(Step("3", L.T("Traga o .zip para cá. Entram todas as playlists, até as privadas.")));
+		Border ca = Card(a), cb = Card(b), cc = Card(c);
 		Grid.SetColumn(cb, 1);
+		Grid.SetColumn(cc, 2);
 		how.Children.Add(ca);
 		how.Children.Add(cb);
+		how.Children.Add(cc);
 		_body.Children.Add(how);
 
 		StackPanel drop = new StackPanel { Spacing = 10.0, HorizontalAlignment = HorizontalAlignment.Center, Padding = new Thickness(0.0, 12.0, 0.0, 12.0) };
@@ -379,7 +392,7 @@ public sealed partial class SpotifyImportPage : Page
 			IsClosable = false,
 			Severity = InfoBarSeverity.Informational,
 			Title = L.T("Pode continuar usando o Audial"),
-			Message = L.T("A busca continua se você sair daqui: ouça outra coisa ou abra outras telas. A barra lateral mostra o andamento, e é só voltar em Playlists > Importar do Spotify para revisar quando terminar. Só fechar o Audial interrompe.")
+			Message = L.T("A busca continua se você sair daqui: ouça outra coisa ou abra outras telas. A barra lateral mostra o andamento, e é só voltar em Playlists > Importar playlists para revisar quando terminar. Só fechar o Audial interrompe.")
 		});
 		box.Children.Add(which);
 		box.Children.Add(bar);
@@ -405,6 +418,10 @@ public sealed partial class SpotifyImportPage : Page
 
 	private static string Line(ImportedTrack t)
 	{
+		if (t.VideoId != null)
+		{
+			return L.F("Vídeo {0} (não está mais disponível)", t.VideoId);
+		}
 		string d = t.Duration.HasValue ? "  ·  " + UiHelpers.Duration(t.Duration) : "";
 		return t.Title + " — " + t.ArtistLine + d;
 	}

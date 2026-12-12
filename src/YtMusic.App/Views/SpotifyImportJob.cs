@@ -96,7 +96,7 @@ public sealed class SpotifyImportJob
 	private async Task RunAsync()
 	{
 		YouTubeMusicLibraryProvider music = App.GetService<YouTubeMusicLibraryProvider>();
-		PlaylistImporter importer = new PlaylistImporter(async (string q, CancellationToken ct) => (await music.SearchAsync(q, SearchKind.Tracks, ct)).Tracks);
+		PlaylistImporter importer = new PlaylistImporter(async (string q, CancellationToken ct) => (await music.SearchAsync(q, SearchKind.Tracks, ct)).Tracks, music.GetTrackAsync);
 		int offset = 0;
 		try
 		{
