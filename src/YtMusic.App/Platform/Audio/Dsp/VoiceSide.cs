@@ -77,8 +77,9 @@ internal sealed class VoiceSide
 	// Slowly, each kick keeps its whole shape; the fast control above is only a last resort.
 	private float _bSlow = 1;
 	private readonly float _bSlowAtk, _bSlowRel;
-	// how far the bass's slow level may go: on headphones only ~4 dB (it was ~8), so a busy bass line keeps its
-	// weight instead of sinking under the song; past that the room above and the fast control take over
+	// how far the bass's slow level may go: on headphones only ~1.4 dB (it was ~8), so a busy bass line keeps its
+	// weight instead of sinking under the song: the room above turns the whole song down instead, and the bass
+	// stays louder than the voice by as much as the boosts say
 	private readonly float BassSlowFloor;
 
 	// below 20 Hz nobody hears anything, it only shakes the speaker's cone: cut there, so 30 Hz stays whole
@@ -100,7 +101,7 @@ internal sealed class VoiceSide
 		_lp = Biquad.LowPass(rate, 7000);
 		_air = Biquad.HighPass(rate, 7000);
 		PeakCeiling = speakers ? 0.89f : 0.944f;
-		BassSlowFloor = speakers ? 0.4f : 0.63f;
+		BassSlowFloor = speakers ? 0.4f : 0.85f;
 		_bassThreshold = speakers ? 0.7f : 0.85f;
 		_bassRatio = speakers ? 2f : 1.5f;
 		_bassAtk = (float)Math.Exp(-1 / (0.006 * rate)); // 6 ms: the first hit of the kick goes through, the rest is held
@@ -145,12 +146,14 @@ internal sealed class VoiceSide
 			_mud = Biquad.Peaking(_rate, 320, 1.0, -2.5 * k); // without the boxy build-up
 			_body = Biquad.Peaking(_rate, 170, 0.7, (_speakers ? -2.5 : -6) * kb); // on speakers less: the kick's "thump" a small speaker can play lives here // the low mids that smear over the kick ("wet") come out, so each hit is dry and shakes the ear
 			_presence = Biquad.Peaking(_rate, 3500, 0.9, 0.3 * k); // the breath and the lips, without edge
-			_punch = Biquad.Peaking(_rate, 55, 1.0, (_speakers ? 6 : 8) * kb); // the dry kick's body (30–90 Hz); the hit comes from the transient shaper
+			// the dry kick's body (30–90 Hz); the hit comes from the transient shaper. On headphones at 60 Hz, +12 dB
+			// (12/12/2026, chosen by ear): the kick 1.2–3.7 dB louder against the voice on real tracks, peaks at -0.2 dBFS
+			_punch = Biquad.Peaking(_rate, (_speakers ? 55 : 60), 1.0, (_speakers ? 6 : 12) * kb);
 			// the pressure on the ear (headphones only: speakers barely play it): the deep sub under the kick, held as long
 			// as the note lasts, what makes closed headphones press on the ear. The punch above only lifted 20–45 Hz by 0–3 dB
 			// on real tracks (measured 10/12/2026); this adds about 1.5 dB there after the peak control, for 0.2-0.7 dB less voice.
-			// 8 dB since 12/12/2026: with the lighter holds, 20–45 Hz came up another 1.2–2 dB with the voice unchanged
-			_pressure = Biquad.Peaking(_rate, 35, 0.8, (_speakers ? 0 : 8) * kb);
+			// Since 12/12/2026 lower and stronger, 30 Hz +12 dB: with the lighter holds the sub comes up 1.5–2.7 dB
+			_pressure = Biquad.Peaking(_rate, 30, 0.8, (_speakers ? 0 : 12) * kb);
 		}
 	}
 
