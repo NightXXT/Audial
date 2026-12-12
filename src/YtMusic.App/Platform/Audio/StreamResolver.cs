@@ -18,7 +18,11 @@ internal sealed class StreamResolver
 {
 	private static readonly TimeSpan KeepFor = TimeSpan.FromMinutes(90);
 
-	private readonly YoutubeClient _youtube = new YoutubeClient();
+	/// <summary>
+	/// Replaced by a client on fresh connections when YouTube refuses every track (see <see cref="ManifestAsync"/>).
+	/// Starts on YoutubeExplode's shared HttpClient, like before.
+	/// </summary>
+	private volatile YoutubeClient _youtube = new YoutubeClient();
 
 	private readonly ConcurrentDictionary<string, (Task<string> Url, DateTime At)> _cache = new ConcurrentDictionary<string, (Task<string>, DateTime)>();
 
@@ -82,12 +86,42 @@ internal sealed class StreamResolver
 		return _formats.TryGetValue(Key(videoId), out string? format) ? format : null;
 	}
 
+	/// <summary>
+	/// The stream list, with two more tries on fresh connections. YoutubeExplode asks YouTube once for a "visitor"
+	/// identity and keeps it, over one shared HttpClient whose connections live as long as the app. Every so often that
+	/// pair goes bad: from then on every track says "Video '…' is not available" (or its stream answers 403) until the
+	/// app is closed, which on Android (the process stays alive) looked like music had stopped playing for good. A new
+	/// client on a new HttpClient gets a new identity and new connections, and plays again in one or two tries.
+	/// </summary>
+	private async Task<StreamManifest> ManifestAsync(string videoId, CancellationToken ct)
+	{
+		for (int attempt = 1; ; attempt++)
+		{
+			YoutubeClient youtube = _youtube;
+			try
+			{
+				return await youtube.Videos.Streams.GetManifestAsync(videoId, ct);
+			}
+			catch (Exception ex) when (attempt < 3 && !ct.IsCancellationRequested
+				&& ex is YoutubeExplode.Exceptions.VideoUnavailableException or YoutubeExplode.Exceptions.VideoUnplayableException or System.Net.Http.HttpRequestException)
+			{
+				App.Diagnose($"Stream for {videoId}, try {attempt}: {ex.GetType().Name}: {ex.Message} (new YouTube connection)");
+				// several lookups can fail at once: only the first swaps the client, the others retry on that one
+				if (ReferenceEquals(_youtube, youtube))
+				{
+					_youtube = new YoutubeClient(new System.Net.Http.HttpClient());
+				}
+				await Task.Delay(attempt * 400, ct);
+			}
+		}
+	}
+
 	private async Task<string> ResolveAsync(string videoId)
 	{
 		using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
 		bool light = _dataSaver();
 		string key = light ? videoId + "|leve" : videoId;
-		StreamManifest manifest = await _youtube.Videos.Streams.GetManifestAsync(videoId, timeout.Token);
+		StreamManifest manifest = await ManifestAsync(videoId, timeout.Token);
 		AudioOnlyStreamInfo[] audio = manifest.GetAudioOnlyStreams().ToArray();
 		AudioOnlyStreamInfo[] opus = audio.Where(x => x.Container == Container.WebM && x.AudioCodec.Contains("opus", StringComparison.OrdinalIgnoreCase)).ToArray();
 		AudioOnlyStreamInfo[] aac = audio.Where(x => x.Container == Container.Mp4).ToArray();
