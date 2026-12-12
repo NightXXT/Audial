@@ -400,10 +400,23 @@ public sealed class GoogleMusicReceiver : ObservableObject, IDisposable
 			return _saved.TryGetValue(args.GetProperty("key").GetString() ?? "", out value) ? ((object)value) : null;
 		}
 		case "storeSet":
+		{
+			// the receiver keeps a few small entries (the pairing and the session); anything past that is refused instead of
+			// growing the file that is rewritten on every write
+			string key = args.GetProperty("key").GetString() ?? "";
+			JsonElement value = args.GetProperty("value");
+			if (key.Length > StoreKeyLimit || value.GetRawText().Length > StoreValueLimit)
+			{
+				return false;
+			}
 			await _storageGate.WaitAsync();
 			try
 			{
-				_saved[args.GetProperty("key").GetString() ?? ""] = args.GetProperty("value").Clone();
+				if (!_saved.ContainsKey(key) && _saved.Count >= StoreEntryLimit)
+				{
+					return false;
+				}
+				_saved[key] = value.Clone();
 				await _store.SaveAsync(JsonSerializer.Serialize(_saved), CancellationToken.None);
 			}
 			finally
@@ -411,10 +424,17 @@ public sealed class GoogleMusicReceiver : ObservableObject, IDisposable
 				_storageGate.Release();
 			}
 			return true;
+		}
 		default:
 			return false;
 		}
 	}
+
+	private const int StoreEntryLimit = 64;
+
+	private const int StoreKeyLimit = 256;
+
+	private const int StoreValueLimit = 65536;
 
 	private static async Task<Track> ReadMusicTrackAsync(string id)
 	{

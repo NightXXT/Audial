@@ -68,7 +68,7 @@
     <Content Include="Assets\**\*" CopyToOutputDirectory="PreserveNewest" />
     <!-- main.mjs is a single bundle that only needs Node itself: the node_modules it was built from (express, ejs, DIAL…)
          never load, so they stay out of the app. The same goes for VLC's web remote (lua\http), which Audial never turns on. -->
-    <Content Include="receiver\**\*" Exclude="receiver\node_modules\**;receiver\package-lock.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="receiver\**\*" Exclude="receiver\node_modules\**;receiver\package-lock.json;receiver\main.src.mjs;receiver\build.mjs;receiver\dial-stub.mjs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="libvlc\**\*" Exclude="libvlc\**\lua\http\**;$(AudialVlcUnused)" CopyToOutputDirectory="PreserveNewest" />
     <Compile Remove="receiver\**;libvlc\**" />
     <None Remove="receiver\**;libvlc\**" />

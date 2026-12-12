@@ -378,6 +378,7 @@
  "Média (8 s)": "Medium (8 s)",
  "Música da sala": "Room song",
  "Música de verdade no Windows": "Real music on Windows",
+ "Música do PC": "Song from this PC",
  "Música pra todos": "Music for everyone",
  "Músicas": "Songs",
  "Músicas curtidas": "Liked songs",
@@ -810,5 +811,9 @@
  "{0}: soltas na pasta ({1})": "{0}: loose in the folder ({1})",
  "Tirar esta pasta (os arquivos continuam no PC)": "Remove this folder (the files stay on the PC)",
  "{0} plays": "{0} plays",
- "{0} visualizações": "{0} views"
+ "{0} visualizações": "{0} views",
+ "Você vai entrar na sala {0} e ouvir o que quem criou estiver tocando. Quem está na sala vê seu nome e o IP deste PC.": "You're about to join room {0} and hear whatever its host is playing. Everyone in the room sees your name and this PC's IP address.",
+ "A sala que você criou será encerrada para todos que estão nela.": "The room you created will end for everyone in it.",
+ "Você sai da sala em que está agora.": "You'll leave the room you're in now.",
+ "Entrar na sala?": "Join this room?"
 }

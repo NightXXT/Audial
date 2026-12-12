@@ -33,6 +33,9 @@ public sealed class AppSettings
 	public string Language { get; set; } = "auto";
 
 
+	/// <summary>The name last used in Ouvir junto (empty: "Convidado"). The Windows account name is never sent in its place.</summary>
+	public string RoomName { get; set; } = "";
+
 	public bool DiscordPresenceEnabled { get; set; }
 
 	public string DiscordApplicationId { get; set; } = "";

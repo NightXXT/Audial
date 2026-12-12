@@ -1261,6 +1261,41 @@ public sealed partial class MainWindow : Window
 		ShowFromTray();
 	}
 
+	/// <summary>
+	/// Asks before an audial:// link or a Discord invite puts this PC in someone's room: any page can open such a link,
+	/// and joining shows the name and the IP to whoever hosts it. Says what happens to the room this PC is in.
+	/// False when the person says no, or when another dialog is already open (WinUI shows one at a time).
+	/// </summary>
+	internal async Task<bool> ConfirmJoinRoomAsync(string code, RoomRole current)
+	{
+		string text = L.F("Você vai entrar na sala {0} e ouvir o que quem criou estiver tocando. Quem está na sala vê seu nome e o IP deste PC.", code);
+		if (current == RoomRole.Host)
+		{
+			text += "\n\n" + L.T("A sala que você criou será encerrada para todos que estão nela.");
+		}
+		else if (current == RoomRole.Guest)
+		{
+			text += "\n\n" + L.T("Você sai da sala em que está agora.");
+		}
+		try
+		{
+			return await new ContentDialog
+			{
+				XamlRoot = Root.XamlRoot,
+				RequestedTheme = ElementTheme.Dark,
+				Title = L.T("Entrar na sala?"),
+				Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
+				PrimaryButtonText = L.T("Entrar"),
+				CloseButtonText = L.T("Cancelar"),
+				DefaultButton = ContentDialogButton.Close
+			}.ShowAsync() == ContentDialogResult.Primary;
+		}
+		catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException || ex is InvalidOperationException)
+		{
+			return false;
+		}
+	}
+
 	private void ExitApp()
 	{
 		_exiting = true;

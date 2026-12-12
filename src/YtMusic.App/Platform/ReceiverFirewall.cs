@@ -13,16 +13,25 @@ namespace YtMusic.App.Platform;
 /// the Windows firewall blocks for node.exe until there is an allow rule: without it the cast button never shows the
 /// PC (the TV code still works, it goes through the Google servers). The installer is per user and cannot add rules,
 /// so the Devices page offers a one-click fix that asks Windows for permission (UAC) and adds a rule for that
-/// node.exe only.
+/// node.exe only. The rule is for private networks and the local subnet only: on a café or campus Wi-Fi (a "public"
+/// network) nobody else in the room can reach node.exe, and the warning does not show there.
 /// </summary>
 internal static class ReceiverFirewall
 {
 	internal enum State { Allowed, Blocked, Unknown }
 
-	// test hook: AUDIAL_TEST_FIREWALL_PROGRAM checks another program's rules (to see the reading work against real rules)
+	/// <summary>NET_FW_PROFILE2_PRIVATE: the only network type the rule opens.</summary>
+	private const int PrivateProfile = 2;
+
+#if DEBUG
+	// test hook (Debug builds only: the path goes to an elevated netsh): AUDIAL_TEST_FIREWALL_PROGRAM checks another
+	// program's rules (to see the reading work against real rules)
 	internal static string NodePath => Environment.GetEnvironmentVariable("AUDIAL_TEST_FIREWALL_PROGRAM") is { Length: > 0 } test && Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS") is { Length: > 0 }
 		? test
 		: Path.Combine(AppContext.BaseDirectory, "receiver", "node.exe");
+#else
+	internal static string NodePath => Path.Combine(AppContext.BaseDirectory, "receiver", "node.exe");
+#endif
 
 	/// <summary>Reads the firewall rules (no admin needed) and says whether node.exe may receive on the current network.</summary>
 	internal static State Check()
@@ -46,8 +55,14 @@ internal static class ReceiverFirewall
 			{
 			}
 			int current = Convert.ToInt32(Get(policy, "CurrentProfileTypes"));
+			if ((current & PrivateProfile) == 0)
+			{
+				// a public (or domain) network: the rule never opens it, so there is nothing to offer
+				return State.Unknown;
+			}
+			current = PrivateProfile;
 			string node = Path.GetFullPath(NodePath);
-			int covered = 0; // the networks the allow rules cover: all the current ones must be (Wi-Fi is often "public")
+			int covered = 0; // the networks the allow rules cover: the private one must be
 			object rules = Get(policy, "Rules");
 			foreach (object rule in (IEnumerable)rules)
 			{
@@ -86,18 +101,19 @@ internal static class ReceiverFirewall
 	}
 
 	/// <summary>
-	/// Replaces any rule for this node.exe with one allow rule (private and public networks: the receiver only listens
-	/// while it is on). Windows asks for permission first; false when the person said no or it did not work.
+	/// Replaces any rule for this node.exe (including a broader one an older version added for public networks too) with
+	/// one allow rule for private networks and the local subnet. Windows asks for permission first; false when the person
+	/// said no or it did not work.
 	/// </summary>
 	internal static async Task<bool> AllowAsync()
 	{
 		string node = Path.GetFullPath(NodePath);
-		if (node.Contains('"'))
+		if (node.Contains('"') || node.Contains('%') || node.Contains('^') || node.Contains('!'))
 		{
 			return false;
 		}
 		string commands = $"netsh advfirewall firewall delete rule name=all program=\"{node}\" & "
-			+ $"netsh advfirewall firewall add rule name=\"Audial - controle pelo celular\" dir=in action=allow program=\"{node}\" enable=yes profile=private,public";
+			+ $"netsh advfirewall firewall add rule name=\"Audial - controle pelo celular\" dir=in action=allow program=\"{node}\" enable=yes profile=private remoteip=localsubnet";
 		try
 		{
 			using Process? process = Process.Start(new ProcessStartInfo("cmd.exe", "/c " + commands)

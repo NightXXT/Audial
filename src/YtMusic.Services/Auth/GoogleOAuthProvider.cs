@@ -128,14 +128,27 @@ public sealed class GoogleOAuthProvider : IAuthProvider
 			listener.Prefixes.Add(redirectUri);
 			listener.Start();
 			_browser.Open(new Uri(uriString));
-			Task<HttpListenerContext> contextTask = listener.GetContextAsync();
-			Task obj = await Task.WhenAny(contextTask, Task.Delay(TimeSpan.FromMinutes(5.0), ct));
-			ct.ThrowIfCancellationRequested();
-			if (obj != contextTask)
+			// The first request to the port is not always Google's redirect (a favicon, a prefetch, another program on this
+			// PC): only the one carrying this login's state counts, the others get a 404 and the wait goes on.
+			Task timeout = Task.Delay(TimeSpan.FromMinutes(5.0), ct);
+			HttpListenerContext obj2;
+			while (true)
 			{
-				throw new ProviderException("Tempo esgotado esperando o login no navegador.");
+				Task<HttpListenerContext> contextTask = listener.GetContextAsync();
+				Task obj = await Task.WhenAny(contextTask, timeout);
+				ct.ThrowIfCancellationRequested();
+				if (obj != contextTask)
+				{
+					throw new ProviderException("Tempo esgotado esperando o login no navegador.");
+				}
+				obj2 = await contextTask;
+				if (string.Equals(obj2.Request.QueryString["state"], state, StringComparison.Ordinal))
+				{
+					break;
+				}
+				obj2.Response.StatusCode = 404;
+				obj2.Response.Close();
 			}
-			HttpListenerContext obj2 = await contextTask;
 			NameValueCollection queryString = obj2.Request.QueryString;
 			string code = queryString["code"];
 			string returnedState = queryString["state"];

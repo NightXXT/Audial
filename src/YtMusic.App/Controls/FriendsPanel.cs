@@ -543,7 +543,7 @@ public sealed class FriendsPanel : UserControl
 		}
 		if (room.Role == RoomRole.None)
 		{
-			room.Create(App.Profiles.Current?.Name ?? Environment.UserName);
+			room.Create(App.RoomName());
 		}
 		string? code = room.Code;
 		if (code == null)
@@ -588,7 +588,7 @@ public sealed class FriendsPanel : UserControl
 			room.Leave();
 		}
 		((App)Application.Current).NavigateTo("together");
-		await room.JoinAsync(code, App.Profiles.Current?.Name ?? Environment.UserName);
+		await room.JoinAsync(code, App.RoomName());
 	}
 
 	/// <summary>

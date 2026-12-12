@@ -83,8 +83,21 @@ public sealed class UpdateService
 			{
 				throw new InvalidDataException("O instalador publicado é grande demais.");
 			}
+			// the limit holds without a Content-Length too (a chunked answer): counted while it is written
 			await using FileStream file = File.Create(path);
-			await response.Content.CopyToAsync(file, ct);
+			await using Stream body = await response.Content.ReadAsStreamAsync(ct);
+			byte[] buffer = new byte[81920];
+			long total = 0;
+			int read;
+			while ((read = await body.ReadAsync(buffer, ct)) > 0)
+			{
+				total += read;
+				if (total > InstallerLimit)
+				{
+					throw new InvalidDataException("O instalador publicado é grande demais.");
+				}
+				await file.WriteAsync(buffer.AsMemory(0, read), ct);
+			}
 		}
 		byte[] hash;
 		await using (FileStream file = File.OpenRead(path))
@@ -130,13 +143,13 @@ public sealed class UpdateService
 		{
 			throw new InvalidOperationException("Instalador não verificado.");
 		}
-		byte[] hash;
-		using (FileStream file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
-		{
-			hash = SHA256.HashData(file);
-		}
+		// kept open (others may only read it) from the hash until the installer has started, so nothing can swap the file
+		// in between
+		using FileStream file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+		byte[] hash = SHA256.HashData(file);
 		if (!CryptographicOperations.FixedTimeEquals(hash, _verifiedHash))
 		{
+			file.Dispose();
 			File.Delete(path);
 			throw new InvalidDataException("O instalador mudou depois de baixado.");
 		}

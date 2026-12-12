@@ -52,8 +52,9 @@ public sealed partial class ListenTogetherPage : Page
 		CornerRadius = new CornerRadius(12.0),
 		PlaceholderText = L.T("Seu nome"),
 		MaxLength = 24,
-		// demo mode (prints, videos): no real name on screen
-		Text = App.GetService<YtMusic.Presentation.ViewModels.ShellViewModel>().IsDemo ? L.T("Você") : Environment.UserName
+		// demo mode (prints, videos): no real name on screen. Otherwise the name typed last time, never the Windows
+		// account's (often the person's full name), which would go to everyone in the room
+		Text = App.GetService<YtMusic.Presentation.ViewModels.ShellViewModel>().IsDemo ? L.T("Você") : App.GetService<AppSettings>().RoomName
 	};
 
 	private readonly TextBox _inviteCode = new TextBox
@@ -390,22 +391,22 @@ public sealed partial class ListenTogetherPage : Page
 			VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
 			Content = stackPanel
 		};
-		_player.PropertyChanged += delegate
-		{
-			RefreshNowPlaying();
-		};
-		_playback.Queue.Changed += delegate
-		{
-			_ui.Post(RefreshQueue);
-		};
+		// the player and the queue live for the whole session and every visit builds a new page: subscribed only while it is
+		// on screen, or each page ever opened would stay in memory and keep redrawing
 		base.Loaded += delegate
 		{
+			_player.PropertyChanged += OnPlayerChanged;
+			_playback.Queue.Changed += OnQueueChanged;
 			_room.Changed += OnRoomChanged;
 			_room.ReactionReceived += OnReaction;
+			RefreshNowPlaying();
+			RefreshQueue();
 			RefreshRoom();
 		};
 		base.Unloaded += delegate
 		{
+			_player.PropertyChanged -= OnPlayerChanged;
+			_playback.Queue.Changed -= OnQueueChanged;
 			_room.Changed -= OnRoomChanged;
 			_room.ReactionReceived -= OnReaction;
 		};
@@ -414,9 +415,43 @@ public sealed partial class ListenTogetherPage : Page
 		RefreshRoom();
 	}
 
+	private void OnPlayerChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+	{
+		RefreshNowPlaying();
+	}
+
+	private void OnQueueChanged(object? sender, EventArgs e)
+	{
+		_ui.Post(RefreshQueue);
+	}
+
 	private void OnCreate(object? sender, RoutedEventArgs e)
 	{
+		RememberName();
 		_room.Create(_name.Text);
+	}
+
+	/// <summary>Keeps the typed name for next time (and for rooms opened from an audial:// link or a Discord invite).</summary>
+	private void RememberName()
+	{
+		if (App.GetService<YtMusic.Presentation.ViewModels.ShellViewModel>().IsDemo)
+		{
+			return;
+		}
+		AppSettings settings = App.GetService<AppSettings>();
+		string name = _name.Text.Trim();
+		if (settings.RoomName == name)
+		{
+			return;
+		}
+		settings.RoomName = name;
+		try
+		{
+			App.GetService<ISettingsStore>().Save(settings);
+		}
+		catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException)
+		{
+		}
 	}
 
 	private async void OnJoin(object? sender, RoutedEventArgs e)
@@ -429,6 +464,7 @@ public sealed partial class ListenTogetherPage : Page
 		}
 		_join.IsEnabled = (_create.IsEnabled = false);
 		_status.Text = L.T("Conectando à sala…");
+		RememberName();
 		await _room.JoinAsync(code, _name.Text);
 		_inviteCode.Text = "";
 		RefreshRoom();

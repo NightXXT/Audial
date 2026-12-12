@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using YtMusic.Core.Abstractions;
+using YtMusic.Core.Localization;
 using YtMusic.Core.Models;
 using YtMusic.Core.Playback;
 
@@ -386,6 +387,10 @@ public sealed class LiveOverlayService : IDisposable
 
 	private static string? Artwork(Track track)
 	{
+		if (track.IsLocal)
+		{
+			return null;
+		}
 		string? artwork = track.ArtworkUrl;
 		return (artwork != null && artwork.Length < 1000 && ArtworkHosts.IsAllowed(artwork) && !ArtworkHosts.IsVideoFrame(artwork)) ? artwork : null;
 	}
@@ -419,8 +424,8 @@ public sealed class LiveOverlayService : IDisposable
 				}
 				var item = new Dictionary<string, object?>
 				{
-					["title"] = Limit(t.Title, 90),
-					["artist"] = Limit(t.Artist, 60),
+					["title"] = Limit(PublicTitle(t), 90),
+					["artist"] = Limit(PublicArtist(t), 60),
 					["artwork"] = Artwork(t),
 					["duration"] = d.TotalSeconds
 				};
@@ -510,13 +515,12 @@ public sealed class LiveOverlayService : IDisposable
 		{
 			return null;
 		}
-		string? artwork = track.ArtworkUrl;
 		return AddRequests(new Dictionary<string, object?>
 		{
 			["playing"] = true,
-			["title"] = Limit(track.Title),
-			["artist"] = Limit(track.Artist),
-			["artwork"] = (artwork != null && artwork.Length < 1000 && ArtworkHosts.IsAllowed(artwork) && !ArtworkHosts.IsVideoFrame(artwork)) ? artwork : null,
+			["title"] = Limit(PublicTitle(track)),
+			["artist"] = Limit(PublicArtist(track)),
+			["artwork"] = Artwork(track),
 			["position"] = player.Position.TotalSeconds,
 			["duration"] = (track.Duration ?? player.Duration).TotalSeconds,
 			["sentAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
@@ -678,6 +682,12 @@ public sealed class LiveOverlayService : IDisposable
 	{
 		return "{\"playing\":false}";
 	}
+
+	// A file on this PC: its tags never go to the relay (anyone with the overlay link reads it, and ntfy.sh sees it in
+	// the clear), the same as for the room, the lyrics and the recommendations. The overlay only says it is one.
+	private static string PublicTitle(Track track) => track.IsLocal ? L.T("Música do PC") : track.Title;
+
+	private static string PublicArtist(Track track) => track.IsLocal ? "" : track.Artist;
 
 	private static string Limit(string text, int max = TextLimit)
 	{

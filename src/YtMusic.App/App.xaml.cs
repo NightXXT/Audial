@@ -289,7 +289,9 @@ public partial class App : Application
 
 	private async Task CheckBetaAsync()
 	{
-		if (Beta.Code != null && DateTime.UtcNow - _betaCheckedAt >= TimeSpan.FromHours(6.0))
+		// with the invite lock off (the released app) nothing depends on the answer: the old invite code and this PC's id
+		// don't go to the server at all
+		if (Beta.LockEnabled && Beta.Code != null && DateTime.UtcNow - _betaCheckedAt >= TimeSpan.FromHours(6.0))
 		{
 			BetaResult result = await Beta.RefreshAsync();
 			Diagnose("Beta check: " + result.Status);
@@ -459,13 +461,30 @@ public partial class App : Application
 			NavigateTo("together");
 			return;
 		}
+		// any page (or a fake invite) can open audial://: nothing happens to the room this PC is in, and nothing goes to a
+		// stranger's room, until the person says so
+		if (!await main.ConfirmJoinRoomAsync(code, room.Role))
+		{
+			Diagnose("Link: room declined");
+			return;
+		}
+		if (_window != main || GetService<ListenRoom>() != room || (room.Code == code && room.Role != RoomRole.None))
+		{
+			return;
+		}
 		if (room.Role != RoomRole.None)
 		{
 			room.Leave();
 		}
 		Diagnose("Link: joining a room");
 		NavigateTo("together");
-		await room.JoinAsync(code, Profiles.Current?.Name ?? Environment.UserName);
+		await room.JoinAsync(code, RoomName());
+	}
+
+	/// <summary>The name for a room joined from a link or an invite: the one typed in Ouvir junto, never the Windows account's.</summary>
+	internal static string RoomName()
+	{
+		return Profiles.Current?.Name ?? GetService<AppSettings>().RoomName;
 	}
 
 	private static IServiceProvider BuildServices(ISettingsStore settingsStore, AppSettings settings, bool demo, bool publicMusic)

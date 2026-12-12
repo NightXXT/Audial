@@ -340,7 +340,7 @@ public sealed class LiveAlertsSource : IDisposable
 						else if (path == "gift")
 						{
 							int.TryParse(request.QueryString["count"], out int count);
-							Raise(new LiveAlert("gift", user, request.QueryString["gift"] ?? "", Math.Max(1, count)));
+							Raise(new LiveAlert("gift", user, request.QueryString["gift"] ?? "", Math.Clamp(count, 1, 1000)));
 						}
 					}
 					context.Response.StatusCode = 204;

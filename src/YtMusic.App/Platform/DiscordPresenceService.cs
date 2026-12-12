@@ -179,8 +179,9 @@ public sealed class DiscordPresenceService : IDisposable
 			ClearPresence();
 			return;
 		}
-		string text = Clean(currentTrack.Title, 128);
-		string text2 = Clean(currentTrack.Artist, 128);
+		// a file on this PC: its tags never leave it (friends see only that it is one, never its title, artist or cover)
+		string text = currentTrack.IsLocal ? L.T("Música do PC") : Clean(currentTrack.Title, 128);
+		string text2 = currentTrack.IsLocal ? "" : Clean(currentTrack.Artist, 128);
 		if (text.Length == 0)
 		{
 			ClearPresence();
@@ -197,7 +198,7 @@ public sealed class DiscordPresenceService : IDisposable
 			timestamps = new Timestamps(dateTime, dateTime + timeSpan);
 			startedAt = dateTime;
 		}
-		// a file on this PC shows only its title and artist (no album, and its cover never leaves: see Artwork)
+		// a file on this PC: no album either, and its cover never leaves (see Artwork)
 		string album = currentTrack.IsLocal ? "" : Clean(currentTrack.Album, 128);
 		try
 		{
