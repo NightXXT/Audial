@@ -269,6 +269,76 @@ internal static class RecommendationsTest
 	}
 
 	/// <summary>Lets the current song end by itself: jumps to 6 s before its end and waits for the next one.</summary>
+	/// <summary>
+	/// --recs-off-test: "Continuar tocando" desligado não recomenda nada. Liga o aleatório esperto, espera as sugestões,
+	/// desliga a chave pela tela de Configurações e confere: as sugestões da frente saem, o aleatório esperto desliga, o
+	/// botão de aleatório não volta a ligá-lo e o fim da fila não ganha músicas novas.
+	/// </summary>
+	public static async Task RunOffAsync(string query)
+	{
+		PlaybackCoordinator pc = App.GetService<PlaybackCoordinator>();
+		AppSettings settings = App.GetService<AppSettings>();
+		var vm = App.GetService<YtMusic.Presentation.ViewModels.SettingsViewModel>();
+		var playerVm = App.GetService<YtMusic.Presentation.ViewModels.PlayerViewModel>();
+		try
+		{
+			vm.ContinuePlaying = true;
+			pc.Repeat = RepeatMode.Off;
+			Track[] found = (await App.GetService<ILibraryProvider>().SearchAsync(query, SearchKind.Tracks, CancellationToken.None)).Tracks.ToArray();
+			Track[] list = found.Take(12).ToArray();
+			pc.Shuffle = true;
+			pc.SmartShuffle = true;
+			await pc.PlayQueueAsync(list, 0);
+			await UntilAsync(() => pc.Queue.Items.Skip(pc.Queue.CurrentIndex + 1).Any(t => pc.IsSuggested(t.Id)), 40);
+			int before = pc.Queue.Items.Skip(pc.Queue.CurrentIndex + 1).Count(t => pc.IsSuggested(t.Id));
+			App.Diagnose($"RECS OFF: com a chave ligada, {before} sugestões na frente");
+
+			vm.ContinuePlaying = false;
+			await Task.Delay(500);
+			int after = pc.Queue.Items.Skip(pc.Queue.CurrentIndex + 1).Count(t => pc.IsSuggested(t.Id));
+			App.Diagnose($"RECS OFF: chave desligada → {after} sugestões na frente, aleatório esperto={pc.SmartShuffle}");
+			if (after != 0 || pc.SmartShuffle)
+			{
+				throw new InvalidOperationException("as sugestões ficaram na fila");
+			}
+
+			// o botão de aleatório: ligado → (pularia o esperto) → desligado → ligado; nunca esperto
+			for (int i = 0; i < 4; i++)
+			{
+				playerVm.ShuffleCommand.Execute(null);
+				if (pc.SmartShuffle)
+				{
+					throw new InvalidOperationException("o botão de aleatório ligou o aleatório esperto");
+				}
+			}
+			pc.Shuffle = false;
+			App.Diagnose("RECS OFF: botão de aleatório não liga o esperto");
+
+			// fim da fila: duas músicas tocam até o fim e a música para
+			Track[] two = found.Skip(12).Take(2).ToArray();
+			if (two.Length < 2)
+			{
+				two = found.Take(2).ToArray();
+			}
+			await pc.PlayQueueAsync(two, 0);
+			await FinishCurrentAsync(pc);
+			Track last = pc.CurrentTrack!;
+			await UntilAsync(() => pc.Player.State == PlayerState.Playing && pc.Player.Position.TotalSeconds > 1.0, 60);
+			await pc.SeekAsync((last.Duration ?? TimeSpan.FromMinutes(3.0)) - TimeSpan.FromSeconds(6.0));
+			await Task.Delay(15000);
+			App.Diagnose($"RECS OFF: fim da fila → {pc.Queue.Items.Count} na fila, tocando={pc.CurrentTrack?.Id} estado={pc.Player.State}");
+			if (pc.Queue.Items.Count != 2 || pc.Queue.Items.Any(t => pc.IsSuggested(t.Id)))
+			{
+				throw new InvalidOperationException("o fim da fila ganhou sugestões");
+			}
+			App.Diagnose("RECS OFF TEST OK");
+		}
+		catch (Exception ex)
+		{
+			App.Diagnose("RECS OFF TEST FALHOU: " + ex.Message);
+		}
+	}
+
 	private static async Task FinishCurrentAsync(PlaybackCoordinator pc)
 	{
 		IPlayer player = pc.Player;

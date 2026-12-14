@@ -192,6 +192,11 @@ internal sealed class Recommender
 
 		private async Task<IReadOnlyList<Track>> SuggestForListAsync(IReadOnlyList<Track> list, CancellationToken ct)
 	{
+		// "Continuar tocando" off is recommendations off: smart shuffle mixes nothing in either
+		if (!_settings.ContinuePlaying)
+		{
+			return System.Array.Empty<Track>();
+		}
 		// seeds from across the list, the ones the profile likes most first
 		Track[] seeds = list.OrderByDescending(t => TrackScore(t.Id) + Random.Shared.NextDouble()).Take(5).ToArray();
 		int wanted = Math.Clamp(list.Count / 4, 1, 15);

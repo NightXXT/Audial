@@ -171,7 +171,8 @@ public sealed class PlayerViewModel : ObservableObject
 		PlayPauseCommand = new AsyncRelayCommand(_playback.TogglePlayPauseAsync);
 		NextCommand = new AsyncRelayCommand(_playback.NextAsync);
 		PreviousCommand = new AsyncRelayCommand(_playback.PreviousAsync);
-		_playback.SmartShuffle = settings.SmartShuffleEnabled;
+		// recommendations off: smart shuffle (which mixes suggestions in) stays off too
+		_playback.SmartShuffle = settings.SmartShuffleEnabled && settings.ContinuePlaying;
 		_playback.Shuffle = settings.ShuffleEnabled;
 		_playback.Repeat = settings.RepeatMode switch
 		{
@@ -187,7 +188,7 @@ public sealed class PlayerViewModel : ObservableObject
 				_playback.SmartShuffle = false;
 				_playback.Shuffle = true;
 			}
-			else if (!_playback.SmartShuffle)
+			else if (!_playback.SmartShuffle && _settings.ContinuePlaying)
 			{
 				_playback.SmartShuffle = true;
 			}
@@ -264,6 +265,14 @@ public sealed class PlayerViewModel : ObservableObject
 			_ui.Post(RefreshPosition);
 		};
 		_playback.SetVolumeAsync(_volume);
+	}
+
+	/// <summary>"Continuar tocando" turned off: smart shuffle goes back to plain shuffle and the suggestions
+	/// already queued ahead leave (the one playing finishes).</summary>
+	public void StopSuggestions()
+	{
+		_playback.SmartShuffle = false;
+		_playback.RemoveSuggestionsAhead();
 	}
 
 	public void BeginSeeking()

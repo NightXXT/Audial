@@ -430,6 +430,11 @@ public sealed partial class MainWindow : Window
 				string? query = Environment.GetEnvironmentVariable("AUDIAL_EXPLICIT_QUERY");
 				_ = ExplicitTest.RunAsync(string.IsNullOrWhiteSpace(query) ? "dua lipa;megan thee stallion;cardi b bodak yellow;dua lipa not my problem" : query);
 			}
+			if (Shell.IsPublicMusic && Environment.GetCommandLineArgs().Contains("--recs-off-test") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")))
+			{
+				string? query = Environment.GetEnvironmentVariable("AUDIAL_RECS_QUERY");
+				_ = RecommendationsTest.RunOffAsync(string.IsNullOrWhiteSpace(query) ? "Jorge e Mateus" : query);
+			}
 			if (Shell.IsPublicMusic && Environment.GetCommandLineArgs().Contains("--song-mix-test") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")))
 			{
 				string? query = Environment.GetEnvironmentVariable("AUDIAL_SONGMIX_QUERY");

@@ -775,6 +775,10 @@ public sealed class SettingsViewModel : ObservableObject
 			{
 				_settings.ContinuePlaying = value;
 				Save();
+				if (!value)
+				{
+					_player.StopSuggestions();
+				}
 				OnPropertyChanged("ContinuePlaying");
 			}
 		}
@@ -827,12 +831,15 @@ public sealed class SettingsViewModel : ObservableObject
 		}
 	}
 
+	private readonly PlayerViewModel _player;
+
 	public SettingsViewModel(AppSettings settings, ISettingsStore store, IAuthProvider auth, PlayerViewModel player, bool isDemo)
 	{
 		_settings = settings;
 		_store = store;
 		_auth = auth;
 		IsDemo = isDemo;
+		_player = player;
 		PlayerName = player.PlayerName;
 		ForgetSessionCommand = new AsyncRelayCommand(ForgetSessionAsync);
 	}

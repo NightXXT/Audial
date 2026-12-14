@@ -212,10 +212,12 @@ public sealed class PlaybackCoordinator
 		PrepareContinuation();
 	}
 
-	/// <summary>Smart shuffle off: the suggestions still ahead leave the queue (the playing one stays).</summary>
-	private void RemoveSuggestionsAhead()
+	/// <summary>Smart shuffle off (or "Continuar tocando" turned off): the suggestions still ahead leave the queue
+	/// (the playing one stays) and the ones on their way are cancelled.</summary>
+	public void RemoveSuggestionsAhead()
 	{
 		_suggestCts?.Cancel();
+		_continueCts?.Cancel();
 		for (int i = _queue.Items.Count - 1; i > _queue.CurrentIndex; i--)
 		{
 			if (IsSuggested(_queue.Items[i].Id))
