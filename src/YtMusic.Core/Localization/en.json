@@ -821,5 +821,20 @@
  "Em Todos os dados do YouTube incluídos, deixe só playlists. O .zip chega por e-mail em minutos.": "Under All YouTube data included, keep only playlists. The .zip arrives by email within minutes.",
  "Traga o .zip para cá. Entram todas as playlists, até as privadas.": "Bring the .zip here. Every playlist comes in, even private ones.",
  "Vídeo {0} (não está mais disponível)": "Video {0} (no longer available)",
- "Não achei músicas nesse arquivo. Use o CSV do Exportify, os arquivos Playlist1.json do pedido de dados do Spotify ou o .zip do Google Takeout com as playlists do YouTube.": "I found no songs in this file. Use the Exportify CSV, the Playlist1.json files from your Spotify data request or the Google Takeout .zip with your YouTube playlists."
+ "Não achei músicas nesse arquivo. Use o CSV do Exportify, os arquivos Playlist1.json do pedido de dados do Spotify ou o .zip do Google Takeout com as playlists do YouTube.": "I found no songs in this file. Use the Exportify CSV, the Playlist1.json files from your Spotify data request or the Google Takeout .zip with your YouTube playlists.",
+ "CONTINUAR OUVINDO": "CONTINUE LISTENING",
+ "OUVINDO AGORA": "NOW LISTENING",
+ "Ouvindo agora": "Now listening",
+ "Ver tudo →": "See all →",
+ "Histórico →": "History →",
+ "Descubra algo que combina com agora.": "Find something that fits right now.",
+ "TENDÊNCIAS MUSICAIS": "MUSIC TRENDS",
+ "Em alta esta semana": "Trending this week",
+ "NO BRASIL": "IN BRAZIL",
+ "DEMONSTRAÇÃO": "DEMO",
+ "em alta": "trending",
+ "Atualização disponível": "Update available",
+ "Atualizando…": "Updating…",
+ "Versão {0} já baixada": "Version {0} downloaded",
+ "O Audial {0} está pronto: clique em Atualizar agora, no canto do menu.": "Audial {0} is ready: click Update now, in the corner of the sidebar."
 }
