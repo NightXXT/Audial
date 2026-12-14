@@ -96,4 +96,45 @@
         <GradientStop Color="#FFF43F5E" Offset="0" />
         <GradientStop Color="#FF8B5CF6" Offset="1" />
     </LinearGradientBrush>
+    <!-- Interface nova (14/12/2026): vidro em camadas, borda clara em cima, rosa só no que está ativo -->
+    <LinearGradientBrush x:Key="Brush.SidebarGlass" StartPoint="0,0" EndPoint="0.55,1">
+        <GradientStop Color="#F21E1F27" Offset="0" />
+        <GradientStop Color="#F2171920" Offset="0.48" />
+        <GradientStop Color="#F513151B" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Brush.NavActive" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#29FFB2B7" Offset="0" />
+        <GradientStop Color="#0EFFFFFF" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="Brush.NavActiveEdge" Color="#FFFF7185" />
+    <SolidColorBrush x:Key="Brush.GlassEdge" Color="#24FFFFFF" />
+    <SolidColorBrush x:Key="Brush.GlassEdgeStrong" Color="#2EFFFFFF" />
+    <LinearGradientBrush x:Key="Brush.PlayerGlass" StartPoint="0,0" EndPoint="1,0.6">
+        <GradientStop Color="#F22C2D36" Offset="0" />
+        <GradientStop Color="#F020212A" Offset="0.55" />
+        <GradientStop Color="#F22E2434" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Brush.SearchGlass" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#18FFFFFF" Offset="0" />
+        <GradientStop Color="#0BFFFFFF" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Brush.QuietGlass" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#1FFFFFFF" Offset="0" />
+        <GradientStop Color="#0BFFFFFF" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Brush.CardGlass" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#1BFFFFFF" Offset="0" />
+        <GradientStop Color="#09FFFFFF" Offset="0.55" />
+        <GradientStop Color="#128B5CF6" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Brush.HeroGlass" StartPoint="0,0" EndPoint="1,0.4">
+        <GradientStop Color="#F04C2445" Offset="0" />
+        <GradientStop Color="#E827203A" Offset="0.48" />
+        <GradientStop Color="#F01B1C27" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Brush.PlayTriple" StartPoint="0,1" EndPoint="1,0">
+        <GradientStop Color="#FFF43F5E" Offset="0" />
+        <GradientStop Color="#FFF751A1" Offset="0.55" />
+        <GradientStop Color="#FF8B5CF6" Offset="1" />
+    </LinearGradientBrush>
 </ResourceDictionary>

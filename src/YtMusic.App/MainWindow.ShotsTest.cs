@@ -43,6 +43,7 @@ public sealed partial class MainWindow
 			{
 				("inicio", () => NavigateTo("home")),
 				("tocando", () => NavigateTo("playing")),
+				("busca-vazia", () => NavigateTo("search")),
 				("busca", () => OpenSearch("Neon")),
 				("fila", () => NavigateTo("queue")),
 				("ouvir-junto", () => NavigateTo("together")),

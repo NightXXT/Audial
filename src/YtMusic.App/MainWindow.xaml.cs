@@ -1172,9 +1172,23 @@ public sealed partial class MainWindow : Window
 		foreach (Button item in Sidebar.Children.OfType<Button>().Concat(SidebarFooter.Children.OfType<Button>()))
 		{
 			bool flag = item.Tag as string == tag;
-			item.Background = flag ? (Brush)Application.Current.Resources["Brush.Selected"] : new SolidColorBrush(Color.FromArgb(0, 0, 0, 0));
-			item.Foreground = (Brush)Application.Current.Resources[flag ? "Brush.Rose" : "Brush.TextSecondary"];
+			// interface nova: vidro claro com a barrinha rosa à esquerda; o texto fica branco e só o ícone fica rosa
+			item.Background = flag ? (Brush)Application.Current.Resources["Brush.NavActive"] : new SolidColorBrush(Color.FromArgb(0, 0, 0, 0));
+			item.BorderThickness = flag ? new Thickness(2, 0, 0, 0) : new Thickness(0);
+			item.Padding = flag ? new Thickness(9, 8, 11, 8) : new Thickness(11, 8, 11, 8);
+			item.Foreground = (Brush)Application.Current.Resources[flag ? "Brush.TextPrimary" : "Brush.TextSecondary"];
 			item.FontWeight = flag ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
+			if (item.Content is StackPanel row && row.Children.OfType<FontIcon>().FirstOrDefault() is FontIcon icon)
+			{
+				if (flag)
+				{
+					icon.Foreground = (Brush)Application.Current.Resources["Brush.Rose"];
+				}
+				else
+				{
+					icon.ClearValue(FontIcon.ForegroundProperty);
+				}
+			}
 		}
 	}
 

@@ -12,7 +12,7 @@
             <Grid.Children>
                 <Grid x:Name="TitleBar" Background="{StaticResource Brush.Background}">
                     <Grid.Children>
-<Border Width="240" HorizontalAlignment="Left" Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,0,1,0" Visibility="{x:Bind Workspace.Visibility, Mode=OneWay}" />
+<Border Width="228" HorizontalAlignment="Left" Background="{StaticResource Brush.SidebarGlass}" BorderBrush="{StaticResource Brush.GlassEdge}" BorderThickness="0,0,1,0" Visibility="{x:Bind Workspace.Visibility, Mode=OneWay}" />
 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="16,0,160,0">
     <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind Welcome.Visibility, Mode=OneWay}">
         <Image Source="ms-appx:///Assets/Logo.png" Width="16" Height="16" />
@@ -182,56 +182,53 @@
                 <Grid x:Name="Workspace" Grid.Row="1" Visibility="Collapsed">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*" />
-                        <RowDefinition Height="96" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <Grid.Children>
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="240" />
+                                <ColumnDefinition Width="228" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <Grid.Children>
-<Grid Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,0,1,0">
+<Grid Background="{StaticResource Brush.SidebarGlass}" BorderBrush="{StaticResource Brush.GlassEdge}" BorderThickness="0,0,1,0">
     <Grid.RowDefinitions>
-        <RowDefinition Height="56" />
+        <RowDefinition Height="52" />
         <RowDefinition Height="*" />
         <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
-    <StackPanel Orientation="Horizontal" Spacing="12" Padding="20,0" VerticalAlignment="Center">
-        <Image Source="ms-appx:///Assets/Logo.png" Width="32" Height="32" />
-        <StackPanel VerticalAlignment="Center">
-            <TextBlock Text="{l:Tx T='Audial'}" FontSize="20" LineHeight="24" FontWeight="Bold" CharacterSpacing="-5" />
-            <TextBlock Text="{l:Tx T='HI-FI DESKTOP'}" FontSize="11" FontWeight="SemiBold" CharacterSpacing="60" Foreground="{StaticResource Brush.TextSecondary}" />
-        </StackPanel>
+    <StackPanel Orientation="Horizontal" Spacing="10" Padding="19,0" VerticalAlignment="Center">
+        <Image Source="ms-appx:///Assets/Logo.png" Width="27" Height="27" />
+        <TextBlock Text="{l:Tx T='Audial'}" FontSize="17" FontWeight="Bold" CharacterSpacing="-40" VerticalAlignment="Center" />
     </StackPanel>
     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Hidden" Padding="12,0">
         <StackPanel x:Name="Sidebar" Spacing="2" Padding="0,12,0,8">
-            <TextBlock Text="{l:Tx T='PRINCIPAL'}" Style="{StaticResource Text.Label}" Margin="12,0,12,8" />
+            <TextBlock Text="{l:Tx T='PRINCIPAL'}" Style="{StaticResource Text.Label}" FontSize="10" CharacterSpacing="140" Foreground="#FF777B88" Margin="10,0,10,6" />
             <Button Click="OnSidebarClick" Tag="home" Style="{StaticResource Button.Nav}" AutomationProperties.Name="{l:Tx T='Início'}">
-                <StackPanel Orientation="Horizontal" Spacing="12"><FontIcon Glyph="&#xE80F;" FontSize="18" /><TextBlock Text="{l:Tx T='Início'}" FontSize="14" /></StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="11"><FontIcon Glyph="&#xE80F;" FontSize="15" /><TextBlock Text="{l:Tx T='Início'}" FontSize="13" /></StackPanel>
             </Button>
             <Button Click="OnSidebarClick" Tag="search" Style="{StaticResource Button.Nav}" AutomationProperties.Name="{l:Tx T='Buscar'}">
-                <StackPanel Orientation="Horizontal" Spacing="12"><FontIcon Glyph="&#xE721;" FontSize="18" /><TextBlock Text="{l:Tx T='Buscar'}" FontSize="14" /></StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="11"><FontIcon Glyph="&#xE721;" FontSize="15" /><TextBlock Text="{l:Tx T='Buscar'}" FontSize="13" /></StackPanel>
             </Button>
             <Button Click="OnSidebarClick" Tag="library" Style="{StaticResource Button.Nav}" AutomationProperties.Name="{l:Tx T='Biblioteca'}">
-                <StackPanel Orientation="Horizontal" Spacing="12"><FontIcon Glyph="&#xE8F1;" FontSize="18" /><TextBlock Text="{l:Tx T='Biblioteca'}" FontSize="14" /></StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="11"><FontIcon Glyph="&#xE8F1;" FontSize="15" /><TextBlock Text="{l:Tx T='Biblioteca'}" FontSize="13" /></StackPanel>
             </Button>
-            <TextBlock Text="{l:Tx T='COLEÇÃO'}" Style="{StaticResource Text.Label}" Margin="12,20,12,8" />
+            <TextBlock Text="{l:Tx T='COLEÇÃO'}" Style="{StaticResource Text.Label}" FontSize="10" CharacterSpacing="140" Foreground="#FF777B88" Margin="10,16,10,6" />
             <Button Click="OnSidebarClick" Tag="playlists" Style="{StaticResource Button.Nav}" AutomationProperties.Name="{l:Tx T='Playlists'}">
-                <StackPanel Orientation="Horizontal" Spacing="12"><FontIcon Glyph="&#xE90B;" FontSize="18" /><TextBlock Text="{l:Tx T='Playlists'}" FontSize="14" /></StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="11"><FontIcon Glyph="&#xE90B;" FontSize="15" /><TextBlock Text="{l:Tx T='Playlists'}" FontSize="13" /></StackPanel>
             </Button>
             <Button Click="OnSidebarClick" Tag="liked" Style="{StaticResource Button.Nav}" AutomationProperties.Name="{l:Tx T='Curtidas'}">
-                <StackPanel Orientation="Horizontal" Spacing="12"><FontIcon Glyph="&#xEB51;" FontSize="18" /><TextBlock Text="{l:Tx T='Curtidas'}" FontSize="14" /></StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="11"><FontIcon Glyph="&#xEB51;" FontSize="15" /><TextBlock Text="{l:Tx T='Curtidas'}" FontSize="13" /></StackPanel>
             </Button>
             <Button Click="OnSidebarClick" Tag="pc" Style="{StaticResource Button.Nav}" AutomationProperties.Name="{l:Tx T='Músicas do PC'}">
-                <StackPanel Orientation="Horizontal" Spacing="12"><FontIcon Glyph="&#xE7F8;" FontSize="18" /><TextBlock Text="{l:Tx T='Músicas do PC'}" FontSize="14" /></StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="11"><FontIcon Glyph="&#xE7F8;" FontSize="15" /><TextBlock Text="{l:Tx T='Músicas do PC'}" FontSize="13" /></StackPanel>
             </Button>
             <Button Click="OnSidebarClick" Tag="queue" Style="{StaticResource Button.Nav}" AutomationProperties.Name="{l:Tx T='Fila de Reprodução'}">
-                <StackPanel Orientation="Horizontal" Spacing="12"><FontIcon Glyph="&#xE8FD;" FontSize="18" /><TextBlock Text="{l:Tx T='Fila de Reprodução'}" FontSize="14" /></StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="11"><FontIcon Glyph="&#xE8FD;" FontSize="15" /><TextBlock Text="{l:Tx T='Fila de Reprodução'}" FontSize="13" /></StackPanel>
             </Button>
             <Button Click="OnSidebarClick" Tag="albums" Style="{StaticResource Button.Nav}" AutomationProperties.Name="{l:Tx T='Seus álbuns'}">
-                <StackPanel Orientation="Horizontal" Spacing="12"><FontIcon Glyph="&#xE93C;" FontSize="18" /><TextBlock Text="{l:Tx T='Seus álbuns'}" FontSize="14" /></StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="11"><FontIcon Glyph="&#xE93C;" FontSize="15" /><TextBlock Text="{l:Tx T='Seus álbuns'}" FontSize="13" /></StackPanel>
             </Button>
             <ItemsControl x:Name="SidebarCollections">
                 <ItemsControl.ItemTemplate>
@@ -247,35 +244,41 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <TextBlock Text="{l:Tx T='SOCIAL &amp; CONEXÃO'}" Style="{StaticResource Text.Label}" Margin="12,20,12,8" />
+            <TextBlock Text="{l:Tx T='SOCIAL &amp; CONEXÃO'}" Style="{StaticResource Text.Label}" FontSize="10" CharacterSpacing="140" Foreground="#FF777B88" Margin="10,16,10,6" />
             <Button Click="OnSidebarClick" Tag="together" Style="{StaticResource Button.Nav}" AutomationProperties.Name="{l:Tx T='Ouvir junto'}">
-                <StackPanel Orientation="Horizontal" Spacing="12"><FontIcon Glyph="&#xE716;" FontSize="18" /><TextBlock Text="{l:Tx T='Ouvir junto'}" FontSize="14" /></StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="11"><FontIcon Glyph="&#xE716;" FontSize="15" /><TextBlock Text="{l:Tx T='Ouvir junto'}" FontSize="13" /></StackPanel>
             </Button>
             <Button Click="OnSidebarClick" Tag="devices" Style="{StaticResource Button.Nav}" AutomationProperties.Name="{l:Tx T='Dispositivos'}">
-                <StackPanel Orientation="Horizontal" Spacing="12"><FontIcon Glyph="&#xE7F4;" FontSize="18" /><TextBlock Text="{l:Tx T='Dispositivos'}" FontSize="14" /></StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="11"><FontIcon Glyph="&#xE7F4;" FontSize="15" /><TextBlock Text="{l:Tx T='Dispositivos'}" FontSize="13" /></StackPanel>
             </Button>
             <!-- Comunidade saiu no lançamento -->
             <Button Click="OnSidebarClick" Tag="community" Visibility="Collapsed" Style="{StaticResource Button.Nav}" AutomationProperties.Name="{l:Tx T='Comunidade'}">
-                <StackPanel Orientation="Horizontal" Spacing="12"><FontIcon Glyph="&#xE8F2;" FontSize="18" /><TextBlock Text="{l:Tx T='Comunidade'}" FontSize="14" /></StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="11"><FontIcon Glyph="&#xE8F2;" FontSize="15" /><TextBlock Text="{l:Tx T='Comunidade'}" FontSize="13" /></StackPanel>
             </Button>
         </StackPanel>
     </ScrollViewer>
-    <StackPanel Grid.Row="2" Padding="12" Spacing="12">
+    <StackPanel Grid.Row="2" Padding="12,8,12,12" Spacing="8">
         <StackPanel x:Name="SidebarFooter" Spacing="2">
             <Button Click="OnSidebarClick" Tag="settings" Style="{StaticResource Button.Nav}" AutomationProperties.Name="{l:Tx T='Configurações'}">
-                <StackPanel Orientation="Horizontal" Spacing="12"><FontIcon Glyph="&#xE713;" FontSize="18" /><TextBlock Text="{l:Tx T='Configurações'}" FontSize="14" /></StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="11"><FontIcon Glyph="&#xE713;" FontSize="15" /><TextBlock Text="{l:Tx T='Configurações'}" FontSize="13" /></StackPanel>
             </Button>
         </StackPanel>
-        <Grid Padding="12" ColumnSpacing="10" CornerRadius="12" Background="{StaticResource Brush.Subtle}">
+        <Grid Padding="7,10,7,0" ColumnSpacing="9" BorderBrush="{StaticResource Brush.GlassEdge}" BorderThickness="0,1,0,0">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="32" />
+                <ColumnDefinition Width="26" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <Border Width="32" Height="32" CornerRadius="16" Background="{StaticResource Brush.Rose}" VerticalAlignment="Center">
-                <FontIcon Glyph="&#xE77B;" FontSize="16" Foreground="{StaticResource Brush.AccentText}" />
+            <Border Width="26" Height="26" CornerRadius="13" VerticalAlignment="Center">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#FF343747" Offset="0" />
+                        <GradientStop Color="#FF7160A7" Offset="1" />
+                    </LinearGradientBrush>
+                </Border.Background>
+                <FontIcon Glyph="&#xE77B;" FontSize="12" Foreground="#FFF0EAFF" />
             </Border>
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                <TextBlock Text="{x:Bind Shell.AccountText, Mode=OneWay}" FontSize="13" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{x:Bind Shell.AccountText, Mode=OneWay}" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}" TextTrimming="CharacterEllipsis" />
                 <Button Click="OnConnectAccount" Visibility="Collapsed" Content="{l:Tx T='Conectar conta'}" FontSize="11" FontWeight="SemiBold" Background="#00FFFFFF" BorderThickness="0" Padding="0,1" Foreground="{StaticResource Brush.Rose}" />
                 <Button Click="OnSignOut" Visibility="{x:Bind Shell.IsSignedIn, Mode=OneWay}" Content="{l:Tx T='Sair da conta'}" FontSize="11" FontWeight="SemiBold" Background="#00FFFFFF" BorderThickness="0" Padding="0,1" Foreground="{StaticResource Brush.Rose}" />
             </StackPanel>
@@ -284,11 +287,7 @@
 </Grid>
                                 <Grid Grid.Column="1">
 <Grid.Background>
-    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#FF0D0E12" Offset="0" />
-        <GradientStop Color="#FF121317" Offset="0.5" />
-        <GradientStop Color="#FF0D0E12" Offset="1" />
-    </LinearGradientBrush>
+    <SolidColorBrush Color="#FF0D0E12" />
 </Grid.Background>
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="56" />
@@ -296,29 +295,46 @@
                                         <RowDefinition Height="*" />
                                     </Grid.RowDefinitions>
                                     <Grid.Children>
-<Grid Padding="20,0" ColumnSpacing="16">
+<!-- brilho do fundo: rosa no alto à direita, violeta à esquerda (atrás de tudo) -->
+<Rectangle Grid.RowSpan="3" IsHitTestVisible="False">
+    <Rectangle.Fill>
+        <RadialGradientBrush Center="0.82,0.02" GradientOrigin="0.82,0.02" RadiusX="0.42" RadiusY="0.5">
+            <GradientStop Color="#2E843F77" Offset="0" />
+            <GradientStop Color="#00843F77" Offset="1" />
+        </RadialGradientBrush>
+    </Rectangle.Fill>
+</Rectangle>
+<Rectangle Grid.RowSpan="3" IsHitTestVisible="False">
+    <Rectangle.Fill>
+        <RadialGradientBrush Center="0.2,0.58" GradientOrigin="0.2,0.58" RadiusX="0.45" RadiusY="0.5">
+            <GradientStop Color="#174D3485" Offset="0" />
+            <GradientStop Color="#004D3485" Offset="1" />
+        </RadialGradientBrush>
+    </Rectangle.Fill>
+</Rectangle>
+<Grid Padding="24,0" ColumnSpacing="16" BorderBrush="#0AFFFFFF" BorderThickness="0,0,0,1">
     <Grid.ColumnDefinitions>
         <ColumnDefinition Width="Auto" />
         <ColumnDefinition Width="*" />
         <ColumnDefinition Width="Auto" />
     </Grid.ColumnDefinitions>
     <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-        <Button Click="OnNavigateBack" Style="{StaticResource Button.Icon}" Width="32" Height="32" CornerRadius="16" AutomationProperties.Name="{l:Tx T='Voltar'}" ToolTipService.ToolTip="{l:Tx T='Voltar'}">
-            <FontIcon Glyph="&#xE72B;" FontSize="16" />
+        <Button Click="OnNavigateBack" Style="{StaticResource Button.Quiet}" AutomationProperties.Name="{l:Tx T='Voltar'}" ToolTipService.ToolTip="{l:Tx T='Voltar'}">
+            <FontIcon Glyph="&#xE76B;" FontSize="12" />
         </Button>
-        <Button Click="OnNavigateForward" Style="{StaticResource Button.Icon}" Width="32" Height="32" CornerRadius="16" AutomationProperties.Name="{l:Tx T='Avançar'}" ToolTipService.ToolTip="{l:Tx T='Avançar'}">
-            <FontIcon Glyph="&#xE72A;" FontSize="16" />
+        <Button Click="OnNavigateForward" Style="{StaticResource Button.Quiet}" AutomationProperties.Name="{l:Tx T='Avançar'}" ToolTipService.ToolTip="{l:Tx T='Avançar'}">
+            <FontIcon Glyph="&#xE76C;" FontSize="12" />
         </Button>
     </StackPanel>
-    <Grid Grid.Column="1" MaxWidth="600" HorizontalAlignment="Stretch" VerticalAlignment="Center">
-        <TextBox KeyDown="OnGlobalSearchKeyDown" x:Name="GlobalSearch" PlaceholderText="{l:Tx T='Buscar músicas, álbuns, artistas ou colar um link...'}" Height="32" MinHeight="32" CornerRadius="16" Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" Padding="38,6,70,6" FontSize="12" VerticalAlignment="Center" AutomationProperties.Name="{l:Tx T='Busca global'}">
+    <Grid Grid.Column="1" MaxWidth="460" HorizontalAlignment="Stretch" VerticalAlignment="Center">
+        <TextBox KeyDown="OnGlobalSearchKeyDown" x:Name="GlobalSearch" PlaceholderText="{l:Tx T='Buscar músicas, álbuns, artistas ou colar um link...'}" Height="34" MinHeight="34" CornerRadius="17" Background="{StaticResource Brush.SearchGlass}" BorderBrush="{StaticResource Brush.GlassEdge}" BorderThickness="1" Padding="38,7,70,6" FontSize="12" VerticalAlignment="Center" AutomationProperties.Name="{l:Tx T='Busca global'}">
             <TextBox.KeyboardAccelerators>
                 <KeyboardAccelerator Invoked="OnFocusSearch" Key="K" Modifiers="Control" />
             </TextBox.KeyboardAccelerators>
         </TextBox>
-        <FontIcon Glyph="&#xE721;" FontSize="16" HorizontalAlignment="Left" Margin="14,0,0,0" Foreground="{StaticResource Brush.TextSecondary}" IsHitTestVisible="False" />
-        <Border HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" Padding="8,2" CornerRadius="10" Background="{StaticResource Brush.Selected}" IsHitTestVisible="False">
-            <TextBlock Text="{l:Tx T='Ctrl+K'}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextSecondary}" />
+        <FontIcon Glyph="&#xE721;" FontSize="14" HorizontalAlignment="Left" Margin="14,0,0,0" Foreground="{StaticResource Brush.TextSecondary}" IsHitTestVisible="False" />
+        <Border HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" Padding="6,1,6,2" CornerRadius="5" BorderBrush="#30FFFFFF" BorderThickness="1" IsHitTestVisible="False">
+            <TextBlock Text="{l:Tx T='Ctrl+K'}" FontSize="10" Foreground="{StaticResource Brush.TextSecondary}" />
         </Border>
     </Grid>
 </Grid>

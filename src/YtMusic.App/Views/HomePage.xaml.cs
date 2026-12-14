@@ -62,6 +62,29 @@ public sealed partial class HomePage : Page, IReloadablePage
 
 	public ObservableCollection<HomeCard> Recent { get; } = new ObservableCollection<HomeCard>();
 
+	/// <summary>O banner "Continuar ouvindo": a primeira de Recent (vazio sem histórico, e o banner some).</summary>
+	public ObservableCollection<HomeCard> Hero { get; } = new ObservableCollection<HomeCard>();
+
+	/// <summary>O player, para o cartão "Ouvindo agora".</summary>
+	public YtMusic.Presentation.ViewModels.PlayerViewModel Player => _shell.Player;
+
+	/// <summary>"Domingo · 20h18", ao lado da saudação.</summary>
+	public string Today
+	{
+		get
+		{
+			DateTime now = DateTime.Now;
+			string day = now.ToString("dddd", System.Globalization.CultureInfo.CurrentUICulture);
+			if (day.Length > 0)
+			{
+				day = char.ToUpper(day[0]) + day.Substring(1);
+			}
+			return day + " · " + now.ToString("HH'h'mm");
+		}
+	}
+
+	public string RecommendationCaptionUpper => RecommendationCaption.ToUpperInvariant();
+
 
 	public ObservableCollection<HomeCard> Featured { get; } = new ObservableCollection<HomeCard>();
 
@@ -110,6 +133,26 @@ public sealed partial class HomePage : Page, IReloadablePage
 		_shell = App.GetService<ShellViewModel>();
 		_history = App.GetService<ListeningHistory>();
 		InitializeComponent();
+		Recent.CollectionChanged += delegate
+		{
+			HomeCard? first = Recent.FirstOrDefault();
+			if (Hero.FirstOrDefault() != first)
+			{
+				Hero.Clear();
+				if (first != null)
+				{
+					Hero.Add(first);
+				}
+			}
+		};
+	}
+
+	private void OnNowPlayingCard(object sender, RoutedEventArgs e)
+	{
+		if (_shell.Player.HasTrack)
+		{
+			base.Frame.Navigate(typeof(NowPlayingPage));
+		}
 	}
 
 	protected override async void OnNavigatedTo(NavigationEventArgs e)

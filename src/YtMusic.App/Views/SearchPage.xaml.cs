@@ -19,6 +19,7 @@ using WinRT;
 using Windows.System;
 using YtMusic.App.Controls;
 using YtMusic.App.Platform;
+using YtMusic.Core.Localization;
 using YtMusic.Core.Models;
 using YtMusic.Presentation.ViewModels;
 
@@ -49,6 +50,13 @@ public sealed partial class SearchPage : Page, IReloadablePage
 
 	public SearchViewModel ViewModel { get; }
 
+	/// <summary>"Em alta esta semana": as mais tocadas do Brasil (Top 100 das paradas), enquanto a busca está vazia.</summary>
+	public ObservableCollection<TrendRow> Trends { get; } = new ObservableCollection<TrendRow>();
+
+	// uma busca nas paradas a cada 6 horas, para a sessão toda
+	private static IReadOnlyList<Track>? _trendCache;
+	private static DateTime _trendAt;
+
 	public SearchPage()
 	{
 		ViewModel = App.GetService<SearchViewModel>();
@@ -59,6 +67,79 @@ public sealed partial class SearchPage : Page, IReloadablePage
 			ViewModel.SearchCommand.Execute(null);
 		});
 		UpdatePills("All");
+		ViewModel.PropertyChanged += (_, e) =>
+		{
+			if (e.PropertyName is "State" or "Query")
+			{
+				ShowTrendsIfIdle();
+			}
+		};
+		Loaded += async (_, _) =>
+		{
+			ShowTrendsIfIdle();
+			await LoadTrendsAsync();
+		};
+	}
+
+	private void ShowTrendsIfIdle()
+	{
+		bool idle = ViewModel.State == ViewState.Empty && string.IsNullOrWhiteSpace(ViewModel.Query) && Trends.Count > 0;
+		TrendPanel.Visibility = idle ? Visibility.Visible : Visibility.Collapsed;
+		StateBox.Visibility = idle ? Visibility.Collapsed : Visibility.Visible;
+	}
+
+	private async Task LoadTrendsAsync()
+	{
+		try
+		{
+			if (_trendCache == null || DateTime.UtcNow - _trendAt > TimeSpan.FromHours(6))
+			{
+				var library = App.GetService<YtMusic.Core.Abstractions.ILibraryProvider>();
+				IReadOnlyList<Track> tracks;
+				if (App.GetService<ShellViewModel>().IsDemo || library is not YtMusic.Core.Abstractions.IMusicLibraryProvider)
+				{
+					tracks = (await library.SearchAsync("a", SearchKind.Tracks, System.Threading.CancellationToken.None)).Tracks.Take(8).ToArray();
+					TrendWhere.Text = L.T("DEMONSTRAÇÃO");
+				}
+				else
+				{
+					var music = App.GetService<YtMusic.Services.Library.YouTubeMusicLibraryProvider>();
+					IReadOnlyList<PlaylistSummary> charts = await music.GetChartsAsync("BR", System.Threading.CancellationToken.None);
+					PlaylistSummary? top = charts.FirstOrDefault(p => p.Title.Contains("Top 100", StringComparison.OrdinalIgnoreCase)) ?? charts.FirstOrDefault();
+					tracks = top == null ? Array.Empty<Track>() : (await library.GetPlaylistTracksAsync(top.Id, null, System.Threading.CancellationToken.None)).Items.Take(8).ToArray();
+				}
+				_trendCache = tracks;
+				_trendAt = DateTime.UtcNow;
+			}
+			Trends.Clear();
+			int n = 1;
+			foreach (Track t in _trendCache)
+			{
+				Trends.Add(new TrendRow(n++.ToString("00"), t));
+			}
+		}
+		catch (Exception ex) when (!(ex is OutOfMemoryException))
+		{
+			App.Diagnose("Em alta na busca: " + ex.Message);
+		}
+		ShowTrendsIfIdle();
+	}
+
+	private async void OnTrendClick(object sender, RoutedEventArgs e)
+	{
+		if (UiHelpers.ItemOf(sender) is TrendRow row && _trendCache != null)
+		{
+			int index = _trendCache.ToList().FindIndex(t => t.Id == row.Track.Id);
+			await App.GetService<YtMusic.Core.Playback.PlaybackCoordinator>().PlayQueueAsync(_trendCache, Math.Max(0, index));
+		}
+	}
+
+	private void OnTrendContext(UIElement sender, ContextRequestedEventArgs args)
+	{
+		if (UiHelpers.ItemOf(sender) is TrendRow row)
+		{
+			PlaylistMenu.OnContextRequested(sender, args, row.Track);
+		}
 	}
 
 	public Task ReloadAsync()
@@ -106,7 +187,7 @@ public sealed partial class SearchPage : Page, IReloadablePage
 		foreach (Button item in Pills.Children.OfType<Button>())
 		{
 			bool flag = item.Tag as string == tag;
-			item.Background = (Brush)Application.Current.Resources[flag ? "Brush.Accent" : "Brush.SurfaceRaised"];
+			item.Background = (Brush)Application.Current.Resources[flag ? "Brush.PlayGradient" : "Brush.QuietGlass"];
 			item.Foreground = (Brush)Application.Current.Resources[flag ? "Brush.AccentText" : "Brush.TextSecondary"];
 		}
 	}

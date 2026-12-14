@@ -60,10 +60,32 @@
         <Setter Property="Foreground" Value="{StaticResource Brush.TextSecondary}" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="CornerRadius" Value="8" />
-        <Setter Property="Padding" Value="12,9,12,9" />
+        <Setter Property="Padding" Value="11,8,11,8" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.NavActiveEdge}" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="HorizontalContentAlignment" Value="Left" />
         <Setter Property="FontWeight" Value="Medium" />
+    </Style>
+
+    <!-- Botão redondo "quieto" de vidro (voltar, avançar) -->
+    <Style x:Key="Button.Quiet" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+        <Setter Property="Background" Value="{StaticResource Brush.QuietGlass}" />
+        <Setter Property="Foreground" Value="{StaticResource Brush.TextSecondary}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.GlassEdge}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="15" />
+        <Setter Property="Width" Value="30" />
+        <Setter Property="Height" Value="30" />
+        <Setter Property="Padding" Value="0" />
+    </Style>
+
+    <!-- Cartão de vidro (Tocadas recentemente, Ouvindo agora) -->
+    <Style x:Key="Card.Glass" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource Brush.CardGlass}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.GlassEdge}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="13" />
+        <Setter Property="Padding" Value="14" />
     </Style>
 
     <!-- Faixa de aviso (ex.: modo demonstração) -->
