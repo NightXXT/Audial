@@ -9,9 +9,13 @@ public sealed class TrendRow
 
 	public Track Track { get; }
 
-	public TrendRow(string rank, Track track)
+	/// <summary>A lista toda (mundo ou Brasil): o clique toca ela a partir desta música.</summary>
+	public System.Collections.Generic.IReadOnlyList<Track> List { get; }
+
+	public TrendRow(string rank, Track track, System.Collections.Generic.IReadOnlyList<Track> list)
 	{
 		Rank = rank;
 		Track = track;
+		List = list;
 	}
 }

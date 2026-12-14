@@ -574,7 +574,7 @@ public sealed partial class MainWindow : Window
 		_updatePath = path;
 		UpdateCardText.Text = L.F("Versão {0} já baixada", version);
 		UpdateCardButton.IsEnabled = true;
-		UpdateCardButton.Content = L.T("Atualizar agora");
+		UpdateCardButton.Content = _settings.SidebarCompact ? new FontIcon { Glyph = "\uE896", FontSize = 12 } : L.T("Atualizar agora");
 		UpdateCard.Visibility = Visibility.Visible;
 	}
 
@@ -640,6 +640,7 @@ public sealed partial class MainWindow : Window
 		Workspace.Visibility = Visibility.Visible;
 		UpdateAlbumsVisibility();
 		UpdateSidebar("home");
+		ApplySidebarCompact(_settings.SidebarCompact);
 		_ = LoadSidebarAsync();
 		ContentFrame.Navigate(typeof(HomePage));
 		// the last song of the previous session, ready in the player bar
@@ -1193,6 +1194,75 @@ public sealed partial class MainWindow : Window
 		case YtMusic.Core.Playback.PlaySourceKind.Recent:
 			NavigateTo("home");
 			break;
+		}
+	}
+
+	private Brush? _updateCardBackground;
+
+	private void OnToggleSidebar(object sender, RoutedEventArgs e)
+	{
+		_settings.SidebarCompact = !_settings.SidebarCompact;
+		_settingsStore.Save(_settings);
+		ApplySidebarCompact(_settings.SidebarCompact);
+	}
+
+	/// <summary>
+	/// Menu encolhido: 64 px, só os ícones (o nome de cada item vira dica ao parar o mouse); os títulos das seções, as
+	/// coleções, o nome do Audial, a conta e o texto do cartão de atualização somem. O botão ao lado do logo alterna.
+	/// </summary>
+	private void ApplySidebarCompact(bool compact)
+	{
+		double width = compact ? 64 : 228;
+		SidebarColumn.Width = new GridLength(width);
+		TitleSidebarStrip.Width = width;
+		BrandName.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+		BrandLogo.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+		BrandRow.Padding = compact ? new Thickness(0) : new Thickness(19, 0, 10, 0);
+		CompactButton.HorizontalAlignment = compact ? HorizontalAlignment.Center : HorizontalAlignment.Right;
+		CompactGlyph.Glyph = compact ? "\uE76C" : "\uE76B";
+		string tip = compact ? L.T("Abrir o menu") : L.T("Encolher o menu");
+		ToolTipService.SetToolTip(CompactButton, tip);
+		Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(CompactButton, tip);
+		SidebarCollections.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+		AccountInfo.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+		AccountChip.ColumnSpacing = compact ? 0 : 9;
+		// encolhido, o cartão vira só um botão redondo rosa de atualizar
+		UpdateCardHead.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+		UpdateCard.Padding = compact ? new Thickness(0) : new Thickness(12, 11, 12, 11);
+		UpdateCard.BorderThickness = compact ? new Thickness(0) : new Thickness(1);
+		UpdateCard.Background = compact ? null : _updateCardBackground ??= UpdateCard.Background;
+		UpdateCardButton.Width = compact ? 38 : double.NaN;
+		UpdateCardButton.Height = compact ? 38 : double.NaN;
+		UpdateCardButton.Padding = compact ? new Thickness(0) : new Thickness(0, 6, 0, 6);
+		UpdateCardButton.CornerRadius = new CornerRadius(compact ? 19 : 15);
+		UpdateCardButton.HorizontalAlignment = compact ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
+		ToolTipService.SetToolTip(UpdateCardButton, compact ? L.T("Atualização disponível") : null);
+		UpdateCardButton.Content = compact ? new FontIcon { Glyph = "\uE896", FontSize = 14 } : L.T("Atualizar agora");
+		foreach (UIElement child in Sidebar.Children)
+		{
+			if (child is TextBlock label)
+			{
+				label.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+			}
+		}
+		foreach (Button item in Sidebar.Children.OfType<Button>().Concat(SidebarFooter.Children.OfType<Button>()))
+		{
+			if (item.Content is StackPanel row)
+			{
+				foreach (TextBlock text in row.Children.OfType<TextBlock>())
+				{
+					text.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+					if (compact)
+					{
+						ToolTipService.SetToolTip(item, text.Text);
+					}
+					else
+					{
+						ToolTipService.SetToolTip(item, null);
+					}
+				}
+				item.HorizontalContentAlignment = compact ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+			}
 		}
 	}
 

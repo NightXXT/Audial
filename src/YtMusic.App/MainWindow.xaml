@@ -12,7 +12,7 @@
             <Grid.Children>
                 <Grid x:Name="TitleBar" Background="{StaticResource Brush.Background}">
                     <Grid.Children>
-<Border Width="228" HorizontalAlignment="Left" Background="{StaticResource Brush.SidebarGlass}" BorderBrush="{StaticResource Brush.GlassEdge}" BorderThickness="0,0,1,0" Visibility="{x:Bind Workspace.Visibility, Mode=OneWay}" />
+<Border x:Name="TitleSidebarStrip" Width="228" HorizontalAlignment="Left" Background="{StaticResource Brush.SidebarGlass}" BorderBrush="{StaticResource Brush.GlassEdge}" BorderThickness="0,0,1,0" Visibility="{x:Bind Workspace.Visibility, Mode=OneWay}" />
 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="16,0,160,0">
     <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind Welcome.Visibility, Mode=OneWay}">
         <Image Source="ms-appx:///Assets/Logo.png" Width="16" Height="16" />
@@ -187,7 +187,7 @@
                     <Grid.Children>
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="228" />
+                                <ColumnDefinition x:Name="SidebarColumn" Width="228" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
@@ -198,10 +198,16 @@
         <RowDefinition Height="*" />
         <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
-    <StackPanel Orientation="Horizontal" Spacing="10" Padding="19,0" VerticalAlignment="Center">
-        <Image Source="ms-appx:///Assets/Logo.png" Width="27" Height="27" />
-        <TextBlock Text="{l:Tx T='Audial'}" FontSize="17" FontWeight="Bold" CharacterSpacing="-40" VerticalAlignment="Center" />
-    </StackPanel>
+    <Grid x:Name="BrandRow" Padding="19,0,10,0" VerticalAlignment="Center">
+        <StackPanel x:Name="BrandLogo" Orientation="Horizontal" Spacing="10">
+            <Image Source="ms-appx:///Assets/Logo.png" Width="27" Height="27" />
+            <TextBlock x:Name="BrandName" Text="{l:Tx T='Audial'}" FontSize="17" FontWeight="Bold" CharacterSpacing="-40" VerticalAlignment="Center" />
+        </StackPanel>
+        <!-- encolhe o menu para só os ícones (e abre de novo) -->
+        <Button x:Name="CompactButton" Click="OnToggleSidebar" Style="{StaticResource Button.Quiet}" Width="26" Height="26" CornerRadius="13" HorizontalAlignment="Right" VerticalAlignment="Center" AutomationProperties.Name="{l:Tx T='Encolher o menu'}" ToolTipService.ToolTip="{l:Tx T='Encolher o menu'}">
+            <FontIcon x:Name="CompactGlyph" Glyph="&#xE76B;" FontSize="10" />
+        </Button>
+    </Grid>
     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Hidden" Padding="12,0">
         <StackPanel x:Name="Sidebar" Spacing="2" Padding="0,12,0,8">
             <TextBlock Text="{l:Tx T='PRINCIPAL'}" Style="{StaticResource Text.Label}" FontSize="10" CharacterSpacing="140" Foreground="#FF777B88" Margin="10,0,10,6" />
@@ -267,7 +273,7 @@
                 </LinearGradientBrush>
             </Border.Background>
             <StackPanel Spacing="9">
-                <Grid ColumnSpacing="10">
+                <Grid x:Name="UpdateCardHead" ColumnSpacing="10">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
@@ -275,7 +281,7 @@
                     <Border Width="28" Height="28" CornerRadius="14" Background="{StaticResource Brush.PlayTriple}" VerticalAlignment="Center">
                         <FontIcon Glyph="&#xE896;" FontSize="13" Foreground="White" />
                     </Border>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <StackPanel x:Name="UpdateCardInfo" Grid.Column="1" VerticalAlignment="Center">
                         <TextBlock Text="{l:Tx T='Atualização disponível'}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                         <TextBlock x:Name="UpdateCardText" FontSize="11" Foreground="#FFC9C3D3" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
@@ -288,7 +294,7 @@
                 <StackPanel Orientation="Horizontal" Spacing="11"><FontIcon Glyph="&#xE713;" FontSize="15" /><TextBlock Text="{l:Tx T='Configurações'}" FontSize="13" /></StackPanel>
             </Button>
         </StackPanel>
-        <Grid Padding="7,10,7,0" ColumnSpacing="9" BorderBrush="{StaticResource Brush.GlassEdge}" BorderThickness="0,1,0,0">
+        <Grid x:Name="AccountChip" Padding="7,10,7,0" ColumnSpacing="9" BorderBrush="{StaticResource Brush.GlassEdge}" BorderThickness="0,1,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="26" />
                 <ColumnDefinition Width="*" />
@@ -302,7 +308,7 @@
                 </Border.Background>
                 <FontIcon Glyph="&#xE77B;" FontSize="12" Foreground="#FFF0EAFF" />
             </Border>
-            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+            <StackPanel x:Name="AccountInfo" Grid.Column="1" VerticalAlignment="Center">
                 <TextBlock Text="{x:Bind Shell.AccountText, Mode=OneWay}" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}" TextTrimming="CharacterEllipsis" />
                 <Button Click="OnConnectAccount" Visibility="Collapsed" Content="{l:Tx T='Conectar conta'}" FontSize="11" FontWeight="SemiBold" Background="#00FFFFFF" BorderThickness="0" Padding="0,1" Foreground="{StaticResource Brush.Rose}" />
                 <Button Click="OnSignOut" Visibility="{x:Bind Shell.IsSignedIn, Mode=OneWay}" Content="{l:Tx T='Sair da conta'}" FontSize="11" FontWeight="SemiBold" Background="#00FFFFFF" BorderThickness="0" Padding="0,1" Foreground="{StaticResource Brush.Rose}" />
@@ -351,8 +357,8 @@
             <FontIcon Glyph="&#xE76C;" FontSize="12" />
         </Button>
     </StackPanel>
-    <Grid Grid.Column="1" MaxWidth="460" HorizontalAlignment="Stretch" VerticalAlignment="Center">
-        <TextBox KeyDown="OnGlobalSearchKeyDown" x:Name="GlobalSearch" PlaceholderText="{l:Tx T='Buscar músicas, álbuns, artistas ou colar um link...'}" Height="34" MinHeight="34" CornerRadius="17" Background="{StaticResource Brush.SearchGlass}" BorderBrush="{StaticResource Brush.GlassEdge}" BorderThickness="1" Padding="38,7,70,6" FontSize="12" VerticalAlignment="Center" AutomationProperties.Name="{l:Tx T='Busca global'}">
+    <Grid Grid.ColumnSpan="3" MaxWidth="460" Margin="84,0" HorizontalAlignment="Stretch" VerticalAlignment="Center">
+        <TextBox KeyDown="OnGlobalSearchKeyDown" x:Name="GlobalSearch" PlaceholderText="{l:Tx T='Buscar músicas, álbuns, artistas ou colar um link...'}" Height="34" MinHeight="34" CornerRadius="17" Background="{StaticResource Brush.SearchGlass}" BorderBrush="{StaticResource Brush.GlassEdge}" BorderThickness="1" Padding="38,7,70,7" FontSize="12" VerticalAlignment="Center" AutomationProperties.Name="{l:Tx T='Busca global'}">
             <TextBox.KeyboardAccelerators>
                 <KeyboardAccelerator Invoked="OnFocusSearch" Key="K" Modifiers="Control" />
             </TextBox.KeyboardAccelerators>

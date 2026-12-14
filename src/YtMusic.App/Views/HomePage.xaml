@@ -61,7 +61,6 @@
                                 </Button>
                             </StackPanel>
                             <Border Width="148" Height="148" CornerRadius="16" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,90,0" BorderBrush="#57FFFFFF" BorderThickness="1" Background="{StaticResource Brush.AccentGradient}" RenderTransformOrigin="0.5,0.5">
-                                <Border.RenderTransform><RotateTransform Angle="-6" /></Border.RenderTransform>
                                 <Image Source="{x:Bind platform:UiHelpers.ImageAt(Artwork, 240)}" Stretch="UniformToFill" />
                             </Border>
                             <TextBlock Text="{x:Bind Detail}" FontSize="9" CharacterSpacing="80" Foreground="#FF9692A0" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,18,9" />
@@ -150,14 +149,14 @@
                     </ItemsRepeater>
                 </StackPanel>
                 <!-- Ouvindo agora: a música do player, com o pontinho aceso quando toca -->
-                <Button Grid.Column="1" Click="OnNowPlayingCard" VerticalAlignment="Stretch" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="14" CornerRadius="13" BorderThickness="1" BorderBrush="{StaticResource Brush.GlassEdge}" AutomationProperties.Name="{l:Tx T='Ouvindo agora'}">
+                <Button Grid.Column="1" Click="OnNowPlayingCard" VerticalAlignment="Top" Margin="0,34,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="14,12" CornerRadius="13" BorderThickness="1" BorderBrush="{StaticResource Brush.GlassEdge}" AutomationProperties.Name="{l:Tx T='Ouvindo agora'}">
                     <Button.Background>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                             <GradientStop Color="#FF201C29" Offset="0" />
                             <GradientStop Color="#FF181921" Offset="1" />
                         </LinearGradientBrush>
                     </Button.Background>
-                    <Grid RowSpacing="10" MinHeight="96">
+                    <Grid RowSpacing="10">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />

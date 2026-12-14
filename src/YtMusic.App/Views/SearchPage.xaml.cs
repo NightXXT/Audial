@@ -50,11 +50,15 @@ public sealed partial class SearchPage : Page, IReloadablePage
 
 	public SearchViewModel ViewModel { get; }
 
-	/// <summary>"Em alta esta semana": as mais tocadas do Brasil (Top 100 das paradas), enquanto a busca está vazia.</summary>
+	/// <summary>"Em alta esta semana": as mais tocadas no mundo (Top 100 das paradas), enquanto a busca está vazia.</summary>
 	public ObservableCollection<TrendRow> Trends { get; } = new ObservableCollection<TrendRow>();
+
+	/// <summary>Embaixo, as mais tocadas do Brasil.</summary>
+	public ObservableCollection<TrendRow> BrazilTrends { get; } = new ObservableCollection<TrendRow>();
 
 	// uma busca nas paradas a cada 6 horas, para a sessão toda
 	private static IReadOnlyList<Track>? _trendCache;
+	private static IReadOnlyList<Track>? _brazilCache;
 	private static DateTime _trendAt;
 
 	public SearchPage()
@@ -95,28 +99,26 @@ public sealed partial class SearchPage : Page, IReloadablePage
 			if (_trendCache == null || DateTime.UtcNow - _trendAt > TimeSpan.FromHours(6))
 			{
 				var library = App.GetService<YtMusic.Core.Abstractions.ILibraryProvider>();
-				IReadOnlyList<Track> tracks;
 				if (App.GetService<ShellViewModel>().IsDemo || library is not YtMusic.Core.Abstractions.IMusicLibraryProvider)
 				{
-					tracks = (await library.SearchAsync("a", SearchKind.Tracks, System.Threading.CancellationToken.None)).Tracks.Take(8).ToArray();
+					Track[] demo = (await library.SearchAsync("a", SearchKind.Tracks, System.Threading.CancellationToken.None)).Tracks.ToArray();
+					_trendCache = demo.Take(8).ToArray();
+					_brazilCache = demo.Skip(8).Take(8).ToArray();
 					TrendWhere.Text = L.T("DEMONSTRAÇÃO");
 				}
 				else
 				{
-					var music = App.GetService<YtMusic.Services.Library.YouTubeMusicLibraryProvider>();
-					IReadOnlyList<PlaylistSummary> charts = await music.GetChartsAsync("BR", System.Threading.CancellationToken.None);
-					PlaylistSummary? top = charts.FirstOrDefault(p => p.Title.Contains("Top 100", StringComparison.OrdinalIgnoreCase)) ?? charts.FirstOrDefault();
-					tracks = top == null ? Array.Empty<Track>() : (await library.GetPlaylistTracksAsync(top.Id, null, System.Threading.CancellationToken.None)).Items.Take(8).ToArray();
+					var world = TopOfChartAsync(library, "ZZ");
+					var brazil = TopOfChartAsync(library, "BR");
+					await Task.WhenAll(world, brazil);
+					_trendCache = world.Result;
+					_brazilCache = brazil.Result;
 				}
-				_trendCache = tracks;
 				_trendAt = DateTime.UtcNow;
 			}
-			Trends.Clear();
-			int n = 1;
-			foreach (Track t in _trendCache)
-			{
-				Trends.Add(new TrendRow(n++.ToString("00"), t));
-			}
+			Fill(Trends, _trendCache);
+			Fill(BrazilTrends, _brazilCache);
+			BrazilHeader.Visibility = BrazilTrends.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 		}
 		catch (Exception ex) when (!(ex is OutOfMemoryException))
 		{
@@ -125,12 +127,39 @@ public sealed partial class SearchPage : Page, IReloadablePage
 		ShowTrendsIfIdle();
 	}
 
+	/// <summary>As 8 primeiras do Top 100 de um país ("ZZ" é o mundo).</summary>
+	private static async Task<IReadOnlyList<Track>> TopOfChartAsync(YtMusic.Core.Abstractions.ILibraryProvider library, string country)
+	{
+		try
+		{
+			var music = App.GetService<YtMusic.Services.Library.YouTubeMusicLibraryProvider>();
+			IReadOnlyList<PlaylistSummary> charts = await music.GetChartsAsync(country, System.Threading.CancellationToken.None);
+			PlaylistSummary? top = charts.FirstOrDefault(p => p.Title.Contains("Top 100", StringComparison.OrdinalIgnoreCase)) ?? charts.FirstOrDefault();
+			return top == null ? Array.Empty<Track>() : (await library.GetPlaylistTracksAsync(top.Id, null, System.Threading.CancellationToken.None)).Items.Take(8).ToArray();
+		}
+		catch (Exception ex) when (!(ex is OutOfMemoryException))
+		{
+			App.Diagnose($"Em alta ({country}): " + ex.Message);
+			return Array.Empty<Track>();
+		}
+	}
+
+	private static void Fill(ObservableCollection<TrendRow> rows, IReadOnlyList<Track>? tracks)
+	{
+		rows.Clear();
+		int n = 1;
+		foreach (Track t in tracks ?? Array.Empty<Track>())
+		{
+			rows.Add(new TrendRow(n++.ToString("00"), t, tracks!));
+		}
+	}
+
 	private async void OnTrendClick(object sender, RoutedEventArgs e)
 	{
-		if (UiHelpers.ItemOf(sender) is TrendRow row && _trendCache != null)
+		if (UiHelpers.ItemOf(sender) is TrendRow row)
 		{
-			int index = _trendCache.ToList().FindIndex(t => t.Id == row.Track.Id);
-			await App.GetService<YtMusic.Core.Playback.PlaybackCoordinator>().PlayQueueAsync(_trendCache, Math.Max(0, index));
+			int index = row.List.ToList().FindIndex(t => t.Id == row.Track.Id);
+			await App.GetService<YtMusic.Core.Playback.PlaybackCoordinator>().PlayQueueAsync(row.List, Math.Max(0, index));
 		}
 	}
 

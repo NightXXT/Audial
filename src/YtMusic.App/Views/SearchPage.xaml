@@ -42,11 +42,51 @@
                     <Border HorizontalAlignment="Right" VerticalAlignment="Center" Padding="10,5" CornerRadius="12" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
                         <StackPanel Orientation="Horizontal" Spacing="7">
                             <Ellipse Width="6" Height="6" Fill="#FFFB7185" VerticalAlignment="Center" />
-                            <TextBlock x:Name="TrendWhere" Text="{l:Tx T='NO BRASIL'}" FontSize="10" CharacterSpacing="100" Foreground="#FFAEB1BC" />
+                            <TextBlock x:Name="TrendWhere" Text="{l:Tx T='NO MUNDO'}" FontSize="10" CharacterSpacing="100" Foreground="#FFAEB1BC" />
                         </StackPanel>
                     </Border>
                 </Grid>
                 <ItemsRepeater x:Name="TrendList" ItemsSource="{x:Bind Trends}">
+                    <ItemsRepeater.Layout>
+                        <UniformGridLayout MinItemWidth="300" MinItemHeight="58" MinColumnSpacing="12" MinRowSpacing="7" ItemsStretch="Fill" MaximumRowsOrColumns="2" />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="dt1:TrendRow">
+                            <Button Click="OnTrendClick" ContextRequested="OnTrendContext" AutomationProperties.Name="{x:Bind Track.Title}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="10,8" CornerRadius="10" BorderThickness="1" BorderBrush="#14FFFFFF" Background="{StaticResource Brush.CardGlass}">
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="22" />
+                                        <ColumnDefinition Width="40" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{x:Bind Rank}" FontSize="12" Foreground="#FF898E9B" VerticalAlignment="Center" />
+                                    <Border Grid.Column="1" Width="40" Height="40" CornerRadius="7" Background="{StaticResource Brush.AccentGradient}">
+                                        <Image Source="{x:Bind platform:UiHelpers.ImageAt(Track.ArtworkUrl, 64)}" Stretch="UniformToFill" />
+                                    </Border>
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                        <TextBlock Text="{x:Bind Track.Title}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{x:Bind Track.Artist}" FontSize="11" Foreground="#FFA1A5B1" TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                        <TextBlock Text="↗" FontSize="11" Foreground="#FFE9A5C4" />
+                                        <TextBlock Text="{l:Tx T='em alta'}" FontSize="10" Foreground="#FFE9A5C4" />
+                                    </StackPanel>
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+                <Grid x:Name="BrazilHeader" Margin="0,14,0,0">
+                    <TextBlock Text="{l:Tx T='Em alta no Brasil'}" FontSize="16" FontWeight="SemiBold" CharacterSpacing="-20" />
+                    <Border HorizontalAlignment="Right" VerticalAlignment="Center" Padding="10,5" CornerRadius="12" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                            <Ellipse Width="6" Height="6" Fill="#FFFB7185" VerticalAlignment="Center" />
+                            <TextBlock Text="{l:Tx T='NO BRASIL'}" FontSize="10" CharacterSpacing="100" Foreground="#FFAEB1BC" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+                <ItemsRepeater x:Name="BrazilList" ItemsSource="{x:Bind BrazilTrends}">
                     <ItemsRepeater.Layout>
                         <UniformGridLayout MinItemWidth="300" MinItemHeight="58" MinColumnSpacing="12" MinRowSpacing="7" ItemsStretch="Fill" MaximumRowsOrColumns="2" />
                     </ItemsRepeater.Layout>

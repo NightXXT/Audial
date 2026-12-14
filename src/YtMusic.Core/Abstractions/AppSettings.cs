@@ -23,6 +23,9 @@ public sealed class AppSettings
 	/// <summary>"Aleatório esperto": with shuffle on, suggestions like the list are mixed into it.</summary>
 	public bool SmartShuffleEnabled { get; set; }
 
+	/// <summary>Menu lateral encolhido: só os ícones (o botão ao lado do logo).</summary>
+	public bool SidebarCompact { get; set; }
+
 	/// <summary>"Continuar tocando": when the queue ends, similar songs keep playing.</summary>
 	public bool ContinuePlaying { get; set; } = true;
 
