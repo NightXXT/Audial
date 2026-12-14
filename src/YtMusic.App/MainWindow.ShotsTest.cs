@@ -28,6 +28,11 @@ public sealed partial class MainWindow
 		try
 		{
 			Directory.CreateDirectory(folder);
+			// AUDIAL_SHOTS_UPDATE=1: o cartão de atualização aparece nas fotos (só para conferir o visual; o botão não faz nada)
+			if (Environment.GetEnvironmentVariable("AUDIAL_SHOTS_UPDATE") == "1")
+			{
+				ShowUpdateCard("1.0.22", null);
+			}
 			AppWindow.Resize(new SizeInt32(1440, 960));
 			ILibraryProvider library = App.GetService<ILibraryProvider>();
 			Track[] tracks = (await library.SearchAsync("a", SearchKind.Tracks, CancellationToken.None)).Tracks.Take(8).ToArray();

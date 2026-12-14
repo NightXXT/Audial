@@ -522,12 +522,33 @@ public sealed partial class MainWindow : Window
 		await CheckForUpdatesAsync();
 	}
 
+	private string? _updatePath;
+
+	private DispatcherTimer? _updateTimer;
+
+	/// <summary>
+	/// Procura versão nova (ao abrir, a cada 6 horas com o app aberto e pelo "Procurar agora"). Quando acha, baixa e
+	/// mostra o cartão "Atualização disponível" no canto do menu, sem janela no meio da tela: atualiza quando a pessoa
+	/// clicar. Uma consulta ao GitHub a cada 6 h, longe do limite dele (60 por hora).
+	/// </summary>
 	public async Task<string> CheckForUpdatesAsync()
 	{
 		UpdateService updates = App.GetService<UpdateService>();
 		if (!updates.IsInstalled)
 		{
 			return L.T("A atualização automática só funciona na versão instalada.");
+		}
+		if (_updateTimer == null)
+		{
+			_updateTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(6) };
+			_updateTimer.Tick += async delegate
+			{
+				if (_updatePath == null)
+				{
+					await CheckForUpdatesAsync();
+				}
+			};
+			_updateTimer.Start();
 		}
 		try
 		{
@@ -537,28 +558,36 @@ public sealed partial class MainWindow : Window
 				return L.T("Você já está na versão mais recente.");
 			}
 			string path = await updates.DownloadAsync(update, CancellationToken.None);
-			if (await new ContentDialog
-			{
-				XamlRoot = Root.XamlRoot,
-				RequestedTheme = ElementTheme.Dark,
-				Title = L.T("Atualização pronta"),
-				Content = L.F("O Audial {0} já foi baixado. O app fecha, atualiza e abre de novo sozinho.", update.Version),
-				PrimaryButtonText = L.T("Atualizar agora"),
-				CloseButtonText = L.T("Depois"),
-				DefaultButton = ContentDialogButton.Primary
-			}.ShowAsync() != ContentDialogResult.Primary)
-			{
-				return L.F("O Audial {0} será oferecido de novo na próxima abertura.", update.Version);
-			}
-			updates.StartInstaller(path);
-			ExitApp();
-			return "";
+			ShowUpdateCard(update.Version.ToString(3), path);
+			return L.F("O Audial {0} está pronto: clique em Atualizar agora, no canto do menu.", update.Version);
 		}
 		catch (Exception ex) when (!(ex is OutOfMemoryException))
 		{
 			App.Diagnose("Update check failed: " + ex.GetType().Name);
 			return L.T("Não foi possível procurar atualizações agora.");
 		}
+	}
+
+	/// <summary>Mostra o cartão de atualização no canto do menu (versão nova já baixada).</summary>
+	private void ShowUpdateCard(string version, string? path)
+	{
+		_updatePath = path;
+		UpdateCardText.Text = L.F("Versão {0} já baixada", version);
+		UpdateCardButton.IsEnabled = true;
+		UpdateCardButton.Content = L.T("Atualizar agora");
+		UpdateCard.Visibility = Visibility.Visible;
+	}
+
+	private void OnUpdateNow(object sender, RoutedEventArgs e)
+	{
+		if (_updatePath == null)
+		{
+			return;
+		}
+		UpdateCardButton.IsEnabled = false;
+		UpdateCardButton.Content = L.T("Atualizando…");
+		App.GetService<UpdateService>().StartInstaller(_updatePath);
+		ExitApp();
 	}
 
 	private async Task HideStartupLoadingAsync()
