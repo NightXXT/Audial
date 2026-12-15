@@ -101,9 +101,9 @@ internal sealed class VoiceSide
 		_lp = Biquad.LowPass(rate, 7000);
 		_air = Biquad.HighPass(rate, 7000);
 		PeakCeiling = speakers ? 0.89f : 0.944f;
-		BassSlowFloor = speakers ? 0.4f : 0.85f;
-		_bassThreshold = speakers ? 0.7f : 0.85f;
-		_bassRatio = speakers ? 2f : 1.5f;
+		BassSlowFloor = speakers ? 0.6f : 0.85f;
+		_bassThreshold = speakers ? 0.78f : 0.85f;
+		_bassRatio = speakers ? 1.7f : 1.5f;
 		_bassAtk = (float)Math.Exp(-1 / (0.006 * rate)); // 6 ms: the first hit of the kick goes through, the rest is held
 		_look = Math.Max(16, (int)(0.003 * rate));
 		_dl = new float[_look];
@@ -115,7 +115,7 @@ internal sealed class VoiceSide
 		_bSlowAtk = (float)Math.Exp(-1 / (0.2 * rate));
 		_bSlowRel = (float)Math.Exp(-1 / (4.0 * rate));
 		_roomRel = (float)Math.Exp(-1 / (10.0 * rate)); // the bass comes back quickly: it follows the kick, not a beat late
-		_subsonic = Biquad.HighPass(rate, 20);
+		_subsonic = Biquad.HighPass(rate, speakers ? 28 : 20);
 		_tFastAtk = (float)Math.Exp(-1 / (0.002 * rate));
 		_tFastRel = (float)Math.Exp(-1 / (0.030 * rate));
 		_tSlowAtk = (float)Math.Exp(-1 / (0.040 * rate));
@@ -136,8 +136,8 @@ internal sealed class VoiceSide
 		_airGain = 1 + (_speakers ? 0.27f : 0.38f) * k; // and the highs a little brighter: crisp, in balance with the bass
 		_width = 1 + (_speakers ? 0.3f : 0.55f) * k; // and around
 		_lift = 1 - 0.12f * k; // room above the music for the kick to hit (the punch is the contrast, not more level) // about as loud as the original: the ear is spared, the balance does the work
-		_bassGain = 1 + (_speakers ? 0.6f : 0.8f) * kb; // +4 dB (headphones +5 dB): the clean crossover has no bump of its own, so the lift is all here // the bass present, never lighter than the original
-		_transient = (_speakers ? 2.0f : 1.5f) * kb; // how much harder the kick's start hits; on headphones it was 3, and those
+		_bassGain = 1 + (_speakers ? 0.75f : 0.8f) * kb; // +4 dB (headphones +5 dB): the clean crossover has no bump of its own, so the lift is all here // the bass present, never lighter than the original
+		_transient = (_speakers ? 1.7f : 1.5f) * kb; // how much harder the kick's start hits; on headphones it was 3, and those
 		// starts were what kept the bass held back, so the room went to the bass itself instead (12/12/2026)
 		if (Math.Abs(k - _configuredK) > 0.005f)
 		{
@@ -148,7 +148,7 @@ internal sealed class VoiceSide
 			_presence = Biquad.Peaking(_rate, 3500, 0.9, 0.3 * k); // the breath and the lips, without edge
 			// the dry kick's body (30–90 Hz); the hit comes from the transient shaper. On headphones at 60 Hz, +12 dB
 			// (12/12/2026, chosen by ear): the kick 1.2–3.7 dB louder against the voice on real tracks, peaks at -0.2 dBFS
-			_punch = Biquad.Peaking(_rate, (_speakers ? 55 : 60), 1.0, (_speakers ? 6 : 12) * kb);
+			_punch = Biquad.Peaking(_rate, 60, 1.0, (_speakers ? 10 : 12) * kb);
 			// the pressure on the ear (headphones only: speakers barely play it): the deep sub under the kick, held as long
 			// as the note lasts, what makes closed headphones press on the ear. The punch above only lifted 20–45 Hz by 0–3 dB
 			// on real tracks (measured 10/12/2026); this adds about 1.5 dB there after the peak control, for 0.2-0.7 dB less voice.
