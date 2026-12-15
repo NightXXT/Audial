@@ -29,7 +29,7 @@ O Audial foi lançado em 1º de dezembro de 2026 e é grátis. Baixe o instalado
 
 ## Por que o Audial é diferente
 
-- **Nativo de verdade.** Interface em WinUI 3 com o visual do Windows 11, efeito Mica e os controles de mídia do sistema.
+- **Nativo de verdade.** Interface em WinUI 3 com o visual do Windows 11: vidro, efeito Mica, player flutuante, menu que encolhe para só os ícones e os controles de mídia do sistema.
 - **Som cuidado.** Streaming em Opus (até uns 160 kbps), equalizador, volume igual entre as músicas, som espacial e correção para o seu fone.
 - **Automix.** Uma música entra na outra no ritmo, como um DJ, com a batida de cada faixa analisada no próprio PC.
 - **Sem conta.** Busque qualquer música, álbum ou artista do catálogo do YouTube Music e já sai tocando. Playlists, curtidas e histórico ficam no seu PC.
@@ -44,8 +44,10 @@ O Audial foi lançado em 1º de dezembro de 2026 e é grátis. Baixe o instalado
 | **Tocando agora**, com fila ao lado | **Busca** em músicas, playlists e artistas |
 | ![Artista](docs/screenshots/artista.png) | ![Playlist](docs/screenshots/playlist.png) |
 | **Artista**, com músicas e discografia | **Playlist** com capa e lista de faixas |
-| ![Fila](docs/screenshots/fila.png) | ![Dispositivos](docs/screenshots/dispositivos.png) |
-| **Fila** de reprodução | **Dispositivos** e pareamento |
+| ![Em alta](docs/screenshots/em-alta.png) | ![Fila](docs/screenshots/fila.png) |
+| **Em alta** no mundo e no Brasil, com a busca vazia | **Fila** de reprodução |
+| ![Dispositivos](docs/screenshots/dispositivos.png) | |
+| **Dispositivos** e pareamento | |
 
 <p align="center">
   <img src="docs/screenshots/mini-player.png" alt="Mini Player" width="360" />
@@ -59,7 +61,7 @@ O Audial foi lançado em 1º de dezembro de 2026 e é grátis. Baixe o instalado
 - **Mixes pra você:** recomendações, Descobertas da semana e Mixes do dia feitos no próprio PC
 - **Pra jogar e pra live:** mini player, rádio do caminhão (ETS2/ATS), status no Discord, overlay para lives (TikTok LIVE Studio e OBS) e pedidos de música pelo chat
 - **No dia a dia:** controle pelo celular por código de TV, luz no teclado e no mouse, abaixar a música quando alguém fala, atalhos (`Ctrl+K`, `Ctrl+Q`, `Ctrl+M`) e teclas de mídia
-- **Atualização automática** pelas Releases do GitHub, só com instalador assinado
+- **Atualização automática** pelas Releases do GitHub, só com instalador assinado: a versão nova baixa sozinha e um aviso aparece no canto do menu
 
 ## Como é feito
 

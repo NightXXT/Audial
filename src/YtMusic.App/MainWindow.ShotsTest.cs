@@ -52,6 +52,7 @@ public sealed partial class MainWindow
 				("busca", () => OpenSearch("Neon")),
 				("fila", () => NavigateTo("queue")),
 				("ouvir-junto", () => NavigateTo("together")),
+				("dispositivos", () => NavigateTo("devices")),
 				("playlists", () => NavigateTo("playlists")),
 				("configuracoes", () => ContentFrame.Navigate(typeof(Views.SettingsPage))),
 				("artista", () => { if (artist != null) ContentFrame.Navigate(typeof(Views.ArtistPage), artist); }),
