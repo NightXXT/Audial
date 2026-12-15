@@ -21,7 +21,7 @@ namespace YtMusic.App.Views;
 
 /// <summary>
 /// "Teste de audição": an intro, the test itself (beeps in one ear at a time; the person presses "Estou ouvindo" or the
-/// space bar whenever they hear one) and the result, with a chart of both ears and the boost each one will get. The
+/// space bar whenever they hear one, or "Não estou ouvindo" (N) to move on without waiting) and the result, with a chart of both ears and the boost each one will get. The
 /// music pauses during the test and comes back after. Nothing of this leaves the PC.
 /// </summary>
 public sealed partial class HearingTestPage : Page
@@ -44,6 +44,9 @@ public sealed partial class HearingTestPage : Page
 	private readonly ProgressBar _progress = new ProgressBar { Minimum = 0, Maximum = 1, Height = 6, MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Stretch };
 	private readonly TextBlock _hint = ArtistPage.Label("", 13, "Brush.TextSecondary");
 	private Button? _hear;
+	private Button? _notHear;
+	private TaskCompletionSource<bool>? _answer;
+	private int _trials;
 
 	/// <summary>Tests only (AUDIAL_HEARING_SIM=1, with the output muted): a made-up listener answers, quickly.</summary>
 	private static readonly bool Simulated = Environment.GetEnvironmentVariable("AUDIAL_HEARING_SIM") == "1";
@@ -66,6 +69,16 @@ public sealed partial class HearingTestPage : Page
 			}
 		};
 		KeyboardAccelerators.Add(space);
+		KeyboardAccelerator no = new KeyboardAccelerator { Key = VirtualKey.N };
+		no.Invoked += (_, e) =>
+		{
+			if (_procedure != null && !_procedure.Done)
+			{
+				NotHearing();
+				e.Handled = true;
+			}
+		};
+		KeyboardAccelerators.Add(no);
 		Unloaded += delegate
 		{
 			Cancel();
@@ -87,6 +100,7 @@ public sealed partial class HearingTestPage : Page
 			L.T("Fique num lugar silencioso."),
 			L.T("Deixe o volume do Windows num nível confortável (uns 50%) e não mexa nele até o fim."),
 			L.T("Você vai ouvir bipes, primeiro no ouvido esquerdo, depois no direito, cada vez mais baixos. Aperte \"Estou ouvindo\" (ou a barra de espaço) sempre que ouvir um, mesmo bem fraquinho."),
+			L.T("Se o botão \"Não estou ouvindo\" acender e você não tiver ouvido nada, aperte ele (ou a tecla N) para ir mais rápido."),
 		})
 		{
 			steps.Children.Add(Bullet(s));
@@ -113,6 +127,7 @@ public sealed partial class HearingTestPage : Page
 		Cancel();
 		_procedure = new HearingProcedure();
 		_falsePresses = 0;
+		_trials = 0;
 		_resumeMusic = _playback.Player.State == PlayerState.Playing;
 		if (_resumeMusic)
 		{
@@ -152,18 +167,42 @@ public sealed partial class HearingTestPage : Page
 			_progress.Value = p.Progress;
 			// a random wait, so the beep can't be guessed from the rhythm
 			await Task.Delay(TimeSpan.FromMilliseconds(_random.Next(500, 1500) * speed), ct);
+			// "Não estou ouvindo" lights up while an answer is expected, which tells when a beep may be playing: so now
+			// and then the window opens with no beep at all, and an "Estou ouvindo" there counts as a guess.
+			bool silent = !Simulated && ++_trials > 3 && _random.Next(8) == 0;
+			TaskCompletionSource<bool> answer = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 			_pressed = false;
+			_answer = answer;
 			_windowOpen = true;
-			TimeSpan length = TestTone.Play(p.Frequency, p.Level, p.Ear);
-			if (Simulated)
+			SetAnswering(true);
+			DateTime started = DateTime.UtcNow;
+			TimeSpan length = silent ? TimeSpan.FromMilliseconds(1080) : TestTone.Play(p.Frequency, p.Level, p.Ear);
+			if (Simulated && !silent)
 			{
 				// the made-up listener: right ear 12 dB worse above 3 kHz, both ears at -70 dBFS otherwise
 				double threshold = -70 + new[] { 18.5, 4.5, 0, 2, 2.5, 2.5, 8.5, 6 }[Array.IndexOf(HearingProcedure.Frequencies, p.Frequency)] + (p.Ear == 1 && p.Frequency > 3000 ? 12 : 0);
 				_pressed = p.Level >= threshold;
 			}
-			await Task.Delay((length + TimeSpan.FromMilliseconds(1100)) * speed, ct);
+			// an answer ends the wait at once; the beep still plays to its end (cutting it would click)
+			await Task.WhenAny(Task.Delay((length + TimeSpan.FromMilliseconds(1100)) * speed, ct), answer.Task);
+			ct.ThrowIfCancellationRequested();
 			_windowOpen = false;
+			_answer = null;
+			SetAnswering(false);
+			TimeSpan left = length * speed - (DateTime.UtcNow - started);
+			if (left > TimeSpan.Zero)
+			{
+				await Task.Delay(left, ct);
+			}
 			bool heard = _pressed;
+			if (silent)
+			{
+				if (heard)
+				{
+					Guessed();
+				}
+				continue;
+			}
 			p.Respond(heard);
 		}
 		_progress.Value = 1;
@@ -174,22 +213,52 @@ public sealed partial class HearingTestPage : Page
 		if (_windowOpen)
 		{
 			_pressed = true;
-			if (_hear != null)
-			{
-				_hear.Opacity = 0.6;
-				DispatcherQueue.TryEnqueue(async () =>
-				{
-					await Task.Delay(150);
-					if (_hear != null)
-					{
-						_hear.Opacity = 1;
-					}
-				});
-			}
+			Flash(_hear);
+			_answer?.TrySetResult(true);
 		}
-		else if (++_falsePresses == 4)
+		else
+		{
+			Guessed();
+		}
+	}
+
+	/// <summary>"Não estou ouvindo": only while an answer is expected; moves on without waiting out the beep's time.</summary>
+	private void NotHearing()
+	{
+		if (_windowOpen && !_pressed)
+		{
+			Flash(_notHear);
+			_answer?.TrySetResult(false);
+		}
+	}
+
+	private void Guessed()
+	{
+		if (++_falsePresses == 4)
 		{
 			_hint.Text = L.T("Aperte só quando ouvir um bipe. Se não ouvir nada, não aperte: os bipes ficam mais altos sozinhos.");
+		}
+	}
+
+	private void Flash(Button? b)
+	{
+		if (b == null)
+		{
+			return;
+		}
+		b.Opacity = 0.6;
+		DispatcherQueue.TryEnqueue(async () =>
+		{
+			await Task.Delay(150);
+			b.Opacity = 1;
+		});
+	}
+
+	private void SetAnswering(bool on)
+	{
+		if (_notHear != null)
+		{
+			_notHear.IsEnabled = on;
 		}
 	}
 
@@ -213,8 +282,24 @@ public sealed partial class HearingTestPage : Page
 		{
 			Pressed();
 		};
-		_body.Children.Add(_hear);
-		_hint.Text = L.T("Aperte o botão ou a barra de espaço sempre que ouvir um bipe, mesmo bem fraquinho. Não mexa no volume.");
+		_notHear = new Button
+		{
+			Content = new TextBlock { Text = L.T("Não estou ouvindo"), FontSize = 16, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center },
+			Width = 200,
+			Height = 120,
+			CornerRadius = new CornerRadius(24),
+			Style = (Style)Application.Current.Resources["Button.Glass"],
+			Margin = new Thickness(0, 12, 0, 0),
+			IsEnabled = false,
+			IsTabStop = false,
+		};
+		_notHear.Click += delegate
+		{
+			NotHearing();
+			_hear?.Focus(FocusState.Programmatic);
+		};
+		_body.Children.Add(Row(_hear, _notHear));
+		_hint.Text = L.T("Aperte \"Estou ouvindo\" ou a barra de espaço sempre que ouvir um bipe, mesmo bem fraquinho. Se o outro botão acender e você não ouviu nada, aperte \"Não estou ouvindo\" ou N. Não mexa no volume.");
 		_body.Children.Add(_hint);
 		Button cancel = ArtistPage.Button(L.T("Cancelar"), "Button.Glass");
 		cancel.Click += async delegate
@@ -236,6 +321,7 @@ public sealed partial class HearingTestPage : Page
 		_run?.Cancel();
 		_run = null;
 		_windowOpen = false;
+		_answer = null;
 		TestTone.Stop();
 	}
 
