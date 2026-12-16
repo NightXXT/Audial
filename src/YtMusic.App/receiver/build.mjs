@@ -1,6 +1,7 @@
 // Gera o main.mjs: npm ci && npm run build
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
+import { screenSecretPatch } from './screen-secret-patch.mjs';
 
 const stub = fileURLToPath(new URL('./dial-stub.mjs', import.meta.url));
 
@@ -20,5 +21,5 @@ await build({
       b.onResolve({ filter: /[\\/]dial[\\/]DialServer\.js$/ }, (args) =>
         args.importer.includes('yt-cast-receiver') ? { path: stub } : undefined);
     }
-  }]
+  }, screenSecretPatch]
 });

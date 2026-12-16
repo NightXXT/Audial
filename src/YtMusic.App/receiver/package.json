@@ -1,6 +1,6 @@
 {
   "name": "audial-google-receiver",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "private": true,
   "type": "module",
   "description": "Pacote de distribuição: main.mjs é gerado por esbuild (build.mjs) a partir de main.src.mjs + yt-cast-receiver 2.1.0, sem o servidor DIAL (dial-stub.mjs). npm ci && npm run build. Licenças em ../THIRD-PARTY/receiver.",
