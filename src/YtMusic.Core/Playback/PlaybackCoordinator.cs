@@ -783,6 +783,11 @@ public sealed class PlaybackCoordinator
 				if ((object?)song != null && (object?)_queue.Current == current)
 				{
 					_queue.Update(_queue.CurrentIndex, song);
+					// only the playing song's way back matters: keep the map from growing over days of listening
+					if (_swappedFrom.Count >= 256)
+					{
+						_swappedFrom.Clear();
+					}
 					_swappedFrom[song.Id] = current;
 					current = song;
 					this.CurrentTrackChanged?.Invoke(this, EventArgs.Empty);
@@ -832,6 +837,10 @@ public sealed class PlaybackCoordinator
 		{
 			// the audio version would not play: go back to the music video, quietly
 			_swappedFrom.Remove(failed.Id);
+			if (_keepVideo.Count >= 2048)
+			{
+				_keepVideo.Clear();
+			}
 			_keepVideo.Add(video.Id);
 			_queue.Update(_queue.CurrentIndex, video);
 			await LoadCurrentAsync();

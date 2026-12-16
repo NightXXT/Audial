@@ -526,6 +526,8 @@ public sealed partial class MainWindow : Window
 
 	private DispatcherTimer? _updateTimer;
 
+	private bool _checkingUpdate;
+
 	/// <summary>
 	/// Procura versão nova (ao abrir, a cada 6 horas com o app aberto e pelo "Procurar agora"). Quando acha, baixa e
 	/// mostra o cartão "Atualização disponível" no canto do menu, sem janela no meio da tela: atualiza quando a pessoa
@@ -550,6 +552,12 @@ public sealed partial class MainWindow : Window
 			};
 			_updateTimer.Start();
 		}
+		if (_checkingUpdate)
+		{
+			// the 6-hour timer and "Procurar agora" must not download into the same file at once
+			return L.T("Já estou procurando atualizações.");
+		}
+		_checkingUpdate = true;
 		try
 		{
 			AppUpdate update = await updates.CheckAsync(CancellationToken.None);
@@ -565,6 +573,10 @@ public sealed partial class MainWindow : Window
 		{
 			App.Diagnose("Update check failed: " + ex.GetType().Name);
 			return L.T("Não foi possível procurar atualizações agora.");
+		}
+		finally
+		{
+			_checkingUpdate = false;
 		}
 	}
 
@@ -586,7 +598,20 @@ public sealed partial class MainWindow : Window
 		}
 		UpdateCardButton.IsEnabled = false;
 		UpdateCardButton.Content = L.T("Atualizando…");
-		App.GetService<UpdateService>().StartInstaller(_updatePath);
+		try
+		{
+			App.GetService<UpdateService>().StartInstaller(_updatePath);
+		}
+		catch (Exception ex) when (!(ex is OutOfMemoryException))
+		{
+			// the card can sit there for days: the file may be gone (temp cleanup), changed or blocked from starting.
+			// Drop it and fetch the update again instead of leaving a dead "Atualizando…" button.
+			App.Diagnose("Update start failed: " + ex.GetType().Name + " " + ex.Message);
+			_updatePath = null;
+			UpdateCard.Visibility = Visibility.Collapsed;
+			_ = CheckForUpdatesAsync();
+			return;
+		}
 		ExitApp();
 	}
 
