@@ -54,6 +54,7 @@ public sealed partial class NowPlayingPage : Page
 		base.Loaded += delegate
 		{
 			ViewModel.PropertyChanged += OnPlayerChanged;
+			_ = FollowCoverGlowAsync(animate: false);
 			_ = ShowPlaysAsync();
 			RefreshSeek();
 			if (_tab == "lyrics" && _synced != null)
@@ -64,6 +65,8 @@ public sealed partial class NowPlayingPage : Page
 		base.Unloaded += delegate
 		{
 			StopKaraoke();
+			StopGlow();
+			_glowFor = null;
 			ViewModel.PropertyChanged -= OnPlayerChanged;
 		};
 	}
@@ -79,6 +82,7 @@ public sealed partial class NowPlayingPage : Page
 		}
 		else if (propertyName == "CurrentTrack")
 		{
+			_ = FollowCoverGlowAsync(animate: true);
 			_ = ShowPlaysAsync();
 			if (_tab == "lyrics")
 			{

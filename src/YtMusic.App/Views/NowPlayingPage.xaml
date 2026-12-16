@@ -7,9 +7,10 @@
         <Grid Padding="40,32,40,40" RowSpacing="32" SizeChanged="OnContentSizeChanged">
             <Grid.Background>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                    <GradientStop Color="{StaticResource Color.AccentGlow}" Offset="0" />
-                    <GradientStop Color="{StaticResource Color.SecondaryFaint}" Offset="0.55" />
-                    <GradientStop Color="{StaticResource Color.SecondaryClear}" Offset="1" />
+                    <!-- the cover's colours, faded in on every song change (CoverGlow in the code behind) -->
+                    <GradientStop x:Name="GlowStart" Color="{StaticResource Color.AccentGlow}" Offset="0" />
+                    <GradientStop x:Name="GlowMiddle" Color="{StaticResource Color.SecondaryFaint}" Offset="0.55" />
+                    <GradientStop x:Name="GlowEnd" Color="{StaticResource Color.SecondaryClear}" Offset="1" />
                 </LinearGradientBrush>
             </Grid.Background>
             <Grid.RowDefinitions>
