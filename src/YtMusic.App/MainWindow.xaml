@@ -12,7 +12,7 @@
             <Grid.Children>
                 <Grid x:Name="TitleBar" Background="{StaticResource Brush.Background}">
                     <Grid.Children>
-<Border x:Name="TitleSidebarStrip" Width="228" HorizontalAlignment="Left" Background="{StaticResource Brush.SidebarGlass}" BorderBrush="{StaticResource Brush.GlassEdge}" BorderThickness="0,0,1,0" Visibility="{x:Bind Workspace.Visibility, Mode=OneWay}" />
+<Border x:Name="TitleSidebarStrip" Width="228" HorizontalAlignment="Left" Background="{StaticResource Brush.SidebarTop}" BorderBrush="{StaticResource Brush.GlassEdge}" BorderThickness="0,0,1,0" Visibility="{x:Bind Workspace.Visibility, Mode=OneWay}" />
 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="16,0,160,0">
     <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind Welcome.Visibility, Mode=OneWay}">
         <Image Source="ms-appx:///Assets/Logo.png" Width="16" Height="16" />

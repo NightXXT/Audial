@@ -102,6 +102,9 @@
         <GradientStop Color="#F2171920" Offset="0.48" />
         <GradientStop Color="#F513151B" Offset="1" />
     </LinearGradientBrush>
+    <!-- the strip over the sidebar in the title bar: the sidebar's own top color, so the two read as one piece (the
+         gradient, stretched over just 32 px, darkened there and started over light right below) -->
+    <SolidColorBrush x:Key="Brush.SidebarTop" Color="#F21E1F27" />
     <LinearGradientBrush x:Key="Brush.NavActive" StartPoint="0,0" EndPoint="1,0">
         <GradientStop Color="#29FFB2B7" Offset="0" />
         <GradientStop Color="#0EFFFFFF" Offset="1" />
