@@ -13,7 +13,7 @@ namespace YtMusic.App.Views;
 /// The glow behind "Tocando agora" takes the colours of the cover. On a song change it does not jump: the old colours
 /// melt into the new ones in a little over a second, and the glow swells a bit halfway, like a light being turned up
 /// for the new song, then settles. Covers without colour (or from the PC, which are never read here) keep the app's
-/// accent. With "Reduzir animações" the colours just change.
+/// accent. A colour change is not motion, so it also fades with "Reduzir animações"; only the swell is left out there.
 /// </summary>
 public sealed partial class NowPlayingPage
 {
@@ -27,6 +27,8 @@ public sealed partial class NowPlayingPage
 	private readonly Stopwatch _glowClock = new Stopwatch();
 
 	private bool _glowRunning;
+
+	private bool _glowSwell;
 
 	private int _glowRequest;
 
@@ -59,7 +61,7 @@ public sealed partial class NowPlayingPage
 			secondary = ThemeService.Readable(palette.Secondary);
 		}
 		Color toStart = WithAlpha(primary, StartAlpha), toMiddle = WithAlpha(secondary, MiddleAlpha), toEnd = WithAlpha(secondary, 0);
-		if (!animate || App.GetService<AppSettings>().ReduceMotion)
+		if (!animate)
 		{
 			StopGlow();
 			GlowStart.Color = toStart;
@@ -74,6 +76,7 @@ public sealed partial class NowPlayingPage
 		_glowToStart = toStart;
 		_glowToMiddle = toMiddle;
 		_glowToEnd = toEnd;
+		_glowSwell = !App.GetService<AppSettings>().ReduceMotion;
 		_glowClock.Restart();
 		if (!_glowRunning)
 		{
@@ -88,7 +91,7 @@ public sealed partial class NowPlayingPage
 		// ease in and out: slow start, quick middle, soft landing
 		double k = t < 0.5 ? 4 * t * t * t : 1 - Math.Pow(-2 * t + 2, 3) / 2;
 		// the swell: up to 70% more light halfway, back to rest at the end
-		double swell = 1 + 0.7 * Math.Sin(Math.PI * t);
+		double swell = _glowSwell ? 1 + 0.7 * Math.Sin(Math.PI * t) : 1;
 		GlowStart.Color = Scale(Lerp(_glowFromStart, _glowToStart, k), swell);
 		GlowMiddle.Color = Scale(Lerp(_glowFromMiddle, _glowToMiddle, k), swell);
 		GlowEnd.Color = Lerp(_glowFromEnd, _glowToEnd, k);

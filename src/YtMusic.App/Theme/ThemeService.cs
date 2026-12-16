@@ -136,7 +136,63 @@ internal sealed class ThemeService
 		{
 			return;
 		}
-		Apply((Readable(palette.Primary), Readable(palette.Secondary)), BackgroundId, startup: false);
+		FadeTo((Readable(palette.Primary), Readable(palette.Secondary)));
+	}
+
+	// ---------- the fade between two covers' colours ----------
+
+	private const double FadeSeconds = 1.2;
+
+	private (Color Primary, Color Secondary) _fadeFrom, _fadeTo;
+
+	private readonly System.Diagnostics.Stopwatch _fadeClock = new System.Diagnostics.Stopwatch();
+
+	private bool _fading;
+
+	/// <summary>
+	/// The cover theme on a song change: the shared brushes (buttons, sliders, highlights, the tinted background) melt
+	/// from the old colours into the new ones in a little over a second instead of jumping. A colour change is not
+	/// motion, so it also runs with "Reduzir animações". Only the brushes move frame by frame; the colour keys and
+	/// <see cref="Changed"/> are written once, at the end.
+	/// </summary>
+	private void FadeTo((Color Primary, Color Secondary) target)
+	{
+		_fadeFrom = _fading ? Blend(_fadeFrom, _fadeTo, Eased(_fadeClock.Elapsed.TotalSeconds / FadeSeconds)) : Current;
+		_fadeTo = target;
+		_fadeClock.Restart();
+		if (!_fading)
+		{
+			_fading = true;
+			Microsoft.UI.Xaml.Media.CompositionTarget.Rendering += OnFadeFrame;
+		}
+	}
+
+	private void OnFadeFrame(object? sender, object e)
+	{
+		double t = Math.Min(1, _fadeClock.Elapsed.TotalSeconds / FadeSeconds);
+		if (t >= 1 || AccentId != CoverId)
+		{
+			_fading = false;
+			Microsoft.UI.Xaml.Media.CompositionTarget.Rendering -= OnFadeFrame;
+			if (AccentId == CoverId)
+			{
+				Apply(_fadeTo, BackgroundId, startup: false);
+			}
+			return;
+		}
+		(Color a, Color s) = Blend(_fadeFrom, _fadeTo, Eased(t));
+		PaintBrushes(a, s, BackgroundId);
+	}
+
+	private static double Eased(double t)
+	{
+		t = Math.Clamp(t, 0, 1);
+		return t < 0.5 ? 4 * t * t * t : 1 - Math.Pow(-2 * t + 2, 3) / 2;
+	}
+
+	private static (Color, Color) Blend((Color Primary, Color Secondary) from, (Color Primary, Color Secondary) to, double k)
+	{
+		return (Mix(from.Primary, to.Primary, k), Mix(from.Secondary, to.Secondary, k));
 	}
 
 	private void Apply((Color Primary, Color Secondary) accent, string background, bool startup)
@@ -176,6 +232,25 @@ internal sealed class ThemeService
 			r["SystemAccentColorDark3"] = Mix(a, Black0, 0.5);
 		}
 
+		(Color bg, Color surface, Color raised, Color selected) = PaintBrushes(a, s, background);
+		r["Color.Background"] = bg;
+		r["Color.Surface"] = surface;
+		r["Color.SurfaceRaised"] = raised;
+		r["Color.Selected"] = selected;
+
+		if (!startup)
+		{
+			Changed?.Invoke(this, EventArgs.Empty);
+		}
+	}
+
+	/// <summary>Repaints the shared brushes in place (what is on screen changes now); returns the background colours.</summary>
+	private static (Color Bg, Color Surface, Color Raised, Color Selected) PaintBrushes(Color a, Color s, string background)
+	{
+		Color light = Mix(a, White, 0.28);
+		Color dark = Mix(a, Black0, 0.18);
+		Color warm = Mix(a, s, 0.22);
+		Color darkWarm = Mix(dark, s, 0.22);
 		// shared brushes: repainted in place, so what is on screen changes now
 		Paint("Brush.Accent", a);
 		Paint("Brush.AccentSecondary", s);
@@ -192,6 +267,7 @@ internal sealed class ThemeService
 		Gradient("Brush.PlayGradientHover", light, Mix(warm, White, 0.2));
 		Gradient("Brush.PlayGradientPressed", dark, darkWarm);
 		Gradient("Brush.AccentGradient", a, s);
+
 
 		// background
 		Color bg = Hex("0D0E12", 0xF2), surface = Hex("14161D", 0xD9), raised = Hex("1E2029", 0xE6), glass = Hex("14161D", 0xCC), selected = Hex("2A2D3A");
@@ -211,20 +287,12 @@ internal sealed class ThemeService
 			glass = Hex("050506", 0xE6);
 			selected = Hex("1F2027");
 		}
-		r["Color.Background"] = bg;
-		r["Color.Surface"] = surface;
-		r["Color.SurfaceRaised"] = raised;
-		r["Color.Selected"] = selected;
 		Paint("Brush.Background", bg);
 		Paint("Brush.Surface", surface);
 		Paint("Brush.SurfaceRaised", raised);
 		Paint("Brush.Glass", glass);
 		Paint("Brush.Selected", selected);
-
-		if (!startup)
-		{
-			Changed?.Invoke(this, EventArgs.Empty);
-		}
+		return (bg, surface, raised, selected);
 	}
 
 	private static void Paint(string key, Color color)
