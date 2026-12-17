@@ -84,9 +84,23 @@ public sealed class ListenRoom : IDisposable
 		public long CommandWindowAt { get; set; }
 
 		public int CommandsInWindow { get; set; }
+
+		public long MessageWindowAt;
+
+		public int MessagesInWindow;
+
+		public long ReactWindowAt;
+
+		public int ReactsInWindow;
 	}
 
 	private const int CommandsPerSecond = 5;
+
+	/// <summary>Messages of any kind a second from one guest; past it the rest of that second is dropped unread.</summary>
+	private const int MessagesPerSecond = 40;
+
+	/// <summary>Reactions a second from one guest, since the host passes each one on to everyone in the room.</summary>
+	private const int ReactsPerSecond = 2;
 
 	private const int PlayLimit = 20;
 
@@ -792,6 +806,10 @@ public sealed class ListenRoom : IDisposable
 			return;
 		}
 		peer.LastSeen = DateTime.UtcNow;
+		if (!Within(ref peer.MessageWindowAt, ref peer.MessagesInWindow, MessagesPerSecond))
+		{
+			return;
+		}
 		try
 		{
 			using JsonDocument jsonDocument = JsonDocument.Parse(text);
@@ -876,7 +894,7 @@ public sealed class ListenRoom : IDisposable
 		case "react":
 		{
 			string emoji = root.GetProperty("emoji").GetString() ?? "";
-			if (Reactions.Contains(emoji))
+			if (Reactions.Contains(emoji) && Within(ref peer.ReactWindowAt, ref peer.ReactsInWindow, ReactsPerSecond))
 			{
 				this.ReactionReceived?.Invoke(peer.Name, emoji);
 				foreach (Peer item in _peers.Values)
@@ -907,6 +925,18 @@ public sealed class ListenRoom : IDisposable
 			peer.CommandsInWindow = 0;
 		}
 		return ++peer.CommandsInWindow <= CommandsPerSecond;
+	}
+
+	/// <summary>Counts one more in a one-second window and says whether it is still within the limit.</summary>
+	private bool Within(ref long windowAt, ref int count, int limit)
+	{
+		long now = _clock.ElapsedMilliseconds;
+		if (now - windowAt >= 1000)
+		{
+			windowAt = now;
+			count = 0;
+		}
+		return ++count <= limit;
 	}
 
 	/// <summary>
@@ -1350,7 +1380,7 @@ public sealed class ListenRoom : IDisposable
 			return null;
 		}
 		string? artwork = element.GetProperty("artwork").GetString();
-		if (artwork != null && (artwork.Length > 2048 || !artwork.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
+		if (artwork != null && (artwork.Length > 2048 || !ArtworkHosts.IsAllowed(artwork)))
 		{
 			artwork = null;
 		}
