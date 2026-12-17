@@ -83,6 +83,7 @@ O Audial não tem servidor próprio, banco de dados, anúncio, telemetria nem fe
 - **Login com Google é opcional** e só lê (`youtube.readonly`): playlists e curtidas. O token fica cifrado pelo próprio Windows (DPAPI), só no seu PC.
 - **Músicas do PC nunca saem do PC.** No máximo o título e o artista vão para o Discord, o overlay ou a busca de letra, se você usar esses recursos.
 - **Atualizações assinadas.** O app só instala um `AudialSetup.exe` com a assinatura digital do projeto, e cada versão traz o SHA-256 do instalador nas [notas da release](https://github.com/NightXXT/Audial/releases).
+- **Verificado no VirusTotal.** O instalador da 1.0.27 passou sem nenhum alerta: [ver a análise](https://www.virustotal.com/gui/file/ee519b6232507a88df1a7118b9551e01942b2d4995641a2fd3eebc0e0078e874).
 - **Código aberto.** Dá pra conferir tudo isso no código deste repositório.
 
 O texto completo, com os seus direitos pela LGPD, está na [política de privacidade](https://audial.com.br/privacidade).
