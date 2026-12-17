@@ -63,6 +63,30 @@ O Audial foi lançado em 1º de dezembro de 2026 e é grátis. Baixe o instalado
 - **No dia a dia:** controle pelo celular por código de TV, luz no teclado e no mouse, abaixar a música quando alguém fala, atalhos (`Ctrl+K`, `Ctrl+Q`, `Ctrl+M`) e teclas de mídia
 - **Atualização automática** pelas Releases do GitHub, só com instalador assinado: a versão nova baixa sozinha e um aviso aparece no canto do menu
 
+## Privacidade e segurança
+
+O Audial não tem servidor próprio, banco de dados, anúncio, telemetria nem ferramenta de análise. Tudo o que ele guarda fica no seu PC, em `%LOCALAPPDATA%\YtMusicDesktop`, e desinstalar o app e apagar essa pasta remove tudo.
+
+**Com quem ele conversa**, e só quando você usa o recurso:
+
+| Serviço | Pra quê | O que vai |
+| --- | --- | --- |
+| YouTube Music | busca, capas, recomendações e o áudio | o que você busca e toca |
+| GitHub | ver se tem versão nova e baixar | nada seu |
+| LRCLIB | letras sincronizadas | título, artista e duração |
+| AutoEq (GitHub) | correção para o seu fone | o modelo escolhido |
+| Discord (opcional) | status "ouvindo" | música, artista e capa, para o Discord aberto no seu PC |
+| YouTube (código de TV) | controle pelo celular | o pareamento, quando você vincula |
+| ntfy.sh e STUN | iniciar uma sala do Ouvir junto | convite cifrado; depois os PCs conversam direto |
+| ntfy.sh (opcional) | overlay para lives | a música atual, num canal aleatório que só quem tem o link vê |
+
+- **Login com Google é opcional** e só lê (`youtube.readonly`): playlists e curtidas. O token fica cifrado pelo próprio Windows (DPAPI), só no seu PC.
+- **Músicas do PC nunca saem do PC.** No máximo o título e o artista vão para o Discord, o overlay ou a busca de letra, se você usar esses recursos.
+- **Atualizações assinadas.** O app só instala um `AudialSetup.exe` com a assinatura digital do projeto, e cada versão traz o SHA-256 do instalador nas [notas da release](https://github.com/NightXXT/Audial/releases).
+- **Código aberto.** Dá pra conferir tudo isso no código deste repositório.
+
+O texto completo, com os seus direitos pela LGPD, está na [política de privacidade](https://audial.com.br/privacidade).
+
 ## Como é feito
 
 ```mermaid
