@@ -1,0 +1,14 @@
+# NewPipeExtractor usa Rhino (JavaScript) e reflexão para decifrar as assinaturas do YouTube
+-keep class org.schabi.newpipe.extractor.** { *; }
+-keep class org.mozilla.javascript.** { *; }
+-keep class org.mozilla.classfile.ClassFileWriter
+-dontwarn org.mozilla.javascript.**
+-dontwarn org.mozilla.classfile.**
+-dontwarn java.beans.**
+-dontwarn javax.script.**
+-dontwarn jdk.dynalink.**
+-dontwarn com.google.re2j.**
+-dontwarn org.jsoup.**
+-dontwarn org.slf4j.**
+-dontwarn javax.annotation.**
+-dontwarn edu.umd.cs.findbugs.annotations.**

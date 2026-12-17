@@ -1,0 +1,53 @@
+package br.com.audial.playback
+
+import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/** Ajustes simples do app (SharedPreferences). */
+object Settings {
+    private lateinit var prefs: SharedPreferences
+    private val _changes = MutableStateFlow(0)
+    val changes: StateFlow<Int> = _changes
+
+    fun init(context: Context) {
+        prefs = context.getSharedPreferences("audial", Context.MODE_PRIVATE)
+        StreamResolver.dataSaver = dataSaver
+    }
+
+    private fun changed() { _changes.value++ }
+
+    /** "Continuar tocando": quando a fila acaba, entram músicas parecidas. */
+    var continuePlaying: Boolean
+        get() = prefs.getBoolean("continuar", true)
+        set(value) { prefs.edit().putBoolean("continuar", value).apply(); changed() }
+
+    /** "Economia de dados": o Opus mais leve (~50–70 kbps) no lugar do melhor. */
+    var dataSaver: Boolean
+        get() = prefs.getBoolean("economia", false)
+        set(value) { prefs.edit().putBoolean("economia", value).apply(); StreamResolver.dataSaver = value; changed() }
+
+    /** Já passou pela tela de boas-vindas. */
+    var welcomed: Boolean
+        get() = prefs.getBoolean("boas_vindas", false)
+        set(value) { prefs.edit().putBoolean("boas_vindas", value).apply(); changed() }
+
+    /** Android 12+: cores do papel de parede (Material You) no lugar do rosa do Audial. */
+    var wallpaperColors: Boolean
+        get() = prefs.getBoolean("cores_papel_de_parede", true)
+        set(value) { prefs.edit().putBoolean("cores_papel_de_parede", value).apply(); changed() }
+
+    /** Buscas recentes (até 8, a mais nova primeiro). */
+    val recentSearches: List<String>
+        get() = prefs.getString("buscas_recentes", "").orEmpty().split('\n').filter { it.isNotBlank() }
+
+    fun addRecentSearch(query: String) {
+        val list = (listOf(query) + recentSearches.filterNot { it.equals(query, ignoreCase = true) }).take(8)
+        prefs.edit().putString("buscas_recentes", list.joinToString("\n")).apply(); changed()
+    }
+
+    fun removeRecentSearch(query: String) {
+        prefs.edit().putString("buscas_recentes", recentSearches.filter { it != query }.joinToString("\n")).apply(); changed()
+    }
+}

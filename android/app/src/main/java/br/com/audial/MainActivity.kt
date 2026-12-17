@@ -1,0 +1,65 @@
+package br.com.audial
+
+import android.Manifest
+import android.app.SearchManager
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.graphics.Color
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import br.com.audial.data.YouTubeLink
+import br.com.audial.playback.PlayerConnection
+import br.com.audial.ui.AudialRoot
+import br.com.audial.ui.AudialTheme
+import br.com.audial.ui.Nav
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
+        super.onCreate(savedInstanceState)
+        // o app é sempre escuro: ícones claros nas barras do sistema
+        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
+        // Android 13+: a notificação da música precisa dessa permissão
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
+        setContent { AudialTheme { AudialRoot() } }
+        if (savedInstanceState == null) handle(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handle(intent)
+    }
+
+    /** Link do YouTube compartilhado com o app, ou "tocar … no Audial" do Assistente: vira uma busca. */
+    private fun handle(intent: Intent?) {
+        when (intent?.action) {
+            Intent.ACTION_SEND -> {
+                val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
+                val link = YouTubeLink.find(text)
+                Nav.welcome = false
+                Nav.searchFor(link?.let { text.split(Regex("\\s+")).first { w -> YouTubeLink.parse(w) != null } } ?: text.trim())
+            }
+            "android.media.action.MEDIA_PLAY_FROM_SEARCH" -> {
+                intent.getStringExtra(SearchManager.QUERY)?.takeIf { it.isNotBlank() }?.let { Nav.searchFor(it) }
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // conectar ao serviço é o que o põe em primeiro plano com a notificação quando a música toca
+        PlayerConnection.connect(this)
+    }
+
+    override fun onStop() {
+        PlayerConnection.disconnect()
+        super.onStop()
+    }
+}

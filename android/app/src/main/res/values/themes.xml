@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Audial" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/audial_canvas</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <!-- abertura: fundo escuro do app com o logo do Audial -->
+    <style name="Theme.Audial.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/audial_canvas</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="postSplashScreenTheme">@style/Theme.Audial</item>
+    </style>
+</resources>
