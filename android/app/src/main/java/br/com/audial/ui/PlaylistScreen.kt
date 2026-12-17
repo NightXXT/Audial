@@ -114,8 +114,9 @@ fun PlaylistScreen(screen: Screen.Playlist) {
                     Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val list = tracks.orEmpty()
                     val seconds = list.sumOf { it.durationSec ?: 0 }
-                    val meta = listOfNotNull(
-                        subtitle?.takeIf { screen.localId == null },
+                    // o YouTube Music já diz quantas e quanto tempo no subtítulo; nas listas do aparelho, conta aqui
+                    val header = subtitle?.takeIf { screen.localId == null }
+                    val meta = if (header != null) header else listOfNotNull(
                         if (list.isEmpty()) null else songs(list.size),
                         if (seconds > 0) length(seconds) else null,
                     ).joinToString(" • ")

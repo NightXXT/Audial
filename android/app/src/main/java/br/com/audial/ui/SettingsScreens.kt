@@ -89,10 +89,30 @@ fun SettingsScreen() {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SettingRow(Icons.Rounded.Headphones, "Sobre o Audial", "Versão ${BuildConfig.VERSION_NAME} para Android")
             SettingRow(Icons.Rounded.GraphicEq, "Som e efeitos", "Equalizador e som espacial, os mesmos do Audial do PC", { Nav.push(Screen.Sound) })
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val on = changes.let { Settings.wallpaperColors }
-                SettingRow(Icons.Rounded.Palette, "Cores do papel de parede", "O app usa as cores do seu papel de parede, como o resto do Android.", { Settings.wallpaperColors = !on }) {
-                    Switch(on, { Settings.wallpaperColors = it })
+            val colors = changes.let { Settings.colorSource }
+            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                Column(Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(44.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.Palette, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                        }
+                        Spacer(Modifier.width(16.dp))
+                        Text("Cores do app", style = MaterialTheme.typography.titleMedium)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    buildList {
+                        add("cover" to "Da capa da música que está tocando")
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add("wallpaper" to "Do papel de parede")
+                        add("audial" to "Rosa do Audial")
+                    }.forEach { (id, name) ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { Settings.colorSource = id },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(colors == id, { Settings.colorSource = id })
+                            Text(name, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
                 }
             }
             val cont = changes.let { Settings.continuePlaying }

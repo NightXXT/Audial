@@ -33,10 +33,10 @@ object Settings {
         get() = prefs.getBoolean("boas_vindas", false)
         set(value) { prefs.edit().putBoolean("boas_vindas", value).apply(); changed() }
 
-    /** Android 12+: cores do papel de parede (Material You) no lugar do rosa do Audial. */
-    var wallpaperColors: Boolean
-        get() = prefs.getBoolean("cores_papel_de_parede", true)
-        set(value) { prefs.edit().putBoolean("cores_papel_de_parede", value).apply(); changed() }
+    /** De onde vêm as cores do app: "cover" (a capa que está tocando), "wallpaper" (Material You) ou "audial" (rosa). */
+    var colorSource: String
+        get() = prefs.getString("cores", null) ?: "cover"
+        set(value) { prefs.edit().putString("cores", value).apply(); changed() }
 
     /** Buscas recentes (até 8, a mais nova primeiro). */
     val recentSearches: List<String>

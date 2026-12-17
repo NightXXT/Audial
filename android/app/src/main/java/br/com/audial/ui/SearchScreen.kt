@@ -247,7 +247,7 @@ private suspend fun openLink(link: YouTubeLink): Results {
 
 @Composable
 private fun ResultsList(r: Results, chip: String, query: String, playingId: String?, search: (String, String) -> Unit) {
-    val from = "da busca \"$query\""
+    val from = if (YouTubeLink.parse(query) != null) "do link compartilhado" else "da busca \"$query\""
     val empty = r.tracks.isEmpty() && r.playlists.isEmpty() && r.artists.isEmpty()
     LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (empty) {

@@ -1,16 +1,37 @@
 package br.com.audial.ui
 
+import android.content.Context
 import android.os.Build
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.palette.graphics.Palette
+import br.com.audial.playback.Library
+import br.com.audial.playback.PlayerConnection
 import br.com.audial.playback.Settings
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.toBitmap
+import com.materialkolor.PaletteStyle
+import com.materialkolor.dynamicColorScheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 
 /** O esquema escuro gerado do rosa do Audial (#F43F5E), o mesmo do beta. */
 val AudialScheme = darkColorScheme(
@@ -38,11 +59,66 @@ val AudialScheme = darkColorScheme(
     onErrorContainer = Color(0xFFFFDAD6),
 )
 
-/** Material 3 Expressive, escuro. Android 12+: cores do papel de parede (Material You), se a opção estiver ligada. */
+/** A cor marcante de cada capa (guardada por endereço: voltar a uma música não lê a imagem de novo). */
+private object CoverColor {
+    private val cache = ConcurrentHashMap<String, Int>()
+
+    suspend fun of(context: Context, url: String): Color? {
+        cache[url]?.let { return Color(it) }
+        val request = ImageRequest.Builder(context).data(url).size(160).allowHardware(false).build()
+        val bitmap = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap() ?: return null
+        val rgb = withContext(Dispatchers.Default) {
+            val p = Palette.from(bitmap).maximumColorCount(16).generate()
+            // a cor viva da capa; numa capa sem cor (preto e branco), a que mais aparece
+            (p.vibrantSwatch ?: p.lightVibrantSwatch ?: p.darkVibrantSwatch ?: p.dominantSwatch)?.rgb
+        } ?: return null
+        if (cache.size > 200) cache.clear()
+        cache[url] = rgb
+        return Color(rgb)
+    }
+}
+
+/**
+ * Material 3 Expressive, escuro. As cores vêm da capa que está tocando (mudam suavemente a cada música), do papel de
+ * parede (Android 12+) ou do rosa do Audial, conforme as Configurações.
+ */
 @Composable
 fun AudialTheme(content: @Composable () -> Unit) {
     val changes by Settings.changes.collectAsState()
-    val wallpaper = changes.let { Settings.wallpaperColors } && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val scheme = if (wallpaper) dynamicDarkColorScheme(LocalContext.current) else AudialScheme
-    MaterialExpressiveTheme(colorScheme = scheme, motionScheme = MotionScheme.expressive(), content = content)
+    val source = changes.let { Settings.colorSource }
+    val context = LocalContext.current
+    val player by PlayerConnection.state.collectAsState()
+    var seed by remember { mutableStateOf<Color?>(null) }
+    val history by Library.history.collectAsState()
+    // parado, fica a capa da última música ouvida
+    val artwork = player.track?.artworkUrl ?: history.firstOrNull()?.artworkUrl
+    LaunchedEffect(artwork, source) {
+        if (source == "cover" && artwork != null) runCatching { CoverColor.of(context, artwork) }.getOrNull()?.let { seed = it }
+    }
+    val target = when {
+        source == "cover" && seed != null -> remember(seed) { dynamicColorScheme(seedColor = seed!!, isDark = true, style = PaletteStyle.TonalSpot) }
+        source == "wallpaper" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> dynamicDarkColorScheme(context)
+        else -> AudialScheme
+    }
+    MaterialExpressiveTheme(colorScheme = animated(target), motionScheme = MotionScheme.expressive(), content = content)
+}
+
+/** Cada cor do esquema desliza até a nova em 0,8 s (trocar de música não pisca a tela). */
+@Composable
+private fun animated(s: ColorScheme): ColorScheme {
+    @Composable
+    fun a(c: Color) = animateColorAsState(c, tween(800), label = "cor").value
+    return s.copy(
+        primary = a(s.primary), onPrimary = a(s.onPrimary),
+        primaryContainer = a(s.primaryContainer), onPrimaryContainer = a(s.onPrimaryContainer),
+        secondary = a(s.secondary), onSecondary = a(s.onSecondary),
+        secondaryContainer = a(s.secondaryContainer), onSecondaryContainer = a(s.onSecondaryContainer),
+        tertiary = a(s.tertiary), onTertiary = a(s.onTertiary),
+        background = a(s.background), surface = a(s.surface),
+        surfaceContainerLowest = a(s.surfaceContainerLowest), surfaceContainerLow = a(s.surfaceContainerLow),
+        surfaceContainer = a(s.surfaceContainer), surfaceContainerHigh = a(s.surfaceContainerHigh),
+        surfaceContainerHighest = a(s.surfaceContainerHighest),
+        onSurface = a(s.onSurface), onBackground = a(s.onBackground), onSurfaceVariant = a(s.onSurfaceVariant),
+        outline = a(s.outline), outlineVariant = a(s.outlineVariant),
+    )
 }

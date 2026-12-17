@@ -36,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -133,7 +134,7 @@ private fun MiniPlayer(p: PlayerUi) {
                     Text(track.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 FilledIconButton(onClick = { PlayerConnection.togglePlay() }) {
-                    if (p.isLoading) LoadingIndicator(Modifier.padding(6.dp))
+                    if (p.isLoading) LoadingIndicator(Modifier.padding(6.dp), color = LocalContentColor.current)
                     else Icon(if (p.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (p.isPlaying) "Pausar" else "Tocar")
                 }
                 IconButton(onClick = { PlayerConnection.next() }) { Icon(Icons.Rounded.SkipNext, "Próxima") }
