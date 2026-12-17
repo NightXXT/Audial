@@ -26,4 +26,13 @@ public interface ILocalPlaylists
 
 	/// <summary>Puts the playlist's tracks in this order (ids missing from the list keep their place at the end).</summary>
 	void Reorder(string id, IReadOnlyList<string> trackIds);
+
+	/// <summary>A playlist that follows one on Spotify or YouTube (see <see cref="PlaylistLink"/>).</summary>
+	LocalPlaylist CreateLinked(string title, IEnumerable<Track> tracks, PlaylistLink link);
+
+	/// <summary>What a sync found: the followed playlist's songs, in its order, and the link's new state.</summary>
+	void ApplySync(string id, IEnumerable<Track> tracks, PlaylistLink link);
+
+	/// <summary>Stops following the source: the playlist stays as it is, as an ordinary Audial playlist.</summary>
+	void Unlink(string id);
 }

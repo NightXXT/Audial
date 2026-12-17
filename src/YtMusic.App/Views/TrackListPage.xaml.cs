@@ -67,7 +67,11 @@ public sealed partial class TrackListPage : Page, IReloadablePage
 	{
 		int count = ViewModel.Tracks.Count;
 		TrackCount.Text = (count == 1) ? L.T("1 faixa") : L.F("{0} faixas", count);
-		ReorderHint.Visibility = (_request.Kind == TrackListKind.Local && count > 1) ? Visibility.Visible : Visibility.Collapsed;
+		// a playlist that follows Spotify or YouTube takes its order from there, so it isn't reordered here
+		PlaylistLink? link = CurrentLocal()?.Link;
+		SyncInfo.Text = link == null ? "" : FollowPlaylistDialog.Describe(link);
+		SyncInfo.Visibility = link == null ? Visibility.Collapsed : Visibility.Visible;
+		ReorderHint.Visibility = (_request.Kind == TrackListKind.Local && count > 1 && link == null) ? Visibility.Visible : Visibility.Collapsed;
 		if (count > 0)
 		{
 			// albums and the liked songs keep the first song's cover; a playlist or mix shows the mosaic of its albums

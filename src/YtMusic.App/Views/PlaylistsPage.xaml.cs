@@ -74,6 +74,15 @@ public sealed partial class PlaylistsPage : Page
 		}
 	}
 
+	private async void OnFollow(object sender, RoutedEventArgs e)
+	{
+		LocalPlaylist? playlist = await FollowPlaylistDialog.ShowAsync(XamlRoot);
+		if ((object?)playlist != null)
+		{
+			Open(playlist);
+		}
+	}
+
 	private void OnImport(object sender, RoutedEventArgs e)
 	{
 		base.Frame.Navigate(typeof(SpotifyImportPage));
@@ -116,6 +125,21 @@ public sealed partial class PlaylistsPage : Page
 			await DeleteAsync(XamlRoot, _store, playlist);
 		};
 		menu.Items.Add(play);
+		if (playlist.Link != null)
+		{
+			MenuFlyoutItem sync = new MenuFlyoutItem { Text = L.T("Atualizar agora"), Icon = new FontIcon { Glyph = "\uE72C" } };
+			sync.Click += async delegate
+			{
+				await PlaylistFollowService.SyncAsync(playlist, retryMissing: true, null, System.Threading.CancellationToken.None);
+			};
+			MenuFlyoutItem unlink = new MenuFlyoutItem { Text = L.T("Parar de sincronizar"), Icon = new FontIcon { Glyph = "\uE71A" } };
+			unlink.Click += delegate
+			{
+				_store.Unlink(playlist.Id);
+			};
+			menu.Items.Add(sync);
+			menu.Items.Add(unlink);
+		}
 		menu.Items.Add(rename);
 		menu.Items.Add(delete);
 		if (args.TryGetPosition(sender, out Point p))

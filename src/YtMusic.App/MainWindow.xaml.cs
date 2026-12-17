@@ -430,6 +430,10 @@ public sealed partial class MainWindow : Window
 				string? query = Environment.GetEnvironmentVariable("AUDIAL_EXPLICIT_QUERY");
 				_ = ExplicitTest.RunAsync(string.IsNullOrWhiteSpace(query) ? "dua lipa;megan thee stallion;cardi b bodak yellow;dua lipa not my problem" : query);
 			}
+			if (Shell.IsPublicMusic && Environment.GetCommandLineArgs().Contains("--follow-test") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")))
+			{
+				_ = RunFollowTestAsync();
+			}
 			if (Shell.IsPublicMusic && Environment.GetCommandLineArgs().Contains("--recs-off-test") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")))
 			{
 				string? query = Environment.GetEnvironmentVariable("AUDIAL_RECS_QUERY");
@@ -518,6 +522,11 @@ public sealed partial class MainWindow : Window
 			{
 				_ = RunShotsAsync(shots);
 			}
+		}
+		// playlists that follow one on Spotify or YouTube catch up in the background (not in the demo)
+		if (!Shell.IsDemo)
+		{
+			PlaylistFollowService.Start();
 		}
 		await CheckForUpdatesAsync();
 	}

@@ -55,6 +55,7 @@
                                         </StackPanel>
                                     </Button>
                                 </StackPanel>
+                                <TextBlock x:Name="SyncInfo" Visibility="Collapsed" Style="{StaticResource Text.Time}" TextWrapping="Wrap" />
                                 <TextBlock x:Name="ReorderHint" Visibility="Collapsed" Text="{l:Tx T='Arraste as músicas para mudar a ordem.'}" Style="{StaticResource Text.Time}" />
                                 <StackPanel x:Name="FolderPanel" Visibility="Collapsed" Spacing="8">
                                     <StackPanel Orientation="Horizontal" Spacing="8">

@@ -15,7 +15,7 @@ namespace YtMusic.Services.Settings;
 /// </summary>
 public sealed class LocalPlaylistStore : ILocalPlaylists
 {
-	private sealed record Stored(string Id, string Title, List<Track> Tracks, DateTimeOffset Created, DateTimeOffset Updated);
+	private sealed record Stored(string Id, string Title, List<Track> Tracks, DateTimeOffset Created, DateTimeOffset Updated, PlaylistLink? Link = null);
 
 	private const int MaxTitle = 80;
 
@@ -53,7 +53,7 @@ public sealed class LocalPlaylistStore : ILocalPlaylists
 				List<Stored> stored = JsonSerializer.Deserialize<List<Stored>>(File.ReadAllText(_path)) ?? new List<Stored>();
 				_items = (from x in stored
 					where !string.IsNullOrWhiteSpace(x.Id)
-					select new LocalPlaylist(x.Id, CleanTitle(x.Title), (x.Tracks ?? new List<Track>()).Where((Track t) => (object)t != null && !string.IsNullOrWhiteSpace(t.Id)).DistinctBy((Track t) => t.Id).ToArray(), x.Created, x.Updated)).ToList();
+					select new LocalPlaylist(x.Id, CleanTitle(x.Title), (x.Tracks ?? new List<Track>()).Where((Track t) => (object)t != null && !string.IsNullOrWhiteSpace(t.Id)).DistinctBy((Track t) => t.Id).ToArray(), x.Created, x.Updated, x.Link)).ToList();
 			}
 		}
 		catch (Exception ex) when (ex is IOException || ex is JsonException || ex is UnauthorizedAccessException || ex is NotSupportedException)
@@ -139,6 +139,34 @@ public sealed class LocalPlaylistStore : ILocalPlaylists
 		});
 	}
 
+	public LocalPlaylist CreateLinked(string title, IEnumerable<Track> tracks, PlaylistLink link)
+	{
+		DateTimeOffset now = DateTimeOffset.Now;
+		LocalPlaylist playlist = new LocalPlaylist(Guid.NewGuid().ToString("N"), CleanTitle(title), Clean(tracks), now, now, link);
+		lock (_gate)
+		{
+			_items.Insert(0, playlist);
+		}
+		Save();
+		return playlist;
+	}
+
+	public void ApplySync(string id, IEnumerable<Track> tracks, PlaylistLink link)
+	{
+		Track[] list = Clean(tracks);
+		Update(id, (LocalPlaylist p) => p.Link == null ? p : p with { Tracks = list, Link = link });
+	}
+
+	public void Unlink(string id)
+	{
+		Update(id, (LocalPlaylist p) => p with { Link = null });
+	}
+
+	private static Track[] Clean(IEnumerable<Track> tracks)
+	{
+		return tracks.Where((Track t) => (object)t != null && !t.IsDemo && !string.IsNullOrWhiteSpace(t.Id)).DistinctBy((Track t) => t.Id).ToArray();
+	}
+
 	private void Update(string id, Func<LocalPlaylist, LocalPlaylist> change)
 	{
 		bool changed = false;
@@ -167,7 +195,7 @@ public sealed class LocalPlaylistStore : ILocalPlaylists
 		string json;
 		lock (_gate)
 		{
-			json = JsonSerializer.Serialize(_items.Select((LocalPlaylist p) => new Stored(p.Id, p.Title, p.Tracks.ToList(), p.Created, p.Updated)).ToList());
+			json = JsonSerializer.Serialize(_items.Select((LocalPlaylist p) => new Stored(p.Id, p.Title, p.Tracks.ToList(), p.Created, p.Updated, p.Link)).ToList());
 		}
 		try
 		{

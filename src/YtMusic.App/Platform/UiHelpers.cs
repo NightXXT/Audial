@@ -284,6 +284,12 @@ public static class UiHelpers
 		return (n == 1) ? L.T("1 música") : L.F("{0} músicas", n);
 	}
 
+	/// <summary>"32 músicas", or "32 músicas · Spotify" for a playlist that follows one elsewhere.</summary>
+	public static string PlaylistCaption(int count, YtMusic.Core.Models.PlaylistLink? link)
+	{
+		return link == null ? Songs(count) : Songs(count) + " · " + (link.Kind == YtMusic.Core.Models.PlaylistLinkKind.Spotify ? "Spotify" : "YouTube");
+	}
+
 	public static string PlayGlyph(bool isPlaying)
 	{
 		if (!isPlaying)
