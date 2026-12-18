@@ -3,7 +3,9 @@
 # Saída: a pasta "lancamento" aqui ao lado, com Audial.apk e log.txt. A senha da chave é perguntada aqui e só vive
 # durante o build; nada é publicado por este script.
 
-$ErrorActionPreference = 'Stop'
+# 'Continue': no Windows PowerShell 5, com 'Stop', qualquer aviso que o Gradle ou o keytool escrevem em stderr vira
+# erro fatal. Os comandos nativos são conferidos pelo código de saída; os do PowerShell levam -ErrorAction Stop.
+$ErrorActionPreference = 'Continue'
 Set-Location $PSScriptRoot
 
 # AUDIAL_KEYSTORE troca a chave (só para testar o script com uma chave descartável)
@@ -27,7 +29,7 @@ if (-not $env:AUDIAL_KEY_PASS) {
 $env:AUDIAL_KEYSTORE = $keyStore
 
 $out = Join-Path $PSScriptRoot 'lancamento'
-New-Item -ItemType Directory -Force $out | Out-Null
+New-Item -ItemType Directory -Force $out -ErrorAction Stop | Out-Null
 Remove-Item (Join-Path $out '*.apk') -ErrorAction SilentlyContinue
 Start-Transcript -Path (Join-Path $out 'log.txt') -Force | Out-Null
 
@@ -35,7 +37,7 @@ try {
 	# confere a senha antes do build e pega a impressão digital da chave (o APK tem que sair com ela)
 	# em inglês: a tradução em português do keytool quebra ao imprimir o certificado (MissingFormatArgumentException)
 	# e devolve erro mesmo com a senha certa
-	$listing = & $keytool -J-Duser.language=en -J-Duser.country=US -list -v -keystore $keyStore -alias audial -storepass:env AUDIAL_KEY_PASS 2>&1
+	$listing = & $keytool '-J-Duser.language=en' '-J-Duser.country=US' -list -v -keystore $keyStore -alias audial -storepass:env AUDIAL_KEY_PASS 2>&1
 	if ($LASTEXITCODE -ne 0) { throw 'Senha errada (ou a chave não tem o alias "audial"). Nada foi gerado.' }
 	$keyPrint = ("$($listing | Select-String 'SHA256:' | Select-Object -First 1)" -replace '.*SHA256:\s*', '' -replace ':', '').Trim().ToLower()
 	Write-Host "Chave do Audial: SHA-256 $keyPrint"
@@ -45,7 +47,7 @@ try {
 	$apk = Join-Path $PSScriptRoot 'app\build\outputs\apk\release\app-release.apk'
 	if (-not (Test-Path $apk)) { throw "Não achei o APK assinado em $apk" }
 	$target = Join-Path $out 'Audial.apk'
-	Copy-Item $apk $target -Force
+	Copy-Item $apk $target -Force -ErrorAction Stop
 
 	$check = & $java -jar $apksigner verify --print-certs $target 2>&1
 	$verified = $LASTEXITCODE -eq 0
