@@ -18,6 +18,7 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import dev.chrisbanes.haze.glass.ContinuousRoundedCornerShape
 import dev.chrisbanes.haze.glass.GlassStyle
+import dev.chrisbanes.haze.glass.OpticalSizeValue
 import dev.chrisbanes.haze.glass.hazeGlass
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -146,13 +147,14 @@ val LocalBottomBar = androidx.compose.runtime.compositionLocalOf { 0.dp }
 @Composable
 private fun barGlass(): GlassStyle {
     val surface = MaterialTheme.colorScheme.surfaceContainer
+    // vidro claro (não acrílico): pouco véu, desfoque médio, borda que refrata e brilho de reflexo
     return remember(surface) {
-        GlassStyle {
+        GlassStyle.clear.then {
             shape(ContinuousRoundedCornerShape(50))
-            tint(surface.copy(alpha = 0.55f))
+            optics { copy(blurRadius = OpticalSizeValue.Fixed(9.dp)) }
+            tint(surface.copy(alpha = 0.22f))
             fallbackColor(surface.copy(alpha = 0.94f))
-            specularIntensity(0.6f)
-            edgeOutline(Color.White.copy(alpha = 0.16f), 1.dp)
+            specularIntensity(0.7f)
         }
     }
 }
