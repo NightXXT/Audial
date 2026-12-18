@@ -101,6 +101,8 @@ dependencies {
 
     implementation(libs.okhttp)
     implementation(libs.coil.compose)
+    implementation(libs.haze)
+    implementation(libs.haze.glass)
     implementation(libs.coil.okhttp)
     implementation(libs.coroutines.android)
     implementation(libs.coroutines.guava)

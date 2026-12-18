@@ -81,7 +81,7 @@ fun HomeScreen() {
     val hello = when { hour < 5 -> "Boa madrugada"; hour < 12 -> "Bom dia"; hour < 18 -> "Boa tarde"; else -> "Boa noite" }
     val last = player.track ?: history.firstOrNull()
 
-    LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+    LazyColumn(contentPadding = PaddingValues(bottom = 24.dp + LocalBottomBar.current), verticalArrangement = Arrangement.spacedBy(24.dp)) {
         item {
             TabHeader(hello) {
                 IconButton(onClick = { Nav.push(Screen.Settings) }) { Icon(Icons.Rounded.Settings, "Configurações") }

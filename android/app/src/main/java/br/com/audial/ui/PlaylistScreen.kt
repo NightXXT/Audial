@@ -101,7 +101,7 @@ fun PlaylistScreen(screen: Screen.Playlist) {
 
     Column(Modifier.fillMaxSize()) {
         BackBar()
-        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp + LocalBottomBar.current), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             item {
                 Box(Modifier.fillMaxWidth().height(240.dp), contentAlignment = Alignment.Center) {
                     Glow(Modifier.size(320.dp))

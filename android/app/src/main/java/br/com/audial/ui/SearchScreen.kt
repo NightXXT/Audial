@@ -169,7 +169,7 @@ fun SearchScreen() {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp),
         )
         if (suggestions.isNotEmpty() && m.query != m.searched) {
-            LazyColumn(contentPadding = PaddingValues(horizontal = 8.dp)) {
+            LazyColumn(contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = LocalBottomBar.current)) {
                 items(suggestions) { s ->
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { run(s) }.padding(horizontal = 12.dp, vertical = 14.dp),
@@ -249,7 +249,7 @@ private suspend fun openLink(link: YouTubeLink): Results {
 private fun ResultsList(r: Results, chip: String, query: String, playingId: String?, search: (String, String) -> Unit) {
     val from = if (YouTubeLink.parse(query) != null) "do link compartilhado" else "da busca \"$query\""
     val empty = r.tracks.isEmpty() && r.playlists.isEmpty() && r.artists.isEmpty()
-    LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp + LocalBottomBar.current), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (empty) {
             item { Notice(Icons.Rounded.Search, "Nada encontrado", "Tente outro nome ou confira a escrita.") }
             return@LazyColumn
@@ -327,7 +327,7 @@ private fun EmptySearch(onSearch: (String) -> Unit) {
         c.primary to c.onPrimary, c.tertiary to c.onTertiary, c.primaryContainer to c.onPrimaryContainer,
         c.secondaryContainer to c.onSecondaryContainer, c.surfaceContainerHigh to c.onSurface, c.surfaceContainerHighest to c.onSurface,
     )
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + LocalBottomBar.current), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (recent.isNotEmpty()) {
             item { SectionTitle("Buscas recentes") }
             item {

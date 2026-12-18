@@ -1,6 +1,24 @@
 package br.com.audial.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
+import dev.chrisbanes.haze.glass.ContinuousRoundedCornerShape
+import dev.chrisbanes.haze.glass.GlassStyle
+import dev.chrisbanes.haze.glass.hazeGlass
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -38,8 +56,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,49 +80,54 @@ fun AudialRoot() {
     val player by PlayerConnection.state.collectAsState()
     BackHandler(enabled = Nav.sheet != null || Nav.nowPlaying || Nav.stack.isNotEmpty() || Nav.tab != 0) { Nav.back() }
 
+    val history by br.com.audial.playback.Library.history.collectAsState()
+    val haze = rememberHazeState()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var barHeight by remember { mutableStateOf(0.dp) }
+
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxWidth().statusBarsPadding().imePadding()) {
-                AnimatedContent(Nav.tab, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tab") { tab ->
-                    when (tab) {
-                        0 -> HomeScreen()
-                        1 -> SearchScreen()
-                        else -> LibraryScreen()
+        // tudo o que rola passa por trás das barras de vidro: é isto que o vidro refrata
+        Box(Modifier.fillMaxSize().hazeSource(haze)) {
+            AmbientBackdrop(player.track?.artworkUrl ?: history.firstOrNull()?.artworkUrl)
+            androidx.compose.runtime.CompositionLocalProvider(LocalBottomBar provides barHeight) {
+                Box(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
+                    AnimatedContent(Nav.tab, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tab") { tab ->
+                        when (tab) {
+                            0 -> HomeScreen()
+                            1 -> SearchScreen()
+                            else -> LibraryScreen()
+                        }
                     }
-                }
-                AnimatedContent(
-                    Nav.stack.lastOrNull(),
-                    transitionSpec = { slideInHorizontally { it } + fadeIn() togetherWith slideOutHorizontally { it } + fadeOut() },
-                    label = "stack",
-                ) { screen ->
-                    if (screen != null) {
-                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).clickable(enabled = false) {}) {
-                            when (screen) {
-                                is Screen.Playlist -> PlaylistScreen(screen)
-                                Screen.Settings -> SettingsScreen()
-                                Screen.Sound -> SoundScreen()
-                                Screen.Log -> LogScreen()
+                    AnimatedContent(
+                        Nav.stack.lastOrNull(),
+                        transitionSpec = { slideInHorizontally { it } + fadeIn() togetherWith slideOutHorizontally { it } + fadeOut() },
+                        label = "stack",
+                    ) { screen ->
+                        if (screen != null) {
+                            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).clickable(enabled = false) {}) {
+                                when (screen) {
+                                    is Screen.Playlist -> PlaylistScreen(screen)
+                                    Screen.Settings -> SettingsScreen()
+                                    Screen.Sound -> SoundScreen()
+                                    Screen.Log -> LogScreen()
+                                }
                             }
                         }
                     }
                 }
             }
+        }
+        // barras flutuantes de vidro (estilo "Liquid Glass"): aviso, mini player e abas
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 8.dp)
+                .onSizeChanged { barHeight = with(density) { it.height.toDp() } + 8.dp },
+        ) {
             MessageBar(player)
             AnimatedVisibility(player.track != null, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
-                MiniPlayer(player)
+                MiniPlayer(player, haze)
             }
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                listOf(Triple("Início", Icons.Rounded.Home, 0), Triple("Buscar", Icons.Rounded.Search, 1), Triple("Biblioteca", Icons.Rounded.LibraryMusic, 2))
-                    .forEach { (name, icon, index) ->
-                        NavigationBarItem(
-                            selected = Nav.tab == index && Nav.stack.isEmpty(),
-                            onClick = { Nav.selectTab(index) },
-                            icon = { Icon(icon, null) },
-                            label = { Text(name) },
-                        )
-                    }
-            }
+            GlassTabs(haze)
         }
         AnimatedVisibility(Nav.nowPlaying && player.track != null, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
             NowPlayingScreen()
@@ -118,33 +139,106 @@ fun AudialRoot() {
     }
 }
 
+/** Altura das barras de vidro: as telas somam isto ao fim das listas, para o último item não ficar escondido. */
+val LocalBottomBar = androidx.compose.runtime.compositionLocalOf { 0.dp }
+
+/** Vidro das barras: refrata o que passa por trás, com um véu da cor do tema para o texto ficar legível. */
 @Composable
-private fun MiniPlayer(p: PlayerUi) {
-    val track = p.track ?: return
-    Surface(
-        shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).clip(RoundedCornerShape(24.dp)).clickable { Nav.openNowPlaying() },
+private fun barGlass(): GlassStyle {
+    val surface = MaterialTheme.colorScheme.surfaceContainer
+    return remember(surface) {
+        GlassStyle {
+            shape(ContinuousRoundedCornerShape(50))
+            tint(surface.copy(alpha = 0.55f))
+            fallbackColor(surface.copy(alpha = 0.94f))
+            specularIntensity(0.6f)
+            edgeOutline(Color.White.copy(alpha = 0.16f), 1.dp)
+        }
+    }
+}
+
+/** Abas numa cápsula de vidro flutuante; a aba atual ganha uma pílula clara. */
+@Composable
+private fun GlassTabs(haze: HazeState) {
+    Row(
+        Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(64.dp)
+            .hazeGlass(HazeInput.Sources(haze), barGlass())
+            .padding(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column {
-            Row(Modifier.padding(start = 10.dp, end = 8.dp, top = 10.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Cover(track.artworkUrl, 48.dp, 14.dp)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(track.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(track.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        listOf(Triple("Início", Icons.Rounded.Home, 0), Triple("Buscar", Icons.Rounded.Search, 1), Triple("Biblioteca", Icons.Rounded.LibraryMusic, 2))
+            .forEach { (name, icon, index) ->
+                val selected = Nav.tab == index && Nav.stack.isEmpty()
+                val pill by androidx.compose.animation.animateColorAsState(
+                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else Color.Transparent, label = "pill",
+                )
+                val tint by androidx.compose.animation.animateColorAsState(
+                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, label = "tint",
+                )
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50)).background(pill)
+                        .clickable { Nav.selectTab(index) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
+                    Text(name, style = MaterialTheme.typography.labelSmall, color = tint)
                 }
-                FilledIconButton(onClick = { PlayerConnection.togglePlay() }) {
-                    if (p.isLoading) LoadingIndicator(Modifier.padding(6.dp), color = LocalContentColor.current)
-                    else Icon(if (p.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (p.isPlaying) "Pausar" else "Tocar")
-                }
-                IconButton(onClick = { PlayerConnection.next() }) { Icon(Icons.Rounded.SkipNext, "Próxima") }
             }
-            LinearProgressIndicator(
-                progress = { if (p.durationMs > 0) (p.positionMs.toFloat() / p.durationMs).coerceIn(0f, 1f) else 0f },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp).height(3.dp),
-                drawStopIndicator = {},
+    }
+}
+
+@Composable
+private fun MiniPlayer(p: PlayerUi, haze: HazeState) {
+    val track = p.track ?: return
+    Box(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 10.dp)
+            .hazeGlass(HazeInput.Sources(haze), barGlass())
+            .clip(RoundedCornerShape(50)).clickable { Nav.openNowPlaying() },
+    ) {
+        Row(Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(contentAlignment = Alignment.Center) {
+                // anel de progresso em volta da capa redonda
+                androidx.compose.material3.CircularProgressIndicator(
+                    progress = { if (p.durationMs > 0) (p.positionMs.toFloat() / p.durationMs).coerceIn(0f, 1f) else 0f },
+                    modifier = Modifier.size(52.dp), strokeWidth = 2.5.dp, trackColor = Color.White.copy(alpha = 0.12f), gapSize = 0.dp,
+                )
+                Cover(track.artworkUrl, 44.dp, 22.dp)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(track.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(track.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            FilledIconButton(onClick = { PlayerConnection.togglePlay() }) {
+                if (p.isLoading) LoadingIndicator(Modifier.padding(6.dp), color = LocalContentColor.current)
+                else Icon(if (p.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (p.isPlaying) "Pausar" else "Tocar")
+            }
+            IconButton(onClick = { PlayerConnection.next() }) { Icon(Icons.Rounded.SkipNext, "Próxima") }
+        }
+    }
+}
+
+/** Fundo da tela principal: a capa da vez, bem desfocada, como uma luz no topo que some no escuro. */
+@Composable
+private fun AmbientBackdrop(artworkUrl: String?) {
+    val surface = MaterialTheme.colorScheme.surface
+    Box(Modifier.fillMaxSize()) {
+        androidx.compose.animation.Crossfade(artworkUrl, animationSpec = androidx.compose.animation.core.tween(900), label = "ambient") { url ->
+            coil3.compose.AsyncImage(
+                model = coil3.request.ImageRequest.Builder(androidx.compose.ui.platform.LocalContext.current).data(url).size(64).build(),
+                contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxWidth().fillMaxHeight(0.55f).graphicsLayer { scaleX = 1.6f; scaleY = 1.6f; alpha = 0.55f }
+                    .then(if (android.os.Build.VERSION.SDK_INT >= 31) Modifier.blur(70.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded) else Modifier),
             )
         }
+        Box(
+            Modifier.fillMaxSize().background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    0f to surface.copy(alpha = 0.35f), 0.35f to surface.copy(alpha = 0.8f), 0.6f to surface,
+                ),
+            ),
+        )
     }
 }
 
@@ -157,7 +251,7 @@ private fun MessageBar(p: PlayerUi) {
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = if (Nav.message != null) MaterialTheme.colorScheme.inverseSurface else MaterialTheme.colorScheme.errorContainer,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 4.dp).clickable { Nav.message = null },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp).clickable { Nav.message = null },
         ) {
             Text(
                 text.orEmpty(), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium,

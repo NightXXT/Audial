@@ -86,7 +86,7 @@ fun SettingsScreen() {
     val changes by Settings.changes.collectAsState()
     Column(Modifier.fillMaxSize()) {
         BackBar("Configurações")
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp + LocalBottomBar.current), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SettingRow(Icons.Rounded.Headphones, "Sobre o Audial", "Versão ${BuildConfig.VERSION_NAME} para Android")
             SettingRow(Icons.Rounded.GraphicEq, "Som e efeitos", "Equalizador e som espacial, os mesmos do Audial do PC", { Nav.push(Screen.Sound) })
             val colors = changes.let { Settings.colorSource }
@@ -141,7 +141,7 @@ fun LogScreen() {
     var text by remember { mutableStateOf(Log.read()) }
     Column(Modifier.fillMaxSize()) {
         BackBar("Log do app") { TextButton(onClick = { text = Log.read() }) { Text("Atualizar") } }
-        SelectionContainer(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+        SelectionContainer(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp + LocalBottomBar.current)) {
             Text(text.lines().reversed().joinToString("\n"), fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -153,7 +153,7 @@ fun SoundScreen() {
     val s by Sound.current.collectAsState()
     Column(Modifier.fillMaxSize()) {
         BackBar("Som e efeitos")
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp + LocalBottomBar.current), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
