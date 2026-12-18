@@ -261,7 +261,7 @@ private fun ResultsList(r: Results, chip: String, query: String, playingId: Stri
             }
             if (r.tracks.isNotEmpty()) item { SectionTitle("Músicas", Modifier.padding(top = 16.dp, bottom = 8.dp)) }
             itemsIndexed(r.tracks, key = { _, t -> "t" + t.id }) { i, t ->
-                TrackRow(t, { PlayerConnection.playQueue(r.tracks, i, from) }, { Nav.sheet = Sheet.TrackMenu(t) }, t.id == playingId)
+                TrackRow(t, { PlayerConnection.playQueue(listOf(t), 0, from) }, { Nav.sheet = Sheet.TrackMenu(t) }, t.id == playingId)
             }
             if (r.artists.isNotEmpty()) {
                 item { SectionTitle("Artistas", Modifier.padding(top = 16.dp, bottom = 8.dp)) }
@@ -283,7 +283,7 @@ private fun ResultsList(r: Results, chip: String, query: String, playingId: Stri
             }
         } else if (chip == "tracks") {
             itemsIndexed(r.tracks, key = { _, t -> t.id }) { i, t ->
-                TrackRow(t, { PlayerConnection.playQueue(r.tracks, i, from) }, { Nav.sheet = Sheet.TrackMenu(t) }, t.id == playingId)
+                TrackRow(t, { PlayerConnection.playQueue(listOf(t), 0, from) }, { Nav.sheet = Sheet.TrackMenu(t) }, t.id == playingId)
             }
         } else if (chip == "artists") {
             items(r.artists, key = { it.id }) { a ->

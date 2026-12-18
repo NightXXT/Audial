@@ -172,6 +172,28 @@ object YouTubeMusic {
         return result
     }
 
+    /**
+     * A rádio na sintonia "Em alta" (só sucessos), que o YouTube Music oferece como um chip em cima da rádio comum.
+     * Vazia se a sintonia não vier.
+     */
+    suspend fun hotRadio(videoId: String): List<Track> {
+        val first = send("next") {
+            put("videoId", videoId)
+            put("playlistId", "RDAMVM$videoId")
+            put("isAudioOnly", true)
+        }
+        val chip = first.find("chipCloudChipRenderer").firstOrNull { it["text"].text.equals("Em alta", ignoreCase = true) } ?: return emptyList()
+        val endpoint = chip.find("watchEndpoint").firstOrNull() ?: return emptyList()
+        val playlist = endpoint["playlistId"].str ?: return emptyList()
+        val params = endpoint["params"].str
+        val doc = send("next") {
+            put("playlistId", playlist)
+            if (params != null) put("params", params)
+            put("isAudioOnly", true)
+        }
+        return doc.find("playlistPanelVideoRenderer").mapNotNull { parsePanelRow(it) }.filter { it.id != videoId }.distinctBy { it.id }.toList()
+    }
+
     /** Título, artista, duração e capa de uma música só (link compartilhado, por exemplo). */
     suspend fun track(videoId: String): Track? {
         val root = send("player") { put("videoId", videoId) }

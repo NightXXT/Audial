@@ -1,0 +1,165 @@
+package br.com.audial.data
+
+import br.com.audial.net.Http
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
+import java.text.Normalizer
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import kotlin.math.log10
+
+/**
+ * "Pedrada atrás da outra": a reprodução automática do YouTube (o site), sem conta.
+ *
+ * O site escolhe a próxima entre as sugestões ao lado do vídeo que está tocando. Sem histórico de conta isso repete
+ * e cai em show completo e coletânea, então aqui: tira o que já tocou, vídeos fora de 1:30–8 min, coletâneas, covers
+ * e afins; fica só com artistas do mesmo estilo (quem diz o estilo é a rádio do YouTube Music, que nisso acerta) e,
+ * entre esses, pega a mais vista. Sem nenhuma boa, a primeira da rádio "Em alta" do YouTube Music.
+ */
+class Autoplay(seedArtists: Collection<String>) {
+    private val style = seedArtists.flatMap(::names).toMutableSet()
+    private val playedCores = mutableSetOf<String>()
+    private var lastChannel: String? = null
+
+    /** Artistas de uma rádio do YouTube Music: o "bairro" do estilo da música de partida. */
+    companion object {
+        suspend fun forSeed(seed: Track): Autoplay {
+            val radio = runCatching { YouTubeMusic.radio(seed.id) }.getOrDefault(emptyList())
+            return Autoplay(radio.map { it.artist } + seed.artist)
+        }
+
+        private val JSON_TYPE = "application/json".toMediaType()
+
+        private val notASong = Regex(
+            "(?i)(show completo|dvd completo|ao vivo completo|full album|[áa]lbum completo|\\bmix\\b|medley|pout ?pourri|playlist|colet[âa]nea|" +
+                "greatest hits|best of|grandes sucessos|\\bminutos\\b|\\bhours?\\b|\\bhoras\\b|\\bloop\\b|extended|estendid|live stream|transmiss|" +
+                "\\bcover\\b|drum|guitar|piano|tradu[çc][ãa]o|legendad|karaok|instrumental|rea[çc][ãa]o|react|tutorial|#shorts|slowed|sped up|\\b8d\\b|" +
+                "nightcore|remix by|vlog|making of|bastidores|entrevista)",
+        )
+
+        private fun norm(s: String): String =
+            Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")
+                .replace(Regex("oficial|official|vevo|topic|music|records"), "")
+                .replace(Regex("[^a-z0-9]"), "")
+
+        /** "Hugo e Guilherme, Zé Vaqueiro" → {"hugoeguilherme", "zevaqueiro"…}: cada nome que dá para comparar. */
+        private fun names(by: String): List<String> =
+            (listOf(by) + by.split(Regex(",| e | & | ft\\.? | feat\\.? | part\\.? | x ", RegexOption.IGNORE_CASE)))
+                .map(::norm).filter { it.length >= 4 }
+
+        /** O nome da música, sem artista nem "(Ao Vivo)": a mesma música em outra versão não toca de novo. */
+        private fun core(title: String): String {
+            var t = title.replace(Regex("[(\\[].*?[)\\]]"), "")
+            if (" - " in t) t = t.substringAfterLast(" - ")
+            return norm(t).take(20)
+        }
+    }
+
+    private class Candidate(val id: String, val title: String, val channel: String, val seconds: Int?, val views: Double)
+
+    /**
+     * A próxima depois de [current]. [skip] são os ids que já estão na fila ou tocaram.
+     * Null se nem o YouTube nem a reserva tiverem nada que sirva.
+     */
+    suspend fun next(current: Track, skip: Set<String>): Track? {
+        playedCores += core(current.title)
+        val pick = runCatching { related(current.id) }.getOrDefault(emptyList())
+            .take(15)
+            .filter { c ->
+                c.id !in skip && core(c.title) !in playedCores && c.seconds != null && c.seconds in 90..480 &&
+                    !notASong.containsMatchIn(c.title) && c.channel != lastChannel && c.views >= 1e6 && inStyle(c)
+            }
+            .maxByOrNull { log10(it.views) }
+        if (pick != null) {
+            accept(pick.channel, pick.title)
+            return Track(pick.id, pick.title, cleanChannel(pick.channel), null, pick.seconds, "https://i.ytimg.com/vi/${pick.id}/hqdefault.jpg")
+        }
+        val fallback = runCatching { YouTubeMusic.hotRadio(current.id) }.getOrDefault(emptyList())
+            .firstOrNull { it.id !in skip && core(it.title) !in playedCores && !notASong.containsMatchIn(it.title) }
+            ?: return null
+        accept(fallback.artist, fallback.title)
+        return fallback
+    }
+
+    private fun inStyle(c: Candidate): Boolean {
+        val hay = norm(c.channel + " " + c.title)
+        return style.any { it in hay }
+    }
+
+    /** O que tocou entra no estilo: ele anda devagar, sem pular de gênero. */
+    private fun accept(channel: String, title: String) {
+        style += names(cleanChannel(channel))
+        playedCores += core(title)
+        lastChannel = channel
+    }
+
+    private fun cleanChannel(channel: String) =
+        channel.replace(Regex("(?i)\\s*(- topic|vevo|oficial|official|channel|tv)$"), "").trim().ifBlank { channel }
+
+    /** As sugestões que o site mostra ao lado do vídeo, na ordem dele, com a que ele tocaria em seguida primeiro. */
+    private suspend fun related(videoId: String): List<Candidate> = withContext(Dispatchers.IO) {
+        val payload = buildJsonObject {
+            put("videoId", videoId)
+            putJsonObject("context") {
+                putJsonObject("client") {
+                    put("clientName", "WEB")
+                    put("clientVersion", "2." + LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE) + ".01.00")
+                    put("hl", "pt")
+                    put("gl", "BR")
+                }
+            }
+        }
+        val request = Request.Builder()
+            .url("https://www.youtube.com/youtubei/v1/next?prettyPrint=false")
+            .header("Origin", "https://www.youtube.com")
+            .header("Referer", "https://www.youtube.com/")
+            .post(payload.toString().toRequestBody(JSON_TYPE))
+            .build()
+        val root: JsonElement = Http.client.newCall(request).execute().use { r ->
+            if (!r.isSuccessful) throw IOException("YouTube respondeu ${r.code}")
+            Json.parseToJsonElement(r.body.string())
+        }
+        val autoplay = root.find("autoplayVideo").firstOrNull()?.get("watchEndpoint")?.get("videoId")?.str
+        val list = mutableListOf<Candidate>()
+        // formato novo das sugestões
+        for (lockup in root.find("lockupViewModel")) {
+            if (lockup["contentType"].str != "LOCKUP_CONTENT_TYPE_VIDEO") continue
+            val id = lockup["contentId"].str ?: continue
+            val meta = lockup["metadata"]["lockupMetadataViewModel"]
+            val title = meta["title"]["content"].str ?: continue
+            val parts = meta["metadata"]["contentMetadataViewModel"]["metadataRows"].items
+                .flatMap { it["metadataParts"].items }.mapNotNull { it["text"]["content"].str }
+            val badge = lockup.find("thumbnailBadgeViewModel").mapNotNull { it["text"].str }.firstOrNull { ':' in it }
+            list += Candidate(id, title, parts.getOrElse(0) { "" }, seconds(badge), views(parts.getOrNull(1)))
+        }
+        // formato antigo, se ainda vier
+        for (row in root.find("compactVideoRenderer")) {
+            val id = row["videoId"].str ?: continue
+            list += Candidate(id, row["title"].text, row["longBylineText"].text, seconds(row["lengthText"].text), views(row["viewCountText"].text))
+        }
+        list.distinctBy { it.id }.sortedBy { if (it.id == autoplay) 0 else 1 }
+    }
+
+    private fun seconds(text: String?): Int? {
+        if (text.isNullOrBlank() || ':' !in text) return null
+        return text.trim().split(':').fold(0) { acc, p -> acc * 60 + (p.trim().toIntOrNull() ?: return null) }
+    }
+
+    /** "1,4 bi", "271 mi", "31 mil", "1.234 visualizações" → número. */
+    private fun views(text: String?): Double {
+        if (text == null) return 0.0
+        val m = Regex("(\\d[\\d.,]*)\\s*(mil|mi|bi)?").find(text.lowercase()) ?: return 0.0
+        val unit = when (m.groupValues[2]) { "mil" -> 1e3; "mi" -> 1e6; "bi" -> 1e9; else -> 1.0 }
+        val number = if (unit == 1.0) m.groupValues[1].replace(".", "").replace(",", "") else m.groupValues[1].replace(".", "").replace(',', '.')
+        return (number.toDoubleOrNull() ?: 0.0) * unit
+    }
+}
