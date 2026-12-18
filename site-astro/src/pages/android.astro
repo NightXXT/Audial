@@ -1,14 +1,14 @@
 ---
 // /android: como instalar o APK do Audial (beta), por tipo de celular.
 // RASCUNHO: fora do índice (noindex) e sem link no menu até lançar.
-// Os APKs ficam na pré-release de tag fixa "android" do GitHub (gerados pelo src/YtMusic.Mobile/publicar-android.ps1).
+// O APK fica na pré-release de tag fixa "android" do GitHub (gerado pelo android/publicar-android.ps1 da branch
+// android-kotlin). Um arquivo só, Audial.apk, para 32 e 64 bits; o app se atualiza sozinho lendo essa mesma release.
 // Pré-release de propósito: o GitHub nunca a marca como "latest", que é o instalador do Windows (o botão do site e a
 // atualização automática do Windows leem releases/latest). A cada versão nova, troque os arquivos na mesma release.
 import Pagina from "../layouts/Pagina.astro";
 
 const RELEASE_ANDROID = "https://github.com/NightXXT/Audial/releases/download/android";
-const APK_URL = `${RELEASE_ANDROID}/Audial-arm64.apk`;
-const APK_32_URL = `${RELEASE_ANDROID}/Audial-arm.apk`;
+const APK_URL = `${RELEASE_ANDROID}/Audial.apk`;
 const CODIGO_URL = "https://github.com/NightXXT/Audial";
 ---
 <Pagina lang="pt" title="Instalar no Android · Audial" description="Como instalar o Audial no Android: grátis, sem conta e sem anúncio. Passo a passo para cada tipo de celular." noindex>
@@ -17,7 +17,7 @@ const CODIGO_URL = "https://github.com/NightXXT/Audial";
     <h1>Instalar o Audial no Android</h1>
     <p>
       O Audial é grátis, sem conta e sem anúncio. No Android ele ainda está em <strong>beta</strong>: funciona, mas pode
-      ter alguma coisa fora do lugar. Precisa de Android 8 ou mais novo.
+      ter alguma coisa fora do lugar. Precisa de Android 10 ou mais novo.
     </p>
 
     <div class="aviso" id="aviso">
@@ -30,12 +30,8 @@ const CODIGO_URL = "https://github.com/NightXXT/Audial";
     </div>
 
     <div class="baixar">
-      <a class="btn btn-primary btn-lg" id="baixar-apk" href={APK_URL} data-apk32={APK_32_URL} data-apk64={APK_URL}>Baixar o Audial (APK)</a>
-      <p class="pequeno" id="apk32">
-        Celular antigo ou bem simples (Android Go, 2 GB de memória ou menos)? Se o Android disser que o app
-        <strong>não é compatível</strong> ou der <strong>erro ao analisar o pacote</strong>, baixe a
-        <a href={APK_32_URL}>versão de 32 bits</a>.
-      </p>
+      <a class="btn btn-primary btn-lg" id="baixar-apk" href={APK_URL}>Baixar o Audial (APK)</a>
+      <p class="pequeno">Um arquivo só, que serve em qualquer celular com Android 10 ou mais novo.</p>
     </div>
 
     <div class="dica">
@@ -71,9 +67,7 @@ const CODIGO_URL = "https://github.com/NightXXT/Audial";
           <option value="12">Android 12</option>
           <option value="11">Android 11</option>
           <option value="10">Android 10</option>
-          <option value="9">Android 9</option>
-          <option value="8">Android 8</option>
-          <option value="7">Android 7 ou mais antigo</option>
+          <option value="9">Android 9 ou mais antigo</option>
         </select>
       </label>
       <p class="pequeno">Não sabe a versão? Ela aparece em <strong>Configurações → Sobre o telefone</strong> (no Samsung, em <strong>Informações do software</strong>).</p>
@@ -86,7 +80,7 @@ const CODIGO_URL = "https://github.com/NightXXT/Audial";
       <summary>Na maioria dos celulares</summary>
       <ol>
         <li>Toque em <strong>Baixar o Audial (APK)</strong> e espere terminar.</li>
-        <li>Abra o arquivo do Audial (<strong>Audial-arm64.apk</strong>) pela notificação do download ou pelo app <strong>Arquivos</strong>.</li>
+        <li>Abra o arquivo do Audial (<strong>Audial.apk</strong>) pela notificação do download ou pelo app <strong>Arquivos</strong>.</li>
         <li>Se aparecer “Por segurança, seu celular não pode instalar apps desconhecidos desta fonte”, toque em
           <strong>Configurações</strong>, ligue <strong>Permitir desta fonte</strong> e volte.</li>
         <li>Toque em <strong>Instalar</strong>. Se aparecer um aviso do Play Protect, toque em <strong>Mais detalhes</strong> e
@@ -162,13 +156,23 @@ const CODIGO_URL = "https://github.com/NightXXT/Audial";
 
     <h2>Atualizar</h2>
     <p>
-      Baixe o APK novo aqui mesmo e instale por cima. <strong>Não precisa desinstalar</strong>: suas curtidas, playlists e
-      histórico continuam no celular.
+      O Audial procura versão nova sozinho e avisa quando ela estiver pronta: é só tocar em <strong>Atualizar</strong>. Na
+      primeira vez o Android pede para liberar “instalar apps” para o Audial. Dá para desligar em
+      <strong>Configurações do Audial → Atualizar automaticamente</strong>.
+    </p>
+    <p>
+      <strong>Tem o beta antigo (versão 0.1 ou 0.2)?</strong> A versão 0.3 usa uma chave de assinatura nova, então o
+      Android não instala por cima: desinstale o Audial antigo uma vez e instale o novo. Daqui para frente ele se
+      atualiza sozinho.
+    </p>
+    <p>
+      Se preferir, baixe o APK novo aqui mesmo e instale por cima. <strong>Não precisa desinstalar</strong>: suas curtidas,
+      playlists e histórico continuam no celular.
     </p>
 
     <h2>Deu problema?</h2>
     <ul>
-      <li><strong>“App não instalado”:</strong> você tem uma versão de teste antiga do Audial. Desinstale ela e instale de novo.</li>
+      <li><strong>“App não instalado”:</strong> você tem o beta antigo do Audial (0.1 ou 0.2). Desinstale ele e instale de novo.</li>
       <li><strong>“Erro ao analisar o pacote”:</strong> o download não terminou. Baixe de novo.</li>
       <li><strong>O app abre mas não toca:</strong> confira a internet. Em <strong>Configurações do Audial</strong> tem um log que ajuda a achar o problema.</li>
     </ul>
@@ -187,7 +191,6 @@ const CODIGO_URL = "https://github.com/NightXXT/Audial";
   .android .aviso p { margin: 6px 0 0; }
   .android .baixar { margin: 28px 0 36px; }
   .android .baixar .pequeno { margin: 12px 0 0; }
-  .android .baixar .pequeno.destaque { padding: 10px 14px; border-radius: 12px; background: rgba(244, 63, 94, 0.10); }
   .android .dica {
     margin: 0 0 28px;
     padding: 16px 20px;
@@ -343,8 +346,8 @@ const CODIGO_URL = "https://github.com/NightXXT/Audial";
     }
     const m = marcaDe(texto) ?? GERAL;
     const quem = m.nome ? `${m.nome}${texto ? ` (${escapar(texto)})` : ""}` : texto ? escapar(texto) : "seu celular";
-    if (v !== undefined && v < 8) {
-      passos.innerHTML = `<div class="resultado"><strong>Que pena: o Audial precisa de Android 8 ou mais novo.</strong>
+    if (v !== undefined && v < 10) {
+      passos.innerHTML = `<div class="resultado"><strong>Que pena: o Audial precisa de Android 10 ou mais novo.</strong>
         <p>O ${quem} com Android ${v} ou mais antigo não consegue instalar. Se tiver uma atualização do sistema disponível em
         <strong>Configurações → Atualização de software</strong>, vale tentar.</p></div>`;
       return;
@@ -354,7 +357,7 @@ const CODIGO_URL = "https://github.com/NightXXT/Audial";
     if (m.nome === "Samsung" && (v === undefined || v >= 14)) {
       lista.push(`Desligue o <strong>Bloqueador automático</strong>: <strong>Configurações → Segurança e privacidade → Bloqueador automático</strong>.${v === undefined ? " Se essa opção não existir no seu, pule este passo." : ""} Depois de instalar, pode ligar de novo.`);
     }
-    lista.push("Abra o arquivo do Audial (<strong>Audial-arm64.apk</strong>, ou <strong>Audial-arm.apk</strong> na versão de 32 bits) pela notificação do download ou pelo app <strong>Arquivos</strong>.");
+    lista.push("Abra o arquivo do Audial (<strong>Audial.apk</strong>) pela notificação do download ou pelo app <strong>Arquivos</strong>.");
     lista.push("Se aparecer “não pode instalar apps desconhecidos desta fonte”, toque em <strong>Configurações</strong>, ligue <strong>Permitir desta fonte</strong> e volte.");
     if (m.fonte) lista.push(m.fonte);
     lista.push(m.semGoogle
@@ -386,26 +389,6 @@ const CODIGO_URL = "https://github.com/NightXXT/Audial";
     return t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
   }
 
-  // Celular de 32 bits: o botão principal já baixa o Audial-arm.apk (o de 64 bits nem instala nele).
-  // Sinais: o navigator.platform do Android diz "armv7l"/"armv8l" quando o sistema é de 32 bits, e pouca memória
-  // (2 GB ou menos) costuma ser Android Go, quase sempre de 32 bits (ex.: Moto E6 Play). O APK de 32 bits também roda
-  // na maioria dos celulares de 64 bits; os que só aceitam 64 bits são os topo de linha recentes, com bem mais memória.
-  const android = /Android/i.test(navigator.userAgent);
-  const memoria = (navigator as any).deviceMemory as number | undefined;
-  const plataforma = navigator.platform ?? "";
-  const sistema32 = /armv7|armv8l/i.test(plataforma) && !/aarch64|arm64/i.test(plataforma);
-  if (android && (sistema32 || (memoria !== undefined && memoria <= 2))) {
-    const botao = document.getElementById("baixar-apk") as HTMLAnchorElement | null;
-    const aviso = document.getElementById("apk32");
-    if (botao && aviso) {
-      botao.href = botao.dataset.apk32!;
-      botao.textContent = "Baixar o Audial (APK de 32 bits)";
-      aviso.innerHTML = `Escolhemos a versão de <strong>32 bits</strong>, que é a que funciona no seu celular. Se mesmo assim
-        não instalar, tente a <a href="${botao.dataset.apk64}">versão de 64 bits</a>.`;
-      aviso.classList.add("destaque");
-    }
-  }
-
   modelo.addEventListener("input", montar);
   versao.addEventListener("change", montar);
 
@@ -415,13 +398,13 @@ const CODIGO_URL = "https://github.com/NightXXT/Audial";
     uad.getHighEntropyValues(["model", "platformVersion"]).then((d: { model?: string; platformVersion?: string }) => {
       if (d.model && !modelo.value) modelo.value = d.model;
       const major = parseInt(d.platformVersion ?? "", 10);
-      if (major && !versao.value) versao.value = String(Math.max(7, Math.min(17, major)));
+      if (major && !versao.value) versao.value = String(Math.max(9, Math.min(17, major)));
       montar();
     }).catch(() => {});
   } else {
     const m = /Android (\d+)/.exec(navigator.userAgent);
     if (m && !versao.value) {
-      versao.value = String(Math.max(7, Math.min(17, parseInt(m[1], 10))));
+      versao.value = String(Math.max(9, Math.min(17, parseInt(m[1], 10))));
       montar();
     }
   }
