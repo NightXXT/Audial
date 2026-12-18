@@ -154,7 +154,10 @@ private fun barGlass(): GlassStyle {
             optics { copy(blurRadius = OpticalSizeValue.Fixed(9.dp)) }
             tint(surface.copy(alpha = 0.22f))
             fallbackColor(surface.copy(alpha = 0.94f))
-            specularIntensity(0.7f)
+            specularIntensity(0.45f)
+            // sem as linhas brancas em cima e embaixo nem o contorno escuro dos lados
+            rimHighlight(0f, 0.dp, 0f)
+            edgeOutline(Color.Transparent, 0.dp)
         }
     }
 }
