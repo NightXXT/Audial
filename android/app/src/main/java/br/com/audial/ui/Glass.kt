@@ -1,5 +1,8 @@
 package br.com.audial.ui
 
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.layout.requiredSize
 import android.os.Build
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.LinearEasing
@@ -40,12 +43,14 @@ import coil3.request.crossfade
 @Composable
 fun CoverBackdrop(artworkUrl: String?, dense: Boolean, modifier: Modifier = Modifier, vivid: Boolean = false) {
     val surface = MaterialTheme.colorScheme.surface
-    val veil by animateFloatAsState(if (vivid) (if (dense) 0.45f else 0.22f) else if (dense) 0.62f else 0.45f, tween(500), label = "veil")
+    val veil by animateFloatAsState(if (vivid) (if (dense) 0.5f else 0.34f) else if (dense) 0.62f else 0.45f, tween(500), label = "veil")
     val drift = rememberInfiniteTransition(label = "drift")
     val turn by drift.animateFloat(0f, 360f, infiniteRepeatable(tween(90_000, easing = LinearEasing)), label = "turn")
-    val breathe by drift.animateFloat(1.45f, 1.7f, infiniteRepeatable(tween(14_000), RepeatMode.Reverse), label = "breathe")
+    val breathe by drift.animateFloat(1.0f, 1.2f, infiniteRepeatable(tween(14_000), RepeatMode.Reverse), label = "breathe")
     val context = LocalContext.current
-    Box(modifier.fillMaxSize().background(surface)) {
+    // a capa gira: um quadrado do tamanho da diagonal da tela cobre os cantos em qualquer ângulo
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize().background(surface).clipToBounds(), contentAlignment = Alignment.Center) {
+        val diagonal = kotlin.math.sqrt(maxWidth.value * maxWidth.value + maxHeight.value * maxHeight.value).dp * 1.05f
         Crossfade(artworkUrl, animationSpec = tween(900), label = "backdrop") { url ->
             AsyncImage(
                 model = ImageRequest.Builder(context).data(url).size(64).crossfade(true).build(),
@@ -53,9 +58,9 @@ fun CoverBackdrop(artworkUrl: String?, dense: Boolean, modifier: Modifier = Modi
                 contentScale = ContentScale.Crop,
                 // cores mais vivas, como o fundo do Apple Music
                 colorFilter = if (vivid) androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(1.5f) }) else null,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.requiredSize(diagonal)
                     .graphicsLayer { rotationZ = turn; scaleX = breathe; scaleY = breathe }
-                    .then(if (Build.VERSION.SDK_INT >= 31) Modifier.blur(48.dp, BlurredEdgeTreatment.Unbounded) else Modifier),
+                    .then(if (Build.VERSION.SDK_INT >= 31) Modifier.blur(100.dp, BlurredEdgeTreatment.Rectangle) else Modifier),
             )
         }
         Box(
