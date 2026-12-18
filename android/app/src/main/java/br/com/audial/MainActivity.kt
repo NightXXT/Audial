@@ -39,6 +39,15 @@ class MainActivity : ComponentActivity() {
         }
         if (BuildConfig.DEBUG) intent?.getStringExtra("audial.fingir_versao")?.let { br.com.audial.update.Updater.pretendVersion = it }
         lifecycleScope.launch { br.com.audial.update.Updater.autoCheck(applicationContext) }
+        // a confirmação de instalação do Android abre daqui (a tela que está na frente)
+        lifecycleScope.launch {
+            br.com.audial.update.Updater.confirm.collect { confirm ->
+                if (confirm != null) {
+                    br.com.audial.update.Updater.confirm.value = null
+                    runCatching { startActivity(confirm) }.onFailure { br.com.audial.Log.write("Atualização: não abriu a confirmação (${it.javaClass.simpleName})") }
+                }
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -59,6 +68,11 @@ class MainActivity : ComponentActivity() {
                 intent.getStringExtra(SearchManager.QUERY)?.takeIf { it.isNotBlank() }?.let { Nav.searchFor(it) }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        br.com.audial.update.Updater.onResume(this)
     }
 
     override fun onStart() {

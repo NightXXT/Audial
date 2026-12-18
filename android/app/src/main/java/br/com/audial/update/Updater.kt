@@ -68,6 +68,7 @@ object Updater {
      */
     suspend fun autoCheck(context: Context) {
         cleanOld(context)
+        if (restoreReady(context)) return
         if (!Settings.autoUpdate) return
         val now = System.currentTimeMillis()
         if (now - Settings.lastUpdateCheck < CHECK_EVERY_MS && pretendVersion == null) return
@@ -78,6 +79,39 @@ object Updater {
             return
         }
         download(context, update)
+    }
+
+    /**
+     * Uma versão já baixada e conferida volta a ficar pronta quando o app reabre (liberar "instalar apps" pode
+     * reiniciar o app; sem isto o aviso sumia até a próxima procura, 6 h depois).
+     */
+    private suspend fun restoreReady(context: Context): Boolean = withContext(Dispatchers.IO) {
+        if (_state.value is State.Ready) return@withContext true
+        val apk = File(context.cacheDir, "atualizacao").listFiles()
+            ?.mapNotNull { f -> Regex("Audial-(\\d+\\.\\d+\\.\\d+)\\.apk").matchEntire(f.name)?.let { it.groupValues[1] to f } }
+            ?.filter { compare(it.first, currentVersion) > 0 }
+            ?.maxByOrNull { it.first.split('.').fold(0L) { acc, p -> acc * 1000 + (p.toLongOrNull() ?: 0) } }
+            ?: return@withContext false
+        runCatching { verifyApk(context, apk.second) }.onFailure { apk.second.delete(); return@withContext false }
+        _state.value = State.Ready(Update(apk.first, "", "", "", apk.second.length()), apk.second)
+        Log.write("Atualização: ${apk.first} já baixada, pronta para instalar")
+        true
+    }
+
+    /** O app pediu para liberar "instalar apps": ao voltar, a instalação segue sozinha. */
+    @Volatile
+    var resumeAfterPermission = false
+
+    /** A tela de confirmação do Android, para a Activity abrir (abrir de um receiver pode ser bloqueado). */
+    val confirm = MutableStateFlow<Intent?>(null)
+
+    /** Chamado no onResume da tela: se a pessoa acabou de liberar a instalação, instala. */
+    fun onResume(context: Context) {
+        if (resumeAfterPermission && context.packageManager.canRequestPackageInstalls()) {
+            resumeAfterPermission = false
+            Log.write("Atualização: permissão liberada, instalando")
+            install(context)
+        }
     }
 
     /** Procurar agora (botão das Configurações). */
@@ -192,6 +226,8 @@ object Updater {
         val ready = _state.value as? State.Ready ?: return true
         val pm = context.packageManager
         if (!pm.canRequestPackageInstalls()) {
+            resumeAfterPermission = true
+            Log.write("Atualização: pedindo para liberar instalar apps")
             context.startActivity(
                 Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -266,7 +302,9 @@ class InstallResult : BroadcastReceiver() {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 @Suppress("DEPRECATION")
                 val confirm = (if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java) else intent.getParcelableExtra(Intent.EXTRA_INTENT))
-                confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let(context::startActivity)
+                Log.write("Atualização: o Android pediu confirmação")
+                // quem abre é a tela do app (MainActivity), que está na frente; daqui o Android pode bloquear
+                Updater.confirm.value = confirm
             }
             PackageInstaller.STATUS_SUCCESS -> Log.write("Atualização instalada")
             else -> {
