@@ -224,7 +224,17 @@ private fun MiniPlayer(p: PlayerUi, haze: HazeState) {
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(track.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(track.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val output by br.com.audial.playback.OutputDevices.current.collectAsState()
+                if (output.kind == br.com.audial.playback.OutputDevices.Kind.Phone) {
+                    Text(track.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                } else {
+                    // tocando no fone, na caixa ou no carro: mostra onde, como no Spotify
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(outputIcon(output.kind), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(output.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
             }
             FilledIconButton(onClick = { PlayerConnection.togglePlay() }) {
                 if (p.isLoading) LoadingIndicator(Modifier.padding(6.dp), color = LocalContentColor.current)

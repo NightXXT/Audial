@@ -1,5 +1,6 @@
 package br.com.audial.ui
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -219,6 +220,8 @@ fun NowPlayingScreen() {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 RoundToggle(Icons.Rounded.Lyrics, "Letra", mode == "lyrics") { mode = if (mode == "lyrics") "cover" else "lyrics" }
                 Spacer(Modifier.weight(1f))
+                OutputPill()
+                Spacer(Modifier.weight(1f))
                 RoundToggle(Icons.AutoMirrored.Rounded.QueueMusic, "Fila", mode == "queue") { mode = if (mode == "queue") "cover" else "queue" }
             }
         }
@@ -382,6 +385,28 @@ private fun VolumeBar() {
             modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
         )
         Icon(Icons.AutoMirrored.Rounded.VolumeUp, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
+    }
+}
+
+/**
+ * Onde o som está saindo (fone, caixa ou carro por Bluetooth, fone com fio, o próprio celular). Tocar abre a escolha
+ * de saída do Android. Fora do celular, fica destacado, como no Spotify.
+ */
+@Composable
+private fun OutputPill() {
+    val output by br.com.audial.playback.OutputDevices.current.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val away = output.kind != br.com.audial.playback.OutputDevices.Kind.Phone
+    val tint = if (away) MaterialTheme.colorScheme.primaryFixedDim else Color.White.copy(alpha = 0.75f)
+    Row(
+        Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = if (away) 0.14f else 0f))
+            .clickable { br.com.audial.playback.OutputDevices.openSystemPicker(context) }
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(outputIcon(output.kind), null, tint = tint, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(output.name, color = tint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 180.dp))
     }
 }
 

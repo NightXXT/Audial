@@ -1,5 +1,12 @@
 package br.com.audial.ui
 
+import androidx.compose.material.icons.rounded.Speaker
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.Usb
+import androidx.compose.material.icons.rounded.Headset
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
@@ -288,6 +295,17 @@ fun Chip(label: String, selected: Boolean, onClick: () -> Unit, icon: ImageVecto
         shape = RoundedCornerShape(16.dp),
         colors = FilterChipDefaults.filterChipColors(),
     )
+}
+
+/** Ícone do lugar onde o som está saindo. */
+fun outputIcon(kind: br.com.audial.playback.OutputDevices.Kind): ImageVector = when (kind) {
+    br.com.audial.playback.OutputDevices.Kind.Phone -> Icons.Rounded.PhoneAndroid
+    br.com.audial.playback.OutputDevices.Kind.Bluetooth -> Icons.Rounded.Headphones
+    br.com.audial.playback.OutputDevices.Kind.Car -> Icons.Rounded.DirectionsCar
+    br.com.audial.playback.OutputDevices.Kind.Wired -> Icons.Rounded.Headset
+    br.com.audial.playback.OutputDevices.Kind.Usb -> Icons.Rounded.Usb
+    br.com.audial.playback.OutputDevices.Kind.Hdmi -> Icons.Rounded.Tv
+    br.com.audial.playback.OutputDevices.Kind.Other -> Icons.Rounded.Speaker
 }
 
 /** "1 música", "12 músicas". */

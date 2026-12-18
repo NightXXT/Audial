@@ -21,6 +21,7 @@ class AudialApp : Application(), SingletonImageLoader.Factory {
         Settings.init(this)
         Library.init(this)
         Sound.init(this)
+        br.com.audial.playback.OutputDevices.init(this)
         NewPipe.init(NewPipeDownloader, Localization("pt", "BR"), ContentCountry("BR"))
         Log.init(this)
     }
