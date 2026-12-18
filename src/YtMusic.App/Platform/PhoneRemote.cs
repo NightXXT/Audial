@@ -13,6 +13,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using YtMusic.Core.Abstractions;
+using YtMusic.Core.Localization;
 using YtMusic.Core.Models;
 using YtMusic.Core.Playback;
 using YtMusic.Presentation.ViewModels;
@@ -153,7 +154,7 @@ public sealed class PhoneRemote : ObservableObject, IDisposable
 		}
 		else
 		{
-			Status = "Desligado";
+			Status = L.T("Desligado");
 		}
 	}
 
@@ -205,14 +206,14 @@ public sealed class PhoneRemote : ObservableObject, IDisposable
 		catch (SocketException ex)
 		{
 			App.Diagnose("Phone remote: could not listen (" + ex.SocketErrorCode + ")");
-			Status = "Não deu para abrir a porta " + Port + " (outro programa está usando?)";
+			Status = string.Format(L.T("Não deu para abrir a porta {0} (outro programa está usando?)"), Port);
 			_listener?.Stop();
 			_listener = null;
 			return;
 		}
 		NewCode();
 		Enabled = true;
-		Status = "Esperando o celular";
+		Status = L.T("Esperando o celular");
 		CancellationToken ct = _life.Token;
 		_ = AcceptLoopAsync(ct);
 		_ = DiscoveryLoopAsync(ct);
@@ -245,7 +246,7 @@ public sealed class PhoneRemote : ObservableObject, IDisposable
 			_sessions.Clear();
 		}
 		Enabled = false;
-		Status = "Desligado";
+		Status = L.T("Desligado");
 		OnPropertyChanged(nameof(Connected));
 	}
 
@@ -403,7 +404,7 @@ public sealed class PhoneRemote : ObservableObject, IDisposable
 			return;
 		}
 		IReadOnlyList<string> names = Connected;
-		Status = names.Count == 0 ? "Esperando o celular" : "Conectado: " + string.Join(", ", names);
+		Status = names.Count == 0 ? L.T("Esperando o celular") : L.T("Conectado: ") + string.Join(", ", names);
 	}
 
 	// ---------- pairing ----------

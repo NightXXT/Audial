@@ -865,5 +865,14 @@
  "há {0} h": "{0} h ago",
  "em {0}": "on {0}",
  "Parar de sincronizar": "Stop syncing",
- "Playlist do Spotify": "Spotify playlist"
+ "Playlist do Spotify": "Spotify playlist",
+ "Audial no celular": "Audial on your phone",
+ "Controle este PC pelo app Audial para Android, no mesmo Wi-Fi de casa. A música continua tocando aqui.": "Control this PC from the Audial app for Android, on the same home Wi-Fi. The music keeps playing here.",
+ "CÓDIGO PARA PAREAR": "PAIRING CODE",
+ "No celular: Tocando agora, toque no aparelho embaixo e escolha este PC. O código muda a cada 10 minutos e só precisa ser digitado uma vez.": "On the phone: Now playing, tap the device at the bottom and choose this PC. The code changes every 10 minutes and only needs to be typed once.",
+ "Desligado. Ligue para o celular achar este PC na rede de casa.": "Off. Turn it on so the phone can find this PC on your home network.",
+ "Remover": "Remove",
+ "Esperando o celular": "Waiting for the phone",
+ "Conectado: ": "Connected: ",
+ "Não deu para abrir a porta {0} (outro programa está usando?)": "Could not open port {0} (is another program using it?)"
 }
