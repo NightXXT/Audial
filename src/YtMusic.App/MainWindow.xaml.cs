@@ -146,6 +146,7 @@ public sealed partial class MainWindow : Window
 		App.Diagnose("Startup: appearance applied");
 		App.GetService<DiscordPresenceService>().ApplySettings();
 		App.GetService<LiveOverlayService>().ApplySettings();
+		_ = App.GetService<PhoneRemote>().InitAsync();
 		App.GetService<Platform.Games.GameRadioServer>().ApplySettings();
 		App.GetService<Platform.Games.CabinMode>().ApplySettings();
 		App.GetService<Platform.Games.GameButtons>().ApplySettings();
@@ -1476,6 +1477,7 @@ public sealed partial class MainWindow : Window
 		ShutdownStep("game radio", () => Own<Platform.Games.GameRadioServer>().Dispose());
 		ShutdownStep("discord", () => Own<DiscordPresenceService>().Dispose());
 		ShutdownStep("receiver", () => Own<GoogleMusicReceiver>().Dispose());
+		ShutdownStep("phone remote", () => Own<PhoneRemote>().Dispose());
 		ShutdownStep("playback memory", () => Own<PlaybackMemory>().Dispose());
 	}
 

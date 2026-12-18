@@ -6,6 +6,33 @@
                 <TextBlock Text="{l:Tx T='TRANSMISSÃO E SAÍDA DE ÁUDIO'}" Style="{StaticResource Text.Label}" Foreground="{StaticResource Brush.Rose}" />
                 <TextBlock Text="{l:Tx T='Conectar e Dispositivos'}" Style="{StaticResource Text.Display}" />
             </StackPanel>
+            <!-- the Audial Android app controls this PC over the home Wi-Fi (PhoneRemote) -->
+            <Border Style="{StaticResource Card.Border}">
+                <StackPanel Spacing="14">
+                    <Grid ColumnSpacing="14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Glyph="&#xE8EA;" FontSize="26" Foreground="{StaticResource Brush.Rose}" />
+                        <StackPanel Grid.Column="1" Spacing="2">
+                            <TextBlock Text="{l:Tx T='Audial no celular'}" Style="{StaticResource Text.Heading}" />
+                            <TextBlock Text="{l:Tx T='Controle este PC pelo app Audial para Android, no mesmo Wi-Fi de casa. A música continua tocando aqui.'}" Style="{StaticResource Text.Secondary}" TextWrapping="Wrap" TextTrimming="None" />
+                        </StackPanel>
+                        <ToggleSwitch Grid.Column="2" x:Name="PhoneSwitch" Toggled="OnPhoneToggled" OnContent="" OffContent="" MinWidth="0" VerticalAlignment="Center" />
+                    </Grid>
+                    <Border x:Name="PhoneCodePanel" Visibility="Collapsed" Background="{StaticResource Brush.Subtle}" CornerRadius="12" Padding="16">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{l:Tx T='CÓDIGO PARA PAREAR'}" Style="{StaticResource Text.Label}" />
+                            <TextBlock x:Name="PhoneCode" FontSize="32" FontWeight="SemiBold" CharacterSpacing="180" Foreground="{StaticResource Brush.Rose}" IsTextSelectionEnabled="True" />
+                            <TextBlock Text="{l:Tx T='No celular: Tocando agora, toque no aparelho embaixo e escolha este PC. O código muda a cada 10 minutos e só precisa ser digitado uma vez.'}" Style="{StaticResource Text.Secondary}" FontSize="13" TextWrapping="Wrap" TextTrimming="None" />
+                        </StackPanel>
+                    </Border>
+                    <TextBlock x:Name="PhoneStatus" Style="{StaticResource Text.Secondary}" TextWrapping="Wrap" TextTrimming="None" />
+                    <StackPanel x:Name="PhoneList" Spacing="6" />
+                </StackPanel>
+            </Border>
             <Border Style="{StaticResource Card.Border}">
                 <StackPanel Spacing="16">
                     <Grid ColumnSpacing="14">

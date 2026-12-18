@@ -21,6 +21,10 @@ public sealed partial class DevicesPage : Page
 {
 	private readonly GoogleMusicReceiver _receiver;
 
+	private readonly PhoneRemote _phone;
+
+	private bool _phoneRefreshing;
+
 
 
 
@@ -36,10 +40,13 @@ public sealed partial class DevicesPage : Page
 	public DevicesPage()
 	{
 		_receiver = App.GetService<GoogleMusicReceiver>();
+		_phone = App.GetService<PhoneRemote>();
 		InitializeComponent();
 		base.Loaded += delegate
 		{
 			_receiver.PropertyChanged += OnChanged;
+			_phone.PropertyChanged += OnPhoneChanged;
+			RefreshPhone();
 			Refresh();
 			_ = RefreshOutputAsync();
 			_ = RefreshFirewallAsync();
@@ -47,7 +54,48 @@ public sealed partial class DevicesPage : Page
 		base.Unloaded += delegate
 		{
 			_receiver.PropertyChanged -= OnChanged;
+			_phone.PropertyChanged -= OnPhoneChanged;
 		};
+	}
+
+	private void OnPhoneChanged(object? sender, PropertyChangedEventArgs e)
+	{
+		DispatcherQueue.TryEnqueue(RefreshPhone);
+	}
+
+	/// <summary>The "Audial no celular" card: switch, pairing code, status and the paired phones (with Remover).</summary>
+	private void RefreshPhone()
+	{
+		_phoneRefreshing = true;
+		PhoneSwitch.IsOn = _phone.Enabled;
+		_phoneRefreshing = false;
+		PhoneCodePanel.Visibility = _phone.Enabled ? Visibility.Visible : Visibility.Collapsed;
+		PhoneCode.Text = _phone.PairingCode;
+		PhoneStatus.Text = _phone.Enabled ? _phone.Status : L.T("Desligado. Ligue para o celular achar este PC na rede de casa.");
+		PhoneList.Children.Clear();
+		foreach (PhoneRemote.PairedPhone p in _phone.Phones)
+		{
+			Grid row = new Grid { ColumnSpacing = 12 };
+			row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+			row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+			row.Children.Add(new TextBlock { Text = p.Name, VerticalAlignment = VerticalAlignment.Center });
+			Button forget = new Button { Content = L.T("Remover"), Style = (Style)Application.Current.Resources["Button.Glass"] };
+			string id = p.Id;
+			forget.Click += async (_, _) => await _phone.ForgetAsync(id);
+			Grid.SetColumn(forget, 1);
+			row.Children.Add(forget);
+			PhoneList.Children.Add(row);
+		}
+	}
+
+	private async void OnPhoneToggled(object sender, RoutedEventArgs e)
+	{
+		if (_phoneRefreshing)
+		{
+			return;
+		}
+		await _phone.SetEnabledAsync(PhoneSwitch.IsOn);
+		RefreshPhone();
 	}
 
 	private void OnChanged(object? sender, PropertyChangedEventArgs e)

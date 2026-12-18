@@ -544,6 +544,7 @@ public partial class App : Application
 		services.AddSingleton((IServiceProvider sp) => new Platform.Recommendations.Recommender(sp.GetRequiredService<PlaybackCoordinator>(), sp.GetRequiredService<ListeningHistory>(), sp.GetRequiredService<ILocalPlaylists>(), sp.GetRequiredService<AppSettings>(), demo ? null : sp.GetRequiredService<YouTubeMusicLibraryProvider>()));
 		services.AddSingleton<ILocalPlaylists, LocalPlaylistStore>();
 		services.AddSingleton<GoogleMusicReceiver>();
+		services.AddSingleton<PhoneRemote>();
 		services.AddSingleton<DiscordPresenceService>();
 		services.AddSingleton((IServiceProvider sp) => new ListenRoom(sp.GetRequiredService<PlaybackCoordinator>(), sp.GetRequiredService<IUiDispatcher>())
 		{
