@@ -1,5 +1,6 @@
 package br.com.audial.ui
 
+import androidx.compose.runtime.collectAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -149,11 +150,36 @@ fun TrackRow(
     }
 }
 
-/** Ícone pequeno de "tocando agora" que pulsa. */
+/**
+ * "Tocando agora": três barrinhas que sobem e descem cada uma no seu ritmo, como um equalizador. Pausado, elas
+ * descem e ficam paradas.
+ */
 @Composable
-fun PlayingBars() {
-    val pulse by rememberInfiniteTransition(label = "bars").animateFloat(0.4f, 1f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "a")
-    Icon(Icons.Rounded.Equalizer, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp).alpha(pulse))
+fun PlayingBars(modifier: Modifier = Modifier, color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary) {
+    val playing = br.com.audial.playback.PlayerConnection.state.collectAsState().value.let { it.isPlaying || it.isLoading }
+    val wave = rememberInfiniteTransition(label = "bars")
+    // durações diferentes e fora de fase: as três nunca se alinham, parece música de verdade
+    val specs = listOf(Triple(0.30f, 1.00f, 470), Triple(0.55f, 0.85f, 610), Triple(0.25f, 0.95f, 390))
+    val heights = specs.mapIndexed { i, (low, high, ms) ->
+        val h by wave.animateFloat(
+            low, high,
+            infiniteRepeatable(tween(ms, easing = androidx.compose.animation.core.FastOutSlowInEasing), RepeatMode.Reverse, androidx.compose.animation.core.StartOffset(i * 140)),
+            label = "bar$i",
+        )
+        val target = if (playing) h else 0.25f + i % 2 * 0.15f
+        androidx.compose.animation.core.animateFloatAsState(target, if (playing) androidx.compose.animation.core.snap() else tween(300), label = "rest$i").value
+    }
+    androidx.compose.foundation.Canvas(modifier.size(14.dp, 14.dp)) {
+        val gap = size.width * 0.16f
+        val w = (size.width - gap * 2) / 3
+        heights.forEachIndexed { i, f ->
+            val h = size.height * f
+            drawRoundRect(
+                color, topLeft = androidx.compose.ui.geometry.Offset(i * (w + gap), size.height - h),
+                size = androidx.compose.ui.geometry.Size(w, h), cornerRadius = androidx.compose.ui.geometry.CornerRadius(w / 2),
+            )
+        }
+    }
 }
 
 /** Cartão quadrado de carrossel (capa e duas linhas). */
