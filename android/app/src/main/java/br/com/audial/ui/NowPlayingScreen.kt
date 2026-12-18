@@ -1,5 +1,10 @@
 package br.com.audial.ui
 
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.ui.text.withStyle
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -115,7 +120,7 @@ fun NowPlayingScreen() {
             Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp)) {
                 AnimatedContent(mode, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "stage") { m ->
                     when (m) {
-                        "lyrics" -> LyricsView(lyrics, lyricsLoaded, p.positionMs)
+                        "lyrics" -> LyricsView(lyrics, lyricsLoaded, p.positionMs, p.isPlaying)
                         "queue" -> QueueView(p)
                         else -> CoverView(track, p.isPlaying || p.isLoading)
                     }
@@ -243,36 +248,86 @@ private fun Transport(p: PlayerUi) {
     }
 }
 
-/** Letra sincronizada: a linha atual clara e perto do topo; tocar numa linha pula para ela. */
+/**
+ * Letra como no Audial do PC: a linha cantada acesa (as outras a 38%) e um pouco maior, pintada palavra por palavra
+ * de branco para a cor do tema, a um terço da altura; tocar numa linha pula para ela. O LRCLIB marca linhas, não
+ * palavras: as palavras dividem o tempo da linha pelo tamanho delas (a mesma conta do PC).
+ */
 @Composable
-private fun LyricsView(lyrics: Lyrics?, loaded: Boolean, positionMs: Long) {
+private fun LyricsView(lyrics: Lyrics?, loaded: Boolean, positionMs: Long, isPlaying: Boolean) {
     if (!loaded || lyrics == null) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(if (!loaded) "Procurando a letra…" else "Não achamos a letra desta música.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.fillMaxSize().padding(top = 48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (!loaded) LoadingIndicator(Modifier.size(40.dp))
+            Text(if (!loaded) "Buscando a letra…" else "Letra indisponível", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            if (loaded) Text("Não achamos a letra desta música.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         return
     }
-    val lines: List<LyricLine> = lyrics.lines.ifEmpty { lyrics.text.split('\n').map { LyricLine(-1, it.trim()) } }
-    val synced = lyrics.isSynced
-    val now = positionMs + 200
-    val current = if (synced) lines.indexOfLast { it.atMs <= now } else -1
     val list = rememberLazyListState()
-    LaunchedEffect(current) { if (current >= 0) list.animateScrollToItem(maxOf(0, current - 1)) }
-    LazyColumn(state = list, contentPadding = PaddingValues(top = 8.dp, bottom = 160.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    if (!lyrics.isSynced) {
+        LazyColumn(state = list, contentPadding = PaddingValues(bottom = 48.dp)) {
+            item { Text(lyrics.text, fontSize = 24.sp, lineHeight = 36.sp, fontWeight = FontWeight.SemiBold) }
+            item { Text(lyrics.source ?: "", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(top = 16.dp)) }
+        }
+        return
+    }
+    val lines = lyrics.lines
+    // posição entre as atualizações do player (a cada 0,5 s): a última informada mais o tempo desde então
+    val reportedAt = remember(positionMs) { android.os.SystemClock.uptimeMillis() }
+    var frame by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(isPlaying) { while (isPlaying) androidx.compose.runtime.withFrameMillis { frame = it } }
+    frame // relê a cada quadro enquanto toca
+    val since = if (isPlaying) minOf(android.os.SystemClock.uptimeMillis() - reportedAt, 1000L) else 0L
+    val now = positionMs + since + 150
+    val current = lines.indexOfLast { it.atMs <= now }
+
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    LaunchedEffect(current) {
+        if (current < 0) { list.animateScrollToItem(0); return@LaunchedEffect }
+        val third = list.layoutInfo.viewportSize.height / 3
+        list.animateScrollToItem(current + 1, -third)
+    }
+    val off = MaterialTheme.colorScheme.onSurface
+    val on = MaterialTheme.colorScheme.primary
+    LazyColumn(state = list, contentPadding = PaddingValues(top = 0.dp, bottom = 240.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { Spacer(Modifier.height(with(density) { (list.layoutInfo.viewportSize.height / 3).toDp() })) }
         itemsIndexed(lines) { i, line ->
+            val lit = i == current
+            val alpha by animateFloatAsState(if (lit) 1f else 0.38f, tween(280), label = "alpha")
+            val scale by animateFloatAsState(if (lit) 1.06f else 1f, tween(280), label = "scale")
+            val text = if (lit) sungText(line.text.ifEmpty { "♪" }, line.atMs, lines.getOrNull(i + 1)?.atMs, now, off, on)
+            else androidx.compose.ui.text.AnnotatedString(line.text.ifEmpty { "♪" })
             Text(
-                line.text.ifEmpty { "♪" },
-                fontSize = if (synced) 24.sp else 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = when {
-                    !synced -> MaterialTheme.colorScheme.onSurfaceVariant
-                    i == current -> MaterialTheme.colorScheme.onSurface
-                    else -> MaterialTheme.colorScheme.outline
-                },
-                modifier = if (synced) Modifier.clickable { PlayerConnection.seekTo(line.atMs) } else Modifier,
+                text, fontSize = 26.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, color = off,
+                modifier = Modifier.fillMaxWidth()
+                    .graphicsLayer {
+                        this.alpha = alpha; scaleX = scale; scaleY = scale
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                    }
+                    .clickable(interactionSource = null, indication = null) { PlayerConnection.seekTo(line.atMs) }
+                    .padding(end = 16.dp),
             )
         }
-        item { Text(lyrics.source ?: "", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline) }
+        item { Text(lyrics.source ?: "", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(top = 16.dp)) }
+    }
+}
+
+/** A linha cantada: cada palavra passa de [off] para [on] conforme o tempo dela (proporcional ao tamanho). */
+private fun sungText(text: String, startMs: Long, nextMs: Long?, nowMs: Long, off: Color, on: Color): androidx.compose.ui.text.AnnotatedString {
+    val chars = maxOf(1, text.length)
+    val next = (nextMs ?: (startMs + 4000)).toDouble()
+    val span = (minOf((next - startMs) * 0.92, 600.0 + chars * 85.0)).coerceAtLeast(400.0)
+    val sung = ((nowMs - startMs) / span).coerceIn(0.0, 1.0) * chars
+    val words = text.split(' ').filter { it.isNotEmpty() }
+    var at = 0.0
+    return androidx.compose.ui.text.buildAnnotatedString {
+        words.forEachIndexed { w, word ->
+            val k = ((sung - at) / maxOf(1, word.length)).coerceIn(0.0, 1.0).toFloat()
+            at += word.length + 1
+            withStyle(androidx.compose.ui.text.SpanStyle(color = androidx.compose.ui.graphics.lerp(off, on, k))) {
+                append(if (w < words.size - 1) "$word " else word)
+            }
+        }
     }
 }
 
