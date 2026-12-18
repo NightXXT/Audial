@@ -15,6 +15,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -48,7 +49,11 @@ object PlayerConnection {
     private var connecting: Job? = null
     private var ticker: Job? = null
     private val _state = MutableStateFlow(PlayerUi())
-    val state: StateFlow<PlayerUi> = _state
+
+    /** O que a tela mostra: o player do celular, ou o do PC quando ele está sendo controlado ([PcRemote]). */
+    val state: StateFlow<PlayerUi> = kotlinx.coroutines.flow.combine(_state, PcRemote.ui, PcRemote.active) { local, pc, active ->
+        if (active != null) pc else local
+    }.stateIn(scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, PlayerUi())
 
     /** "Tocando da playlist …": de onde veio a fila. */
     private var source: String? = null
@@ -121,6 +126,7 @@ object PlayerConnection {
     /** Toca a lista a partir de [index]. Um clipe na primeira posição dá lugar à versão de áudio (até 1,5 s). */
     fun playQueue(tracks: List<Track>, index: Int = 0, from: String? = null) {
         if (tracks.isEmpty()) return
+        if (PcRemote.isActive) return PcRemote.play(tracks, index)
         scope.launch {
             val c = ready() ?: return@launch
             source = from
@@ -148,6 +154,7 @@ object PlayerConnection {
 
     fun playShuffled(tracks: List<Track>, from: String? = null) {
         if (tracks.isEmpty()) return
+        if (PcRemote.isActive) return PcRemote.play(tracks.shuffled(), 0)
         scope.launch {
             val c = ready() ?: return@launch
             source = from
@@ -158,18 +165,18 @@ object PlayerConnection {
         }
     }
 
-    fun playNext(track: Track) = act { c ->
+    fun playNext(track: Track) = if (PcRemote.isActive) PcRemote.playNext(track) else act { c ->
         val at = if (c.mediaItemCount == 0) 0 else c.currentMediaItemIndex + 1
         c.addMediaItem(at, MediaItems.fromTrack(track))
         if (c.mediaItemCount == 1) { c.prepare(); c.play() }
     }
 
-    fun enqueue(track: Track) = act { c ->
+    fun enqueue(track: Track) = if (PcRemote.isActive) PcRemote.enqueue(track) else act { c ->
         c.addMediaItem(MediaItems.fromTrack(track))
         if (c.mediaItemCount == 1) { c.prepare(); c.play() }
     }
 
-    fun togglePlay() = act { c ->
+    fun togglePlay() = if (PcRemote.isActive) PcRemote.togglePlay() else act { c ->
         if (c.isPlaying) c.pause() else {
             if (c.playbackState == Player.STATE_IDLE) c.prepare()
             if (c.playbackState == Player.STATE_ENDED) c.seekToDefaultPosition()
@@ -177,25 +184,25 @@ object PlayerConnection {
         }
     }
 
-    fun next() = act { it.seekToNextMediaItem() }
+    fun next() = if (PcRemote.isActive) PcRemote.next() else act { it.seekToNextMediaItem() }
 
     /** Anterior: depois de 3 s volta ao começo da mesma (como o Media3 faz). */
-    fun previous() = act { it.seekToPrevious() }
+    fun previous() = if (PcRemote.isActive) PcRemote.previous() else act { it.seekToPrevious() }
 
-    fun seekTo(ms: Long) = act {
+    fun seekTo(ms: Long) = if (PcRemote.isActive) PcRemote.seekTo(ms) else act {
         it.seekTo(ms)
         _state.value = _state.value.copy(positionMs = ms)
     }
 
-    fun skipTo(index: Int) = act { c -> if (index in 0 until c.mediaItemCount) { c.seekToDefaultPosition(index); c.play() } }
+    fun skipTo(index: Int) = if (PcRemote.isActive) PcRemote.skipTo(index) else act { c -> if (index in 0 until c.mediaItemCount) { c.seekToDefaultPosition(index); c.play() } }
 
-    fun removeAt(index: Int) = act { c -> if (index in 0 until c.mediaItemCount) c.removeMediaItem(index) }
+    fun removeAt(index: Int) = if (PcRemote.isActive) PcRemote.removeAt(index) else act { c -> if (index in 0 until c.mediaItemCount) c.removeMediaItem(index) }
 
     fun move(from: Int, to: Int) = act { c -> if (from in 0 until c.mediaItemCount && to in 0 until c.mediaItemCount) c.moveMediaItem(from, to) }
 
-    fun toggleShuffle() = act { it.shuffleModeEnabled = !it.shuffleModeEnabled }
+    fun toggleShuffle() = if (PcRemote.isActive) PcRemote.toggleShuffle() else act { it.shuffleModeEnabled = !it.shuffleModeEnabled }
 
-    fun cycleRepeat() = act {
+    fun cycleRepeat() = if (PcRemote.isActive) PcRemote.cycleRepeat() else act {
         it.repeatMode = when (it.repeatMode) {
             Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
             Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
@@ -210,6 +217,30 @@ object PlayerConnection {
             c.replaceMediaItem(index, MediaItems.fromTrack(track, MediaItems.isSuggested(old)))
         }
     }
+
+    /**
+     * Passa a tocar no PC: o que está tocando aqui (a música atual e as próximas, da mesma posição) vai para lá, e o
+     * celular pausa. Retorna o motivo se não deu.
+     */
+    suspend fun moveToPc(pc: PcRemote.Pc, code: String?): String? {
+        PcRemote.connect(pc, code)?.let { return it }
+        val local = _state.value
+        val c = controller
+        if (local.track != null && c != null) {
+            val upcoming = local.queue.drop(local.index).map { it.track }.take(100)
+            val at = local.positionMs
+            val wasPlaying = local.isPlaying
+            c.pause()
+            if (wasPlaying && upcoming.isNotEmpty()) {
+                PcRemote.play(upcoming, 0)
+                if (at > 3_000) scope.launch { kotlinx.coroutines.delay(2_500); PcRemote.seekTo(at) }
+            }
+        }
+        return null
+    }
+
+    /** Volta a tocar no celular (o PC continua com a dele; aqui fica a fila que estava antes). */
+    fun moveToPhone() = PcRemote.disconnect()
 
     private fun act(block: (MediaController) -> Unit) {
         scope.launch { ready()?.let(block) }

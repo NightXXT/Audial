@@ -66,6 +66,7 @@ fun Sheets() {
                 is Sheet.TrackMenu -> TrackMenu(sheet.track, sheet.playlistId)
                 is Sheet.AddToPlaylist -> AddToPlaylist(sheet.track)
                 is Sheet.PlaylistMenu -> PlaylistMenu(sheet.playlist)
+                Sheet.Devices -> DevicesSheet()
             }
         }
     }

@@ -33,6 +33,10 @@ class MainActivity : ComponentActivity() {
         setContent { AudialTheme { AudialRoot() } }
         if (savedInstanceState == null) handle(intent)
         // depuração: "adb shell am start ... --es audial.fingir_versao 0.0.1" testa a atualização num build de teste
+        // depuração: "--es audial.pc 10.0.2.2:47960:Nome" põe um PC na lista (o emulador não acha pela rede)
+        if (BuildConfig.DEBUG) intent?.getStringExtra("audial.pc")?.split(':')?.takeIf { it.size == 3 }?.let { (h, p, n) ->
+            p.toIntOrNull()?.let { br.com.audial.playback.PcRemote.addManual(br.com.audial.playback.PcRemote.Pc(n, h, it)) }
+        }
         if (BuildConfig.DEBUG) intent?.getStringExtra("audial.fingir_versao")?.let { br.com.audial.update.Updater.pretendVersion = it }
         lifecycleScope.launch { br.com.audial.update.Updater.autoCheck(applicationContext) }
     }

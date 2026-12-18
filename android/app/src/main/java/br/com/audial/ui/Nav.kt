@@ -29,6 +29,8 @@ sealed interface Sheet {
     data class TrackMenu(val track: Track, val playlistId: String? = null) : Sheet
     data class AddToPlaylist(val track: Track) : Sheet
     data class PlaylistMenu(val playlist: LocalPlaylist) : Sheet
+    /** "Tocar em": este celular, a saída Bluetooth ou um PC da casa. */
+    data object Devices : Sheet
 }
 
 /** A navegação do app: aba, pilha de telas, tela cheia (Tocando agora, boas-vindas), folha e busca pedida. */

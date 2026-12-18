@@ -1,5 +1,6 @@
 package br.com.audial.ui
 
+import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.shape.CircleShape
@@ -211,7 +212,7 @@ fun NowPlayingScreen() {
                 }
             }
             Spacer(Modifier.height(14.dp))
-            ThinSeekBar(p, StreamResolver.formatOf(track.id))
+            ThinSeekBar(p, if (br.com.audial.playback.PcRemote.active.collectAsState().value != null) null else StreamResolver.formatOf(track.id))
             Spacer(Modifier.height(6.dp))
             PlainTransport(p)
             Spacer(Modifier.height(6.dp))
@@ -373,6 +374,21 @@ private fun VolumeBar() {
             if (!dragging) level = audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC).toFloat() / max
         }
     }
+    val pc by br.com.audial.playback.PcRemote.active.collectAsState()
+    val pcVolume by br.com.audial.playback.PcRemote.volume.collectAsState()
+    if (pc != null) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.AutoMirrored.Rounded.VolumeMute, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
+            ThinBar(
+                (pcVolume / 100).toFloat().coerceIn(0f, 1f),
+                onChange = { f -> br.com.audial.playback.PcRemote.setVolume(f * 100.0) },
+                onDone = {},
+                modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+            )
+            Icon(Icons.AutoMirrored.Rounded.VolumeUp, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
+        }
+        return
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.AutoMirrored.Rounded.VolumeMute, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
         ThinBar(
@@ -395,18 +411,18 @@ private fun VolumeBar() {
 @Composable
 private fun OutputPill() {
     val output by br.com.audial.playback.OutputDevices.current.collectAsState()
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val away = output.kind != br.com.audial.playback.OutputDevices.Kind.Phone
+    val pc by br.com.audial.playback.PcRemote.active.collectAsState()
+    val away = pc != null || output.kind != br.com.audial.playback.OutputDevices.Kind.Phone
     val tint = if (away) MaterialTheme.colorScheme.primaryFixedDim else Color.White.copy(alpha = 0.75f)
     Row(
         Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = if (away) 0.14f else 0f))
-            .clickable { br.com.audial.playback.OutputDevices.openSystemPicker(context) }
+            .clickable { Nav.sheet = Sheet.Devices }
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(outputIcon(output.kind), null, tint = tint, modifier = Modifier.size(20.dp))
+        Icon(if (pc != null) Icons.Rounded.Computer else outputIcon(output.kind), null, tint = tint, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
-        Text(output.name, color = tint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 180.dp))
+        Text(pc?.name ?: output.name, color = tint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 180.dp))
     }
 }
 

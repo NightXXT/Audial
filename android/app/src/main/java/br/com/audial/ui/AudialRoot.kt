@@ -1,5 +1,6 @@
 package br.com.audial.ui
 
+import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.foundation.layout.offset
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -225,14 +226,15 @@ private fun MiniPlayer(p: PlayerUi, haze: HazeState) {
             Column(Modifier.weight(1f)) {
                 Text(track.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val output by br.com.audial.playback.OutputDevices.current.collectAsState()
-                if (output.kind == br.com.audial.playback.OutputDevices.Kind.Phone) {
+                val pc by br.com.audial.playback.PcRemote.active.collectAsState()
+                if (pc == null && output.kind == br.com.audial.playback.OutputDevices.Kind.Phone) {
                     Text(track.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 } else {
                     // tocando no fone, na caixa ou no carro: mostra onde, como no Spotify
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(outputIcon(output.kind), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+                        Icon(if (pc != null) androidx.compose.material.icons.Icons.Rounded.Computer else outputIcon(output.kind), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text(output.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(pc?.name ?: output.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
