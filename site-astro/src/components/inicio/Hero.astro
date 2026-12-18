@@ -4,6 +4,7 @@
 // (só com a tela visível e sem "reduzir movimento").
 import IconeBaixar from "../../icons/baixar.svg";
 import IconePlay from "../../icons/play.svg";
+import IconeAndroid from "../../icons/android.svg";
 import Fone from "../../icons/fone.svg";
 import Caminhao from "../../icons/caminhao.svg";
 import Chat from "../../icons/chat.svg";
@@ -12,6 +13,7 @@ import type { Textos } from "./textos";
 interface Props { t: Textos }
 const { t } = Astro.props;
 const h = t.hero;
+const pt = !Astro.url.pathname.startsWith("/en");
 const frase = [...h.titulo, ...h.tituloDestaque].join(" ");
 const ICONES = { fone: Fone, caminhao: Caminhao, chat: Chat } as const;
 const publicos = t.publicos.itens as unknown as [keyof typeof ICONES, string, string, string, string][];
@@ -31,6 +33,7 @@ const publicos = t.publicos.itens as unknown as [keyof typeof ICONES, string, st
       <div class="actions enter" style="--d:5">
         <a class="btn btn-lg" href={DOWNLOAD_URL} data-baixar><IconeBaixar class="ico" aria-hidden="true" />{h.baixar}</a>
         <a class="btn btn-lg btn-ghost" href="#video"><IconePlay class="ico ico-fill" aria-hidden="true" />{h.video}</a>
+        <a class="btn btn-lg btn-ghost" href="/android"><IconeAndroid class="ico" aria-hidden="true" />{pt ? "Para Android" : "Android app"}</a>
       </div>
       <p class="fine enter" style="--d:6">{h.fine}</p>
     </div>

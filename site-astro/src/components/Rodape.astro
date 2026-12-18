@@ -9,12 +9,12 @@ const outro = alternativo(path) ?? (lang === "pt" ? "/en/" : "/");
 const pt = lang === "pt";
 const colunas: [string, [string, string, boolean?][]][] = pt
   ? [
-      ["Audial", [["/#recursos", "Recursos"], ["/novidades", "Novidades"], ["/baixar", "Baixar"]]],
+      ["Audial", [["/#recursos", "Recursos"], ["/novidades", "Novidades"], ["/baixar", "Baixar"], ["/android", "Android"]]],
       ["Projeto", [["/apoiar", "Apoiar"], [GITHUB_URL, "GitHub", true], [DISCORD_URL, "Discord", true]]],
       ["Legal", [["/privacidade", "Privacidade"], ["/termos", "Termos"]]],
     ]
   : [
-      ["Audial", [["/en/#features", "Features"], ["/en/changelog", "What's new"], ["/en/download", "Download"]]],
+      ["Audial", [["/en/#features", "Features"], ["/en/changelog", "What's new"], ["/en/download", "Download"], ["/android", "Android"]]],
       ["Project", [["/en/support", "Support"], [GITHUB_URL, "GitHub", true], [DISCORD_URL, "Discord", true]]],
       ["Legal", [["/en/privacy", "Privacy"], ["/en/terms", "Terms"]]],
     ];
