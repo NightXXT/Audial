@@ -27,3 +27,13 @@ O build de depuração instala como `br.com.audial.debug` (convive com o Audial 
     powershell -ExecutionPolicy Bypass -File publicar-android.ps1
 Pede a senha da chave (`Documents\Audial-backups\assinatura\audial-android.keystore`), gera `lancamento\Audial.apk`
 e confere a assinatura. Não publica nada. A chave e a senha nunca entram no git.
+
+## Atualização automática
+O app procura a cada 6 h a pré-release fixa `android` do GitHub (`NightXXT/Audial`). Para uma versão nova chegar:
+- suba `versionName` e `versionCode` em `app/build.gradle.kts`;
+- o nome do lançamento traz a versão (`Audial para Android 0.3.1 (beta)`);
+- o arquivo se chama exatamente `Audial.apk` (o que `publicar-android.ps1` gera).
+
+O app só instala se o SHA-256 bater com o publicado pelo GitHub, se for `br.com.audial` com `versionCode` maior e
+se a chave de assinatura for a mesma do app instalado. A instalação pede a confirmação da pessoa.
+Teste num build de depuração: `adb shell am start -n br.com.audial.debug/br.com.audial.MainActivity --es audial.fingir_versao 0.0.1`.

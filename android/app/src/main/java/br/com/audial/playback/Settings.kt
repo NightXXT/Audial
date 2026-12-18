@@ -38,6 +38,16 @@ object Settings {
         get() = prefs.getString("cores", null) ?: "cover"
         set(value) { prefs.edit().putString("cores", value).apply(); changed() }
 
+    /** Procura e baixa atualizações sozinho (a instalação ainda pede a confirmação da pessoa). */
+    var autoUpdate: Boolean
+        get() = prefs.getBoolean("atualizar_sozinho", true)
+        set(value) { prefs.edit().putBoolean("atualizar_sozinho", value).apply(); changed() }
+
+    /** Quando procurou atualização pela última vez (no máximo a cada 6 h: o GitHub limita os pedidos). */
+    var lastUpdateCheck: Long
+        get() = prefs.getLong("atualizacao_olhada", 0L)
+        set(value) { prefs.edit().putLong("atualizacao_olhada", value).apply() }
+
     /** Buscas recentes (até 8, a mais nova primeiro). */
     val recentSearches: List<String>
         get() = prefs.getString("buscas_recentes", "").orEmpty().split('\n').filter { it.isNotBlank() }

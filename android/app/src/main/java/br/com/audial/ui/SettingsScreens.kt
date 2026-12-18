@@ -1,5 +1,8 @@
 package br.com.audial.ui
 
+import kotlinx.coroutines.launch
+import androidx.compose.material3.Button
+import androidx.compose.material.icons.rounded.SystemUpdate
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -88,6 +91,7 @@ fun SettingsScreen() {
         BackBar("Configurações")
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp + LocalBottomBar.current), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SettingRow(Icons.Rounded.Headphones, "Sobre o Audial", "Versão ${BuildConfig.VERSION_NAME} para Android")
+            UpdateSettings(changes)
             SettingRow(Icons.Rounded.GraphicEq, "Som e efeitos", "Equalizador e som espacial, os mesmos do Audial do PC", { Nav.push(Screen.Sound) })
             val colors = changes.let { Settings.colorSource }
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -243,4 +247,34 @@ private fun BandSlider(value: Float, onChange: (Float) -> Unit) {
                 }
             },
     )
+}
+
+
+/** Atualizações: ligar/desligar o automático e procurar agora, com o andamento. */
+@Composable
+private fun UpdateSettings(changes: Int) {
+    val state by br.com.audial.update.Updater.state.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val auto = changes.let { Settings.autoUpdate }
+    val status = when (val s = state) {
+        br.com.audial.update.Updater.State.Checking -> "Procurando…"
+        br.com.audial.update.Updater.State.UpToDate -> "Você está na versão mais nova"
+        is br.com.audial.update.Updater.State.Downloading -> "Baixando a ${s.update.version}… ${(s.progress * 100).toInt()}%"
+        is br.com.audial.update.Updater.State.Ready -> "Versão ${s.update.version} pronta para instalar"
+        is br.com.audial.update.Updater.State.Failed -> s.message
+        else -> "Procura versões novas sozinho e avisa quando uma estiver pronta."
+    }
+    SettingRow(Icons.Rounded.SystemUpdate, "Atualizar automaticamente", status, { Settings.autoUpdate = !auto }) {
+        Switch(auto, { Settings.autoUpdate = it })
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        when (state) {
+            is br.com.audial.update.Updater.State.Ready -> Button(onClick = {
+                if (!br.com.audial.update.Updater.install(context)) Nav.message = "Libere \"instalar apps\" para o Audial e toque em Atualizar de novo"
+            }) { Text("Atualizar agora") }
+            br.com.audial.update.Updater.State.Checking, is br.com.audial.update.Updater.State.Downloading -> Unit
+            else -> TextButton(onClick = { scope.launch { br.com.audial.update.Updater.checkNow(context.applicationContext) } }) { Text("Procurar atualização") }
+        }
+    }
 }

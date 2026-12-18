@@ -1,5 +1,6 @@
 package br.com.audial.ui
 
+import androidx.compose.foundation.layout.offset
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -124,6 +125,7 @@ fun AudialRoot() {
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 8.dp)
                 .onSizeChanged { barHeight = with(density) { it.height.toDp() } + 8.dp },
         ) {
+            UpdateBar()
             MessageBar(player)
             AnimatedVisibility(player.track != null, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
                 MiniPlayer(player, haze)
@@ -152,7 +154,7 @@ private fun barGlass(): GlassStyle {
         GlassStyle.clear.then {
             shape(ContinuousRoundedCornerShape(50))
             optics { copy(blurRadius = OpticalSizeValue.Fixed(9.dp)) }
-            tint(surface.copy(alpha = 0.22f))
+            tint(surface.copy(alpha = 0.36f))
             fallbackColor(surface.copy(alpha = 0.94f))
             specularIntensity(0.45f)
             // sem as linhas brancas em cima e embaixo nem o contorno escuro dos lados
@@ -186,8 +188,17 @@ private fun GlassTabs(haze: HazeState) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
-                    Text(name, style = MaterialTheme.typography.labelSmall, color = tint)
+                    // sombra escura atrás do ícone e do texto: continuam legíveis com uma capa branca passando por trás
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(icon, null, tint = Color.Black.copy(alpha = 0.45f), modifier = Modifier.size(22.dp).offset(y = 1.dp).blur(3.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded))
+                        Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
+                    }
+                    Text(
+                        name, color = tint,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.6f), androidx.compose.ui.geometry.Offset(0f, 1.5f), 6f),
+                        ),
+                    )
                 }
             }
     }
@@ -244,6 +255,32 @@ private fun AmbientBackdrop(artworkUrl: String?) {
                 ),
             ),
         )
+    }
+}
+
+/** "Atualização pronta": aparece quando o app já baixou e conferiu uma versão nova. */
+@Composable
+private fun UpdateBar() {
+    val state by br.com.audial.update.Updater.state.collectAsState()
+    val ready = state as? br.com.audial.update.Updater.State.Ready
+    val context = androidx.compose.ui.platform.LocalContext.current
+    AnimatedVisibility(ready != null && !Nav.nowPlaying, enter = slideInVertically { it } + fadeIn(), exit = fadeOut()) {
+        val version = ready?.update?.version.orEmpty()
+        Surface(
+            shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.primaryContainer,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp),
+        ) {
+            Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Audial $version pronto", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("Toque em Atualizar para instalar", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f))
+                }
+                androidx.compose.material3.TextButton(onClick = { br.com.audial.update.Updater.dismiss() }) { Text("Depois") }
+                androidx.compose.material3.Button(onClick = {
+                    if (!br.com.audial.update.Updater.install(context)) Nav.message = "Libere \"instalar apps\" para o Audial e toque em Atualizar de novo"
+                }) { Text("Atualizar") }
+            }
+        }
     }
 }
 

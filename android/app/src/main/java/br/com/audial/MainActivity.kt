@@ -1,5 +1,7 @@
 package br.com.audial
 
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import android.Manifest
 import android.app.SearchManager
 import android.content.Intent
@@ -30,6 +32,9 @@ class MainActivity : ComponentActivity() {
         }
         setContent { AudialTheme { AudialRoot() } }
         if (savedInstanceState == null) handle(intent)
+        // depuração: "adb shell am start ... --es audial.fingir_versao 0.0.1" testa a atualização num build de teste
+        if (BuildConfig.DEBUG) intent?.getStringExtra("audial.fingir_versao")?.let { br.com.audial.update.Updater.pretendVersion = it }
+        lifecycleScope.launch { br.com.audial.update.Updater.autoCheck(applicationContext) }
     }
 
     override fun onNewIntent(intent: Intent) {
