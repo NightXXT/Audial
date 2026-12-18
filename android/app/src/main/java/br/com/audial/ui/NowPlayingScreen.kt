@@ -1,5 +1,10 @@
 package br.com.audial.ui
 
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import kotlinx.coroutines.launch
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.ui.text.withStyle
 import androidx.compose.animation.core.tween
@@ -107,7 +112,57 @@ fun NowPlayingScreen() {
         lyricsLoaded = true
     }
 
-    Box(Modifier.fillMaxSize().clickable(enabled = false) {}) {
+    // arrastar para baixo fecha: em qualquer ponto da tela, e na letra/fila quando a lista já está no topo
+    val drag = remember { androidx.compose.animation.core.Animatable(0f) }
+    val dragScope = androidx.compose.runtime.rememberCoroutineScope()
+    var height by remember { mutableStateOf(1f) }
+    fun release(velocity: Float) {
+        val close = drag.value > height * 0.22f || velocity > 1800f
+        if (close) Nav.nowPlaying = false
+        else dragScope.launch { drag.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 400f)) }
+    }
+    val pull = remember {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                // já puxado e o dedo sobe: o painel volta antes de a lista rolar
+                if (available.y < 0 && drag.value > 0f) {
+                    val used = maxOf(available.y, -drag.value)
+                    dragScope.launch { drag.snapTo(drag.value + used) }
+                    return androidx.compose.ui.geometry.Offset(0f, used)
+                }
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+            override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                // a lista chegou ao topo e o dedo continua descendo: puxa o player
+                if (available.y > 0 && source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput) {
+                    dragScope.launch { drag.snapTo(drag.value + available.y) }
+                    return androidx.compose.ui.geometry.Offset(0f, available.y)
+                }
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+            override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+                if (drag.value > 0f) { release(available.y); return available }
+                return androidx.compose.ui.unit.Velocity.Zero
+            }
+        }
+    }
+    Box(
+        Modifier.fillMaxSize()
+            .onSizeChanged { height = it.height.toFloat() }
+            .graphicsLayer {
+                translationY = drag.value
+                val k = (drag.value / height).coerceIn(0f, 1f)
+                scaleX = 1f - k * 0.08f; scaleY = 1f - k * 0.08f
+                shape = RoundedCornerShape((k * 160).dp); clip = k > 0f
+            }
+            .nestedScroll(pull)
+            .draggable(
+                state = androidx.compose.foundation.gestures.rememberDraggableState { d -> dragScope.launch { drag.snapTo((drag.value + d).coerceAtLeast(0f)) } },
+                orientation = androidx.compose.foundation.gestures.Orientation.Vertical,
+                onDragStopped = { v -> release(v) },
+            )
+            .clickable(enabled = false) {},
+    ) {
         CoverBackdrop(track.artworkUrl, dense = mode != "cover")
         Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 24.dp).padding(bottom = 16.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -297,7 +352,13 @@ private fun LyricsView(lyrics: Lyrics?, loaded: Boolean, positionMs: Long, isPla
     val current = lines.indexOfLast { it.atMs <= now }
 
     val density = androidx.compose.ui.platform.LocalDensity.current
-    LaunchedEffect(current) {
+    // mexeu na letra com o dedo: ela para de seguir a música por 4 s (dá para ler à frente, ou rolar até o topo e fechar)
+    var touchedAt by remember { mutableLongStateOf(0L) }
+    val dragged by list.interactionSource.collectIsDraggedAsState()
+    LaunchedEffect(dragged, list.isScrollInProgress) { if (dragged) touchedAt = android.os.SystemClock.uptimeMillis() }
+    val following = android.os.SystemClock.uptimeMillis() - touchedAt > 4000 && !dragged
+    LaunchedEffect(current, following) {
+        if (!following) return@LaunchedEffect
         if (current < 0) { list.animateScrollToItem(0); return@LaunchedEffect }
         val third = list.layoutInfo.viewportSize.height / 3
         list.animateScrollToItem(current + 1, -third)
