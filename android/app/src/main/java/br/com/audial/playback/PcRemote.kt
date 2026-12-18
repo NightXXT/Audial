@@ -158,11 +158,13 @@ object PcRemote {
             if (hi["t"]?.jsonPrimitive?.content != "hi") return@withContext "Isso não é um Audial"
             val nonce = Base64.decode(hi["nonce"]!!.jsonPrimitive.content, Base64.DEFAULT)
             val saved = paired(pc.name)
-            val hello = if (code != null || saved == null) {
+            if (code == null && saved == null) { s.close(); return@withContext "Este celular ainda não está pareado com esse PC" }
+            val hello = if (code != null) {
                 buildJsonObject {
                     put("t", "pair"); put("code", code.orEmpty()); put("name", Build.MODEL ?: "Celular")
                 }
             } else {
+                saved!!
                 val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(Base64.decode(saved.secret, Base64.DEFAULT), "HmacSHA256")) }
                 buildJsonObject {
                     put("t", "auth"); put("id", saved.id); put("proof", Base64.encodeToString(mac.doFinal(nonce), Base64.NO_WRAP))
@@ -177,7 +179,7 @@ object PcRemote {
                     s.close()
                     return@withContext when (answer["why"]?.jsonPrimitive?.content) {
                         "code" -> "Código errado. Confira o código em Dispositivos, no PC."
-                        "unknown" -> { prefs.edit().remove("pc:${pc.name}").apply(); "O PC não reconhece mais este celular: pareie de novo." }
+                        "unknown" -> { prefs.edit().remove("pc:${pc.name}").remove("ultimo").apply(); "O PC não reconhece mais este celular: pareie de novo." }
                         else -> "O PC recusou a conexão"
                     }
                 }
@@ -186,12 +188,49 @@ object PcRemote {
             socket = s
             writer = out
             _active.value = pc
+            // lembra: ao reabrir o app (ou se a conexão cair) ele volta sozinho para este PC
+            prefs.edit().putString("ultimo", "${pc.name}|${pc.host}|${pc.port}").apply()
             Log.write("PC: conectado a ${pc.name}")
             reader = scope.launch { readLoop(s, input) }
             null
         } catch (e: Exception) {
             Log.write("PC: ${e.javaClass.simpleName} ${e.message}")
             "Não deu para conectar ao PC. Confira se os dois estão no mesmo Wi-Fi e se o controle está ligado no PC."
+        }
+    }
+
+    /** A pessoa escolheu "Este celular": esquece o último PC (não reconecta mais sozinho). */
+    fun leave() {
+        prefs.edit().remove("ultimo").apply()
+        disconnect()
+    }
+
+    private var reconnecting: Job? = null
+
+    /**
+     * Volta para o último PC escolhido (ao abrir o app ou quando a conexão cai): tenta o endereço de antes e, se o
+     * PC mudou de IP, procura pelo nome na rede. Algumas tentativas, sem atrapalhar se a pessoa já escolheu outro.
+     */
+    fun reconnect() {
+        if (_active.value != null || reconnecting?.isActive == true) return
+        val raw = prefs.getString("ultimo", null) ?: return
+        val parts = raw.split('|').takeIf { it.size == 3 } ?: return
+        val last = Pc(parts[0], parts[1], parts[2].toIntOrNull() ?: return)
+        if (paired(last.name) == null) return
+        reconnecting = scope.launch {
+            for (attempt in 1..4) {
+                // não pareado (ou o PC esqueceu este celular): não insiste, espera a pessoa parear de novo
+                if (_active.value != null || prefs.getString("ultimo", null) == null || paired(last.name) == null) return@launch
+                if (connect(last, null) == null) { Log.write("PC: reconectado a ${last.name}"); return@launch }
+                // o IP pode ter mudado: procura pelo nome
+                discover()
+                kotlinx.coroutines.delay(2_000)
+                found.value.firstOrNull { it.name == last.name && it.host != last.host }?.let { moved ->
+                    if (connect(moved, null) == null) { Log.write("PC: reconectado a ${moved.name} (${moved.host})"); return@launch }
+                }
+                kotlinx.coroutines.delay(attempt * 3_000L)
+            }
+            Log.write("PC: não deu para voltar a ${last.name}")
         }
     }
 
@@ -216,6 +255,7 @@ object PcRemote {
         if (socket === s) {
             Log.write("PC: conexão encerrada")
             disconnect()
+            reconnect() // caiu sem a pessoa pedir: tenta voltar
         }
     }
 

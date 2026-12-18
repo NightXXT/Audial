@@ -240,7 +240,7 @@ object PlayerConnection {
     }
 
     /** Volta a tocar no celular (o PC continua com a dele; aqui fica a fila que estava antes). */
-    fun moveToPhone() = PcRemote.disconnect()
+    fun moveToPhone() = PcRemote.leave()
 
     private fun act(block: (MediaController) -> Unit) {
         scope.launch { ready()?.let(block) }
