@@ -212,7 +212,8 @@ fun PlayingBars(modifier: Modifier = Modifier, color: androidx.compose.ui.graphi
 /** Cartão quadrado de carrossel (capa e duas linhas). */
 @Composable
 fun SquareCard(title: String, subtitle: String, artwork: String?, onClick: () -> Unit, size: Dp = 148.dp) {
-    Column(Modifier.width(size).clip(RoundedCornerShape(20.dp)).clickable(onClick = onClick)) {
+    // só a capa é arredondada: arredondar o cartão todo cortava a primeira letra do artista no canto de baixo
+    Column(Modifier.width(size).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick)) {
         Cover(artwork, size, 20.dp)
         Spacer(Modifier.height(8.dp))
         Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
