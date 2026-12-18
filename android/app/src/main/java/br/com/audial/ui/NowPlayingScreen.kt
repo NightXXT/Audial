@@ -107,7 +107,8 @@ fun NowPlayingScreen() {
         lyricsLoaded = true
     }
 
-    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize().clickable(enabled = false) {}) {
+    Box(Modifier.fillMaxSize().clickable(enabled = false) {}) {
+        CoverBackdrop(track.artworkUrl, dense = mode != "cover")
         Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 24.dp).padding(bottom = 16.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { Nav.nowPlaying = false }, Modifier.padding(start = 0.dp)) { Icon(Icons.Rounded.KeyboardArrowDown, "Fechar") }
@@ -120,8 +121,8 @@ fun NowPlayingScreen() {
             Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp)) {
                 AnimatedContent(mode, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "stage") { m ->
                     when (m) {
-                        "lyrics" -> LyricsView(lyrics, lyricsLoaded, p.positionMs, p.isPlaying)
-                        "queue" -> QueueView(p)
+                        "lyrics" -> Box(Modifier.fillMaxSize().glass().padding(start = 20.dp, top = 4.dp, end = 4.dp)) { LyricsView(lyrics, lyricsLoaded, p.positionMs, p.isPlaying) }
+                        "queue" -> Box(Modifier.fillMaxSize().glass().padding(horizontal = 12.dp, vertical = 8.dp)) { QueueView(p) }
                         else -> CoverView(track, p.isPlaying || p.isLoading)
                     }
                 }
@@ -150,9 +151,9 @@ fun NowPlayingScreen() {
             Transport(p)
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                Chip("Letra", mode == "lyrics", { mode = if (mode == "lyrics") "cover" else "lyrics" }, Icons.Rounded.Lyrics)
+                GlassChip("Letra", mode == "lyrics", { mode = if (mode == "lyrics") "cover" else "lyrics" }, Icons.Rounded.Lyrics)
                 Spacer(Modifier.width(8.dp))
-                Chip("Fila", mode == "queue", { mode = if (mode == "queue") "cover" else "queue" }, Icons.AutoMirrored.Rounded.QueueMusic)
+                GlassChip("Fila", mode == "queue", { mode = if (mode == "queue") "cover" else "queue" }, Icons.AutoMirrored.Rounded.QueueMusic)
             }
             val format = StreamResolver.formatOf(track.id)
             Text(
@@ -160,6 +161,20 @@ fun NowPlayingScreen() {
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
         }
+    }
+}
+
+/** Pílula de vidro (Letra, Fila): acesa fica mais clara. */
+@Composable
+private fun GlassChip(label: String, selected: Boolean, onClick: () -> Unit, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        Modifier.glass(shape, if (selected) 2.4f else 1f).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, Modifier.size(18.dp), tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+        Spacer(Modifier.width(8.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge)
     }
 }
 

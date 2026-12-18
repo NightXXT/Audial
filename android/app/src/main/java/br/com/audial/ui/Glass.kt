@@ -1,0 +1,79 @@
+package br.com.audial.ui
+
+import android.os.Build
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+
+/**
+ * Fundo de vidro do Tocando agora: a capa enorme, desfocada e girando devagar, com um véu escuro por cima. A capa
+ * vem pequena (64 px) e é esticada, o que já a deixa macia em qualquer Android; do 12 em diante ainda passa por um
+ * desfoque de verdade. [dense] escurece mais, para a letra e a fila ficarem legíveis.
+ */
+@Composable
+fun CoverBackdrop(artworkUrl: String?, dense: Boolean, modifier: Modifier = Modifier) {
+    val surface = MaterialTheme.colorScheme.surface
+    val veil by animateFloatAsState(if (dense) 0.62f else 0.45f, tween(500), label = "veil")
+    val drift = rememberInfiniteTransition(label = "drift")
+    val turn by drift.animateFloat(0f, 360f, infiniteRepeatable(tween(90_000, easing = LinearEasing)), label = "turn")
+    val breathe by drift.animateFloat(1.45f, 1.7f, infiniteRepeatable(tween(14_000), RepeatMode.Reverse), label = "breathe")
+    val context = LocalContext.current
+    Box(modifier.fillMaxSize().background(surface)) {
+        Crossfade(artworkUrl, animationSpec = tween(900), label = "backdrop") { url ->
+            AsyncImage(
+                model = ImageRequest.Builder(context).data(url).size(64).crossfade(true).build(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+                    .graphicsLayer { rotationZ = turn; scaleX = breathe; scaleY = breathe }
+                    .then(if (Build.VERSION.SDK_INT >= 31) Modifier.blur(48.dp, BlurredEdgeTreatment.Unbounded) else Modifier),
+            )
+        }
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0f to surface.copy(alpha = veil * 0.8f),
+                    0.5f to surface.copy(alpha = veil),
+                    1f to surface.copy(alpha = minOf(1f, veil + 0.3f)),
+                ),
+            ),
+        )
+    }
+}
+
+/** Painel de vidro fosco: um branco bem leve com borda clara, sobre o fundo desfocado. */
+fun Modifier.glass(shape: Shape = RoundedCornerShape(28.dp), strength: Float = 1f): Modifier =
+    clip(shape)
+        .background(
+            Brush.verticalGradient(
+                listOf(Color.White.copy(alpha = 0.10f * strength), Color.White.copy(alpha = 0.04f * strength)),
+            ),
+        )
+        .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f * strength), Color.White.copy(alpha = 0.06f * strength))), shape)
