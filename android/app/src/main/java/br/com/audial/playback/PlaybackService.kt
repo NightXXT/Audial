@@ -25,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -37,6 +38,11 @@ class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
     private lateinit var player: ExoPlayer
     private var continueJob: Job? = null
+    private var blockedWait: Job? = null
+    private var blockedTries = 0
+    /** Músicas recusadas puladas em seguida: depois de [MAX_SKIPS], para (uma rádio inteira pode vir recusada). */
+    private var skipsInARow = 0
+
     /** Uma nova tentativa por música quando o link falha (403, link vencido). */
     private val retried = HashSet<String>()
 
@@ -49,7 +55,7 @@ class PlaybackService : MediaSessionService() {
             spec.withUri(android.net.Uri.parse(StreamResolver.resolve(id)))
         }
         player = ExoPlayer.Builder(this, Sound.renderersFactory(this))
-            .setMediaSourceFactory(DefaultMediaSourceFactory(resolving))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(resolving).setLoadErrorHandlingPolicy(noBlindRetries))
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
                 true,
@@ -72,6 +78,22 @@ class PlaybackService : MediaSessionService() {
             .build()
     }
 
+    /**
+     * O ExoPlayer tenta o mesmo carregamento de novo sozinho (com o mesmo link). Para link recusado (403/410) ou
+     * vídeo recusado isso só gasta tempo e pedidos: o erro sobe na hora e o [listener] decide (link novo, pular, esperar).
+     */
+    private companion object { const val MAX_SKIPS = 5 }
+
+    private val noBlindRetries = object : androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy() {
+        override fun getRetryDelayMsFor(info: androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo): Long {
+            val final = generateSequence<Throwable>(info.exception) { it.cause }.any {
+                it is StreamResolver.Unplayable || it is StreamResolver.Blocked ||
+                    (it is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException && it.responseCode in setOf(403, 410))
+            }
+            return if (final) C.TIME_UNSET else super.getRetryDelayMsFor(info)
+        }
+    }
+
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
     private val callback = object : MediaSession.Callback {
@@ -87,6 +109,7 @@ class PlaybackService : MediaSessionService() {
     private val listener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             retried.clear()
+            blockedWait?.cancel()
             mediaItem?.let { Library.onPlayed(MediaItems.toTrack(it)) }
             if (player.currentMediaItemIndex >= player.mediaItemCount - 1) continuePlaying()
             swapNextForSongVersion()
@@ -98,22 +121,49 @@ class PlaybackService : MediaSessionService() {
             ) continuePlaying()
         }
 
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (isPlaying) { blockedTries = 0; skipsInARow = 0 }
+        }
+
         override fun onPlayerError(error: PlaybackException) {
             val item = player.currentMediaItem ?: return
             Log.w("Audial", "ExoPlayer: ${error.errorCodeName} ${error.message}")
             StreamResolver.forget(item.mediaId)
+            val causes = generateSequence<Throwable>(error) { it.cause }.toList()
+            if (causes.any { it is StreamResolver.Blocked }) return waitForYouTube()
+            val unplayable = causes.any { it is StreamResolver.Unplayable }
             // o link pode ter vencido ou a conexão ficou presa: uma tentativa com link e conexão novos
-            if (retried.add(item.mediaId)) {
+            // (vídeo recusado de vez pula direto: o resolvedor já tentou com identidade nova)
+            if (!unplayable && retried.add(item.mediaId)) {
                 Http.renewYouTube(Http.youtube)
                 val at = player.currentPosition
                 player.prepare()
                 player.seekTo(at)
                 player.play()
+            } else if (unplayable && ++skipsInARow > MAX_SKIPS) {
+                Log.w("Audial", "$MAX_SKIPS músicas recusadas seguidas: parei")
+                skipsInARow = 0
             } else if (player.hasNextMediaItem()) {
                 player.seekToNextMediaItem()
                 player.prepare()
                 player.play()
             }
+        }
+    }
+
+    /**
+     * O YouTube está recusando tudo: fica nesta música e tenta de novo com espera crescente (15 s, 30 s, 1 min, 2 min),
+     * em vez de pular a fila inteira. Se continuar recusando, para e deixa o erro na tela.
+     */
+    private fun waitForYouTube() {
+        if (blockedWait?.isActive == true) return
+        if (blockedTries >= 4) { blockedTries = 0; Log.w("Audial", "YouTube segue recusando: parei"); return }
+        val wait = 15_000L shl blockedTries++
+        Log.w("Audial", "YouTube recusando tudo: nova tentativa em ${wait / 1000} s")
+        blockedWait = scope.launch {
+            kotlinx.coroutines.delay(wait)
+            player.prepare()
+            player.play()
         }
     }
 
@@ -128,6 +178,7 @@ class PlaybackService : MediaSessionService() {
                 .filter { it.id !in inQueue }.take(20)
             if (radio.isNotEmpty() && player.currentMediaItem?.mediaId == last.mediaId) {
                 player.addMediaItems(radio.map { MediaItems.fromTrack(it, suggested = true) })
+                swapNextForSongVersion()
             }
         }
     }
@@ -146,7 +197,14 @@ class PlaybackService : MediaSessionService() {
             if (index < player.mediaItemCount && player.getMediaItemAt(index).mediaId == next.mediaId) {
                 player.replaceMediaItem(index, MediaItems.fromTrack(song.copy(album = song.album ?: track.album), MediaItems.isSuggested(next)))
             }
-        }
+        }.invokeOnCompletion { prefetchNext(index) }
+    }
+
+    /** Busca já o link da próxima, para a troca de faixa ser instantânea (uma só, sem insistir). */
+    private fun prefetchNext(index: Int) {
+        if (index >= player.mediaItemCount || StreamResolver.looksBlocked) return
+        val id = player.getMediaItemAt(index).mediaId
+        scope.launch(Dispatchers.IO) { runCatching { StreamResolver.resolve(id) } }
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {

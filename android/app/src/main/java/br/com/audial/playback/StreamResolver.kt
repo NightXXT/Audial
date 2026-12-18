@@ -25,6 +25,62 @@ object StreamResolver {
 
     private val cache = ConcurrentHashMap<String, Entry>()
 
+    /** O YouTube recusou este vídeo de vez ("not available"): tentar de novo não adianta, pula. */
+    class Unplayable(videoId: String, cause: Throwable) : IOException("Vídeo indisponível: $videoId", cause)
+
+    /**
+     * Vídeos diferentes recusados em seguida, sem nenhum tocar no meio: não é a música, é o YouTube recusando tudo
+     * (por um tempo). Pular não adianta (esvaziaria a fila): espera e tenta a mesma de novo.
+     */
+    class Blocked(cause: Throwable) : IOException("O YouTube está recusando os vídeos agora", cause)
+
+    /** Vídeos que o YouTube recusou (por 30 min): ao chegar a vez deles, pula na hora, sem ir à rede. */
+    private val refusedAt = ConcurrentHashMap<String, Long>()
+    private const val REFUSED_FOR_MS = 30 * 60 * 1000L
+
+    /** A última música que achou link: serve de prova para saber se a recusa é da música ou geral. */
+    @Volatile
+    private var lastGoodId: String? = null
+    @Volatile
+    private var blockedUntil = 0L
+    @Volatile
+    private var probedAt = 0L
+
+    /** Há pouco a prova mostrou o YouTube recusando tudo: não adianta buscar a próxima. */
+    val looksBlocked: Boolean get() = System.currentTimeMillis() < blockedUntil
+
+    /**
+     * Uma recusa só é da música se uma que tocou há pouco ainda acha link. Trilhas inteiras (uma rádio de filme, por
+     * exemplo) podem vir recusadas em sequência, então várias recusas seguidas não bastam para dizer "é geral".
+     */
+    private fun refused(videoId: String, e: Throwable): IOException {
+        val now = System.currentTimeMillis()
+        val probe = lastGoodId
+        val general = when {
+            now < blockedUntil -> true
+            probe == null || probe == videoId -> false
+            now - probedAt < 60_000L -> false // provou há menos de 1 min que o YouTube responde
+            else -> {
+                probedAt = now
+                val ok = runCatching { StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$probe") }.isSuccess
+                Log.i(TAG, "Prova com $probe: ${if (ok) "o YouTube responde, a recusa é só de $videoId" else "recusa geral"}")
+                !ok
+            }
+        }
+        if (general) {
+            blockedUntil = now + 60_000L
+            return Blocked(e)
+        }
+        refusedAt[videoId] = now
+        return Unplayable(videoId, e)
+    }
+
+    /** Fora do ar por um tempo, a identidade de visitante vence e o primeiro link volta 403: renova antes. */
+    private const val STALE_AFTER_MS = 20 * 60 * 1000L
+
+    @Volatile
+    private var lastResolveAt = 0L
+
     @Volatile
     var dataSaver: Boolean = false
 
@@ -43,6 +99,14 @@ object StreamResolver {
     fun resolve(videoId: String): String {
         val k = key(videoId)
         cache[k]?.let { if (System.currentTimeMillis() - it.at < KEEP_FOR_MS) return it.url }
+        val now = System.currentTimeMillis()
+        refusedAt[videoId]?.let { if (now - it < REFUSED_FOR_MS) throw Unplayable(videoId, IOException("recusado há pouco")) }
+        if (lastResolveAt != 0L && now - lastResolveAt > STALE_AFTER_MS) {
+            Log.i(TAG, "Muito tempo parado: conexão e identidade novas com o YouTube")
+            Http.renewYouTube(Http.youtube)
+            runCatching { YoutubeParsingHelper.resetClientVersion() }
+        }
+        lastResolveAt = now
         val info = infoWithRetry(videoId)
         val audio = info.audioStreams.filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
         val opus = audio.filter { it.format == MediaFormat.WEBMA_OPUS }
@@ -56,6 +120,8 @@ object StreamResolver {
         val format = "$codec · ${bitrate(pick) / 1000} kbps"
         Log.i(TAG, "Stream de $videoId: $format (opus ${opus.size}, aac ${aac.size}${if (light) ", economia" else ""})")
         cache[k] = Entry(pick.content, format, System.currentTimeMillis())
+        lastGoodId = videoId
+        blockedUntil = 0L
         return pick.content
     }
 
@@ -73,6 +139,8 @@ object StreamResolver {
             try {
                 return StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$videoId")
             } catch (e: Exception) {
+                // "not available" de um vídeo só: uma tentativa com identidade nova basta para saber se é dele
+                if (e is ContentNotAvailableException && attempt >= 2) throw refused(videoId, e)
                 val retryable = e is ContentNotAvailableException || e is IOException || e is ParsingException
                 if (attempt >= 3 || !retryable) throw e
                 Log.w(TAG, "Stream de $videoId, tentativa $attempt: ${e.javaClass.simpleName}: ${e.message} (conexão nova com o YouTube)")

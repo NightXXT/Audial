@@ -86,7 +86,7 @@ object PlayerConnection {
     private fun refresh() {
         val c = controller ?: return
         val queue = (0 until c.mediaItemCount).map { c.getMediaItemAt(it).let { item -> QueueEntry(MediaItems.toTrack(item), MediaItems.isSuggested(item)) } }
-        val error = c.playerError?.let { "Não deu para tocar esta música. Confira a internet." }
+        val error = c.playerError?.let { "Não deu para tocar: o YouTube recusou ou a internet caiu." }
         _state.value = PlayerUi(
             track = c.currentMediaItem?.let(MediaItems::toTrack),
             isPlaying = c.isPlaying,
