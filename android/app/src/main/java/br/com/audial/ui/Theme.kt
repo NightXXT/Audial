@@ -100,7 +100,41 @@ fun AudialTheme(content: @Composable () -> Unit) {
         source == "wallpaper" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> dynamicDarkColorScheme(context)
         else -> AudialScheme
     }
-    MaterialExpressiveTheme(colorScheme = animated(target), motionScheme = MotionScheme.expressive(), content = content)
+    val black = when (changes.let { Settings.blackBackground }) {
+        "on" -> true
+        "off" -> false
+        else -> remember { Panel.looksOled(context) }
+    }
+    MaterialExpressiveTheme(colorScheme = animated(if (black) target.onBlack() else target), motionScheme = MotionScheme.expressive(), content = content)
+}
+
+/**
+ * Fundo preto puro, para telas OLED/AMOLED: o pixel preto fica apagado (preto de verdade e menos bateria). Os cartões
+ * continuam um pouco acima do preto, com a cor do tema, para não sumirem.
+ */
+private fun ColorScheme.onBlack(): ColorScheme {
+    fun dim(c: Color, k: Float) = androidx.compose.ui.graphics.lerp(c, Color.Black, k)
+    return copy(
+        background = Color.Black, surface = Color.Black, surfaceContainerLowest = Color.Black,
+        surfaceContainerLow = dim(surfaceContainerLow, 0.6f), surfaceContainer = dim(surfaceContainer, 0.45f),
+        surfaceContainerHigh = dim(surfaceContainerHigh, 0.35f), surfaceContainerHighest = dim(surfaceContainerHighest, 0.3f),
+    )
+}
+
+/**
+ * O Android não diz se a tela é OLED ou LCD. Quase toda OLED de celular (intermediários e topo de linha) aceita HDR
+ * ou cor ampla; as LCD/IPS dos aparelhos de entrada quase nunca. É uma estimativa: as Configurações deixam escolher.
+ */
+object Panel {
+    fun looksOled(context: android.content.Context): Boolean = runCatching {
+        val wide = context.resources.configuration.isScreenWideColorGamut
+        val display = if (Build.VERSION.SDK_INT >= 30) context.display else
+            @Suppress("DEPRECATION") (context.getSystemService(android.content.Context.WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay
+        @Suppress("DEPRECATION")
+        val hdr = if (Build.VERSION.SDK_INT >= 34) display?.mode?.supportedHdrTypes?.isNotEmpty() == true
+        else display?.hdrCapabilities?.supportedHdrTypes?.isNotEmpty() == true
+        wide || hdr
+    }.getOrDefault(false)
 }
 
 /** Cada cor do esquema desliza até a nova em 0,8 s (trocar de música não pisca a tela). */

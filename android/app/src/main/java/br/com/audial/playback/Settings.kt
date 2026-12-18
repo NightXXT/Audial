@@ -48,6 +48,11 @@ object Settings {
         get() = prefs.getLong("atualizacao_olhada", 0L)
         set(value) { prefs.edit().putLong("atualizacao_olhada", value).apply() }
 
+    /** Fundo preto puro: "auto" (liga em tela que parece OLED/AMOLED), "on" ou "off". */
+    var blackBackground: String
+        get() = prefs.getString("preto_puro", null) ?: "auto"
+        set(value) { prefs.edit().putString("preto_puro", value).apply(); changed() }
+
     /** Buscas recentes (até 8, a mais nova primeiro). */
     val recentSearches: List<String>
         get() = prefs.getString("buscas_recentes", "").orEmpty().split('\n').filter { it.isNotBlank() }

@@ -1,5 +1,6 @@
 package br.com.audial.ui
 
+import androidx.compose.material.icons.rounded.Contrast
 import kotlinx.coroutines.launch
 import androidx.compose.material3.Button
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -119,6 +120,7 @@ fun SettingsScreen() {
                     }
                 }
             }
+            BlackBackgroundSetting(changes)
             val cont = changes.let { Settings.continuePlaying }
             SettingRow(Icons.Rounded.Radio, "Continuar tocando", "Quando a fila acaba, entram músicas parecidas.", { Settings.continuePlaying = !cont }) {
                 Switch(cont, { Settings.continuePlaying = it })
@@ -275,6 +277,43 @@ private fun UpdateSettings(changes: Int) {
             }) { Text("Atualizar agora") }
             br.com.audial.update.Updater.State.Checking, is br.com.audial.update.Updater.State.Downloading -> Unit
             else -> TextButton(onClick = { scope.launch { br.com.audial.update.Updater.checkNow(context.applicationContext) } }) { Text("Procurar atualização") }
+        }
+    }
+}
+
+
+/** Fundo preto puro: automático (pela tela), sempre ou nunca. */
+@Composable
+private fun BlackBackgroundSetting(changes: Int) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val mode = changes.let { Settings.blackBackground }
+    val oled = remember { Panel.looksOled(context) }
+    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(44.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Contrast, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+                Spacer(Modifier.width(16.dp))
+                Column {
+                    Text("Fundo preto puro", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Em tela AMOLED o preto apaga o pixel: fica mais bonito e gasta menos bateria.",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            listOf(
+                "auto" to "Automático (${if (oled) "esta tela parece AMOLED: ligado" else "esta tela parece LCD: desligado"})",
+                "on" to "Sempre",
+                "off" to "Nunca",
+            ).forEach { (id, name) ->
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { Settings.blackBackground = id }, verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(mode == id, { Settings.blackBackground = id })
+                    Text(name, style = MaterialTheme.typography.bodyLarge)
+                }
+            }
         }
     }
 }
