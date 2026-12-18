@@ -1,5 +1,6 @@
 package br.com.audial.ui
 
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.animation.core.RepeatMode
@@ -114,6 +115,28 @@ fun Glow(modifier: Modifier = Modifier) {
         modifier.background(
             Brush.radialGradient(listOf(c.primary.copy(alpha = 0.28f), c.tertiary.copy(alpha = 0.10f), Color.Transparent)),
         ),
+    )
+}
+
+/**
+ * Brilho de cartão largo: sai do canto de cima à esquerda e se espalha pelo cartão inteiro (um gradiente redondo
+ * centralizado, num cartão baixo, virava uma bolinha no meio).
+ */
+@Composable
+fun CornerGlow(modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    val a = c.primary.copy(alpha = 0.20f)
+    val b = c.tertiary.copy(alpha = 0.07f)
+    Box(
+        modifier.drawBehind {
+            drawRect(
+                Brush.radialGradient(
+                    listOf(a, b, Color.Transparent),
+                    center = androidx.compose.ui.geometry.Offset(0f, 0f),
+                    radius = maxOf(size.width, size.height) * 0.9f,
+                ),
+            )
+        },
     )
 }
 

@@ -186,7 +186,7 @@ fun GlowCard(raised: Boolean = false, onClick: () -> Unit, content: @Composable 
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(28.dp)).clickable(onClick = onClick),
     ) {
         Box {
-            Glow(Modifier.matchParentSize())
+            CornerGlow(Modifier.matchParentSize())
             content()
         }
     }

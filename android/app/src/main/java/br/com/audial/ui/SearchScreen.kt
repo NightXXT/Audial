@@ -304,7 +304,7 @@ private fun BestCard(best: PlaylistSummary) {
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).clickable { Nav.push(Screen.Playlist(best)) },
     ) {
         Box {
-            Glow(Modifier.matchParentSize())
+            CornerGlow(Modifier.matchParentSize())
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Cover(best.artworkUrl, 72.dp, 14.dp)
                 Spacer(Modifier.width(12.dp))
