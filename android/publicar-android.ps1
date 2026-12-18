@@ -1,4 +1,4 @@
-# Gera o APK de lançamento do Audial para Android (Kotlin), assinado com a chave do Audial.
+﻿# Gera o APK de lançamento do Audial para Android (Kotlin), assinado com a chave do Audial.
 #   powershell -ExecutionPolicy Bypass -File publicar-android.ps1
 # Saída: a pasta "lancamento" aqui ao lado, com Audial.apk e log.txt. A senha da chave é perguntada aqui e só vive
 # durante o build; nada é publicado por este script.
@@ -33,7 +33,9 @@ Start-Transcript -Path (Join-Path $out 'log.txt') -Force | Out-Null
 
 try {
 	# confere a senha antes do build e pega a impressão digital da chave (o APK tem que sair com ela)
-	$listing = & $keytool -list -v -keystore $keyStore -alias audial -storepass:env AUDIAL_KEY_PASS 2>&1
+	# em inglês: a tradução em português do keytool quebra ao imprimir o certificado (MissingFormatArgumentException)
+	# e devolve erro mesmo com a senha certa
+	$listing = & $keytool -J-Duser.language=en -J-Duser.country=US -list -v -keystore $keyStore -alias audial -storepass:env AUDIAL_KEY_PASS 2>&1
 	if ($LASTEXITCODE -ne 0) { throw 'Senha errada (ou a chave não tem o alias "audial"). Nada foi gerado.' }
 	$keyPrint = ("$($listing | Select-String 'SHA256:' | Select-Object -First 1)" -replace '.*SHA256:\s*', '' -replace ':', '').Trim().ToLower()
 	Write-Host "Chave do Audial: SHA-256 $keyPrint"
