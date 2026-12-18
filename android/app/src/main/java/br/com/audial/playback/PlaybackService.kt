@@ -111,13 +111,13 @@ class PlaybackService : MediaSessionService() {
             retried.clear()
             blockedWait?.cancel()
             mediaItem?.let { Library.onPlayed(MediaItems.toTrack(it)) }
-            if (player.currentMediaItemIndex >= player.mediaItemCount - 1) continuePlaying()
+            if (player.currentMediaItemIndex >= player.mediaItemCount - 3) continuePlaying()
             swapNextForSongVersion()
         }
 
         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
             if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED && player.mediaItemCount > 0 &&
-                player.currentMediaItemIndex >= player.mediaItemCount - 1
+                player.currentMediaItemIndex >= player.mediaItemCount - 3
             ) continuePlaying()
         }
 
@@ -172,13 +172,14 @@ class PlaybackService : MediaSessionService() {
 
     /**
      * "Continuar tocando": quando começa a última da fila, entram as próximas no jeito do YouTube (pedrada atrás da
-     * outra, no mesmo estilo), uma a uma, até 5 por vez; marcadas como sugeridas. Se o autoplay não achar nada, a
+     * outra, no mesmo estilo), uma a uma, 8 por vez, quando faltam 3; marcadas como sugeridas. Se o autoplay não achar nada, a
      * rádio do YouTube Music.
      */
     private fun continuePlaying() {
         if (!Settings.continuePlaying || continueJob?.isActive == true) return
-        val last = player.currentMediaItem ?: return
-        if (player.repeatMode != Player.REPEAT_MODE_OFF) return
+        if (player.mediaItemCount == 0 || player.repeatMode != Player.REPEAT_MODE_OFF) return
+        // continua do fim da fila (faltando 3, a fila ganha mais 8: sempre tem o que vem a seguir)
+        val last = player.getMediaItemAt(player.mediaItemCount - 1)
         continueJob = scope.launch {
             val seed = MediaItems.toTrack(last)
             // a última da fila foi escolhida pela pessoa: o estilo recomeça dela
@@ -187,18 +188,18 @@ class PlaybackService : MediaSessionService() {
                 Library.history.value.take(30).map { it.id }).toMutableSet()
             var current = seed
             var added = 0
-            while (added < 5 && player.currentMediaItem != null) {
+            while (added < 8 && player.currentMediaItem != null) {
                 val next = kotlinx.coroutines.withTimeoutOrNull(12_000) { auto.next(current, skip) } ?: break
                 skip += next.id
                 player.addMediaItem(MediaItems.fromTrack(next, suggested = true))
-                if (added == 0) swapNextForSongVersion()
+                if (player.currentMediaItemIndex + 1 == player.mediaItemCount - 1) swapNextForSongVersion()
                 current = next
                 added++
             }
             Log.i("Audial", "Continuar tocando: $added no jeito do YouTube depois de ${seed.title}")
             if (added == 0) {
                 val radio = runCatching { YouTubeMusic.radio(seed.id) }.getOrDefault(emptyList()).filter { it.id !in skip }.take(20)
-                if (radio.isNotEmpty() && player.currentMediaItem?.mediaId == seed.id) {
+                if (radio.isNotEmpty() && player.mediaItemCount > 0 && player.getMediaItemAt(player.mediaItemCount - 1).mediaId == seed.id) {
                     player.addMediaItems(radio.map { MediaItems.fromTrack(it, suggested = true) })
                     swapNextForSongVersion()
                 }
