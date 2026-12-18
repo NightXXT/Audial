@@ -28,7 +28,7 @@ object MediaItems {
             .setTitle(track.title)
             .setArtist(track.artist)
             .setAlbumTitle(track.album)
-            .setArtworkUri(track.artworkUrl?.let(Uri::parse))
+            .setArtworkUri(track.artworkUrl?.let { Uri.parse(br.com.audial.ui.sizedArtwork(it, 544)) })
             .setDurationMs(track.durationSec?.let { it * 1000L })
             .setIsPlayable(true)
             .setIsBrowsable(false)

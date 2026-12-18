@@ -1,5 +1,6 @@
 package br.com.audial.ui
 
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -58,8 +59,34 @@ fun Cover(url: String?, size: Dp?, radius: Dp, modifier: Modifier = Modifier) {
     Box(base, contentAlignment = Alignment.Center) {
         Icon(Icons.Rounded.MusicNote, null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
         if (url != null) {
-            AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            // a capa no tamanho em que aparece (a busca manda 60-120 px); enquanto a grande chega, a pequena já em cache
+            val px = with(androidx.compose.ui.platform.LocalDensity.current) { (size ?: 360.dp).roundToPx() }
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val request = remember(url, px) {
+                val sized = sizedArtwork(url, px)
+                coil3.request.ImageRequest.Builder(context).data(sized)
+                    .placeholderMemoryCacheKey(if (sized != url) url else null)
+                    .build()
+            }
+            AsyncImage(model = request, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
+    }
+}
+
+/**
+ * A mesma capa em outro tamanho: as do YouTube Music (googleusercontent) aceitam qualquer tamanho no fim do
+ * endereço; as de vídeo (i.ytimg) têm tamanhos fixos. Arredonda para poucos tamanhos, para o cache aproveitar.
+ */
+fun sizedArtwork(url: String, px: Int): String {
+    val want = listOf(120, 226, 544, 1200).firstOrNull { it >= px } ?: 1200
+    return when {
+        url.contains(".googleusercontent.com/") && Regex("=w\\d+-h\\d+").containsMatchIn(url) ->
+            url.replace(Regex("=w\\d+-h\\d+"), "=w$want-h$want")
+        url.contains(".googleusercontent.com/") && Regex("=s\\d+").containsMatchIn(url) ->
+            url.replace(Regex("=s\\d+"), "=s$want")
+        url.contains("i.ytimg.com/vi/") && want > 226 ->
+            url.replace(Regex("/(default|mqdefault|hqdefault|sddefault)\\.jpg"), "/hqdefault.jpg")
+        else -> url
     }
 }
 
