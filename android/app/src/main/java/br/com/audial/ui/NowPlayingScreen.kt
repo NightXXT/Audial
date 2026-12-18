@@ -1,5 +1,17 @@
 package br.com.audial.ui
 
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.blur
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.FastRewind
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.automirrored.rounded.VolumeMute
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import kotlinx.coroutines.launch
 import androidx.compose.ui.layout.onSizeChanged
@@ -163,158 +175,223 @@ fun NowPlayingScreen() {
             )
             .clickable(enabled = false) {},
     ) {
-        CoverBackdrop(track.artworkUrl, dense = mode != "cover")
-        Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 24.dp).padding(bottom = 16.dp)) {
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { Nav.nowPlaying = false }, Modifier.padding(start = 0.dp)) { Icon(Icons.Rounded.KeyboardArrowDown, "Fechar") }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("TOCANDO DA FILA", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(p.source?.replaceFirstChar { it.uppercase() } ?: "Sua fila", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                IconButton(onClick = { Nav.sheet = Sheet.TrackMenu(track) }) { Icon(Icons.Rounded.MoreVert, "Mais opções") }
+        CoverBackdrop(track.artworkUrl, dense = mode != "cover", vivid = true)
+        val isLiked = liked.any { it.id == track.id }
+        val compact = mode != "cover"
+        Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 28.dp).padding(bottom = 12.dp)) {
+            // a "alça" no topo, como no Apple Music: tocar ou arrastar fecha
+            Box(Modifier.fillMaxWidth().height(28.dp).clickable(interactionSource = null, indication = null) { Nav.nowPlaying = false }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(40.dp, 5.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.45f)))
             }
-            Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp)) {
-                AnimatedContent(mode, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "stage") { m ->
-                    when (m) {
-                        "lyrics" -> Box(Modifier.fillMaxSize().glass().padding(start = 20.dp, top = 4.dp, end = 4.dp)) { LyricsView(lyrics, lyricsLoaded, p.positionMs, p.isPlaying) }
-                        "queue" -> Box(Modifier.fillMaxSize().glass().padding(horizontal = 12.dp, vertical = 8.dp)) { QueueView(p) }
-                        else -> CoverView(track, p.isPlaying || p.isLoading)
+            androidx.compose.animation.SharedTransitionLayout(Modifier.weight(1f).fillMaxWidth()) {
+                AnimatedContent(
+                    compact,
+                    transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(200)) },
+                    label = "stage",
+                ) { small ->
+                    val shared = Modifier.sharedElement(rememberSharedContentState("cover"), this@AnimatedContent)
+                    if (!small) {
+                        Column(Modifier.fillMaxSize()) {
+                            BigCover(track, p.isPlaying || p.isLoading, shared, Modifier.weight(1f))
+                            TitleRow(track, isLiked, big = true)
+                        }
+                    } else {
+                        Column(Modifier.fillMaxSize()) {
+                            Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Cover(track.artworkUrl, 64.dp, 10.dp, shared.shadow(12.dp, RoundedCornerShape(10.dp)))
+                                Spacer(Modifier.width(14.dp))
+                                Box(Modifier.weight(1f)) { TitleRow(track, isLiked, big = false) }
+                            }
+                            AnimatedContent(mode, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "panel", modifier = Modifier.weight(1f)) { m ->
+                                if (m == "queue") QueueView(p) else LyricsView(lyrics, lyricsLoaded, p.positionMs, p.isPlaying)
+                            }
+                        }
                     }
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(track.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        track.artist, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.clickable { Nav.searchFor(track.artist.split(',').first().trim()) },
-                    )
-                }
-                val isLiked = liked.any { it.id == track.id }
-                val heart by animateFloatAsState(if (isLiked) 1f else 0.9f, spring(dampingRatio = 0.35f), label = "heart")
-                IconButton(onClick = { Library.toggleLike(track) }) {
-                    Icon(
-                        if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (isLiked) "Tirar das curtidas" else "Curtir",
-                        tint = if (isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.graphicsLayer { scaleX = heart * 1.1f; scaleY = heart * 1.1f },
-                    )
-                }
+            Spacer(Modifier.height(14.dp))
+            ThinSeekBar(p, StreamResolver.formatOf(track.id))
+            Spacer(Modifier.height(6.dp))
+            PlainTransport(p)
+            Spacer(Modifier.height(6.dp))
+            VolumeBar()
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                RoundToggle(Icons.Rounded.Lyrics, "Letra", mode == "lyrics") { mode = if (mode == "lyrics") "cover" else "lyrics" }
+                Spacer(Modifier.weight(1f))
+                RoundToggle(Icons.AutoMirrored.Rounded.QueueMusic, "Fila", mode == "queue") { mode = if (mode == "queue") "cover" else "queue" }
             }
-            Spacer(Modifier.height(16.dp))
-            SeekBar(p)
-            Spacer(Modifier.height(12.dp))
-            Transport(p)
-            Spacer(Modifier.height(16.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                GlassChip("Letra", mode == "lyrics", { mode = if (mode == "lyrics") "cover" else "lyrics" }, Icons.Rounded.Lyrics)
-                Spacer(Modifier.width(8.dp))
-                GlassChip("Fila", mode == "queue", { mode = if (mode == "queue") "cover" else "queue" }, Icons.AutoMirrored.Rounded.QueueMusic)
-            }
-            val format = StreamResolver.formatOf(track.id)
+        }
+    }
+}
+
+/** Capa grande com sombra; pausada, encolhe um pouco (como no Apple Music). */
+@Composable
+private fun BigCover(track: Track, playing: Boolean, shared: Modifier, modifier: Modifier) {
+    val scale by animateFloatAsState(if (playing) 1f else 0.82f, spring(dampingRatio = 0.6f, stiffness = 180f), label = "cover")
+    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val side = minOf(maxWidth, maxHeight - 16.dp, 420.dp)
+        Cover(
+            track.artworkUrl, side, 14.dp,
+            shared.graphicsLayer { scaleX = scale; scaleY = scale }
+                .shadow((28 * scale).dp, RoundedCornerShape(14.dp), ambientColor = Color.Black, spotColor = Color.Black),
+        )
+    }
+}
+
+/** Título e artista à esquerda; curtir e "…" em botões redondos de vidro. */
+@Composable
+private fun TitleRow(track: Track, isLiked: Boolean, big: Boolean) {
+    Row(Modifier.fillMaxWidth().padding(top = if (big) 20.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
             Text(
-                format?.replace(" · ", " ") ?: " ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                track.title, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                fontSize = if (big) 22.sp else 17.sp, modifier = Modifier.basicMarquee(),
+            )
+            Text(
+                track.artist, color = Color.White.copy(alpha = 0.62f), fontSize = if (big) 20.sp else 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.clickable(interactionSource = null, indication = null) { Nav.searchFor(track.artist.split(',').first().trim()) },
             )
         }
-    }
-}
-
-/** Pílula de vidro (Letra, Fila): acesa fica mais clara. */
-@Composable
-private fun GlassChip(label: String, selected: Boolean, onClick: () -> Unit, icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    val shape = RoundedCornerShape(18.dp)
-    Row(
-        Modifier.glass(shape, if (selected) 2.4f else 1f).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, Modifier.size(18.dp), tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-        Spacer(Modifier.width(8.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge)
-    }
-}
-
-@Composable
-private fun CoverView(track: Track, playing: Boolean) {
-    val scale by animateFloatAsState(if (playing) 1f else 0.86f, spring(dampingRatio = 0.5f, stiffness = 200f), label = "cover")
-    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        val side = minOf(maxWidth, maxHeight, 360.dp)
-        Glow(Modifier.size(side + 96.dp))
-        AnimatedContent(track.artworkUrl, transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.8f)) togetherWith fadeOut() }, label = "art") { url ->
-            Cover(url, side, 32.dp, Modifier.graphicsLayer { scaleX = scale; scaleY = scale })
+        val heart by animateFloatAsState(if (isLiked) 1.1f else 1f, spring(dampingRatio = 0.35f), label = "heart")
+        GlassCircle(onClick = { Library.toggleLike(track) }) {
+            Icon(
+                if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (isLiked) "Tirar das curtidas" else "Curtir",
+                tint = Color.White, modifier = Modifier.size(20.dp).graphicsLayer { scaleX = heart; scaleY = heart },
+            )
         }
+        Spacer(Modifier.width(10.dp))
+        GlassCircle(onClick = { Nav.sheet = Sheet.TrackMenu(track) }) { Icon(Icons.Rounded.MoreHoriz, "Mais opções", tint = Color.White, modifier = Modifier.size(22.dp)) }
     }
 }
 
-/** Progresso ondulado (Material 3 Expressive): tocar ou arrastar muda a posição. */
 @Composable
-private fun SeekBar(p: PlayerUi) {
+private fun GlassCircle(onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        Modifier.size(36.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+/**
+ * Barra fina do Apple Music: branca sobre branco translúcido, engrossa enquanto o dedo arrasta. Embaixo, os
+ * tempos e, no meio, o formato do áudio (onde o Apple Music mostra "Lossless").
+ */
+@Composable
+private fun ThinSeekBar(p: PlayerUi, format: String?) {
     var drag by remember { mutableStateOf<Float?>(null) }
-    var width by remember { mutableStateOf(1f) }
     val fraction = drag ?: if (p.durationMs > 0) (p.positionMs.toFloat() / p.durationMs).coerceIn(0f, 1f) else 0f
     Column {
-        Box(
-            Modifier.fillMaxWidth().height(32.dp)
-                .pointerInput(p.durationMs) {
-                    width = size.width.toFloat()
-                    detectTapGestures { o -> PlayerConnection.seekTo(((o.x / size.width).coerceIn(0f, 1f) * p.durationMs).toLong()) }
-                }
-                .pointerInput(p.durationMs) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { o -> drag = (o.x / size.width).coerceIn(0f, 1f) },
-                        onDragEnd = { drag?.let { PlayerConnection.seekTo((it * p.durationMs).toLong()) }; drag = null },
-                        onDragCancel = { drag = null },
-                        onHorizontalDrag = { change, _ -> drag = (change.position.x / size.width).coerceIn(0f, 1f) },
-                    )
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            LinearWavyProgressIndicator(
-                progress = { fraction },
-                modifier = Modifier.fillMaxWidth(),
-                amplitude = { if (p.isPlaying) 1f else 0f },
-            )
-        }
-        Row(Modifier.fillMaxWidth()) {
-            Text(formatTime((fraction * p.durationMs).toLong()), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ThinBar(fraction, onChange = { drag = it }, onDone = { drag?.let { f -> PlayerConnection.seekTo((f * p.durationMs).toLong()) }; drag = null })
+        Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(formatTime((fraction * p.durationMs).toLong()), fontSize = 12.sp, color = Color.White.copy(alpha = 0.55f), fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
-            Text(formatTime(p.durationMs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (format != null) {
+                Text(
+                    format.replace(" · ", " "), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.7f),
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 7.dp, vertical = 2.dp),
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            val left = (p.durationMs - (fraction * p.durationMs).toLong()).coerceAtLeast(0)
+            Text("-" + formatTime(left), fontSize = 12.sp, color = Color.White.copy(alpha = 0.55f), fontWeight = FontWeight.SemiBold)
         }
     }
 }
 
-/** Aleatório, anterior, tocar/pausar (o maior; muda de forma), próxima, repetir. */
+/** Trilho fino que dá para tocar e arrastar (seek e volume). */
 @Composable
-private fun Transport(p: PlayerUi) {
+private fun ThinBar(fraction: Float, onChange: (Float) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier) {
+    var active by remember { mutableStateOf(false) }
+    val thick by animateDpAsState(if (active) 12.dp else 7.dp, spring(stiffness = 600f), label = "thick")
+    val glow by animateFloatAsState(if (active) 1f else 0.8f, label = "glow")
+    Box(
+        modifier.fillMaxWidth().height(28.dp)
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = { o -> active = true; onChange((o.x / size.width).coerceIn(0f, 1f)); tryAwaitRelease(); active = false; onDone() },
+                )
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { o -> active = true; onChange((o.x / size.width).coerceIn(0f, 1f)) },
+                    onDragEnd = { active = false; onDone() },
+                    onDragCancel = { active = false; onDone() },
+                    onHorizontalDrag = { change, _ -> onChange((change.position.x / size.width).coerceIn(0f, 1f)) },
+                )
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(Modifier.fillMaxWidth().height(thick).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.22f))) {
+            Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(Color.White.copy(alpha = glow)))
+        }
+    }
+}
+
+/** Anterior, tocar/pausar e próxima: ícones brancos grandes, sem fundo; ao tocar aparece um círculo de vidro. */
+@Composable
+private fun PlainTransport(p: PlayerUi) {
     val playing = p.isPlaying || p.isLoading
-    val radius by animateDpAsState(if (playing) 28.dp else 36.dp, spring(dampingRatio = 0.5f), label = "shape")
-    val on = MaterialTheme.colorScheme.primary
-    val off = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { PlayerConnection.toggleShuffle() }) {
-            Icon(Icons.Rounded.Shuffle, "Aleatório", tint = if (p.shuffle) on else off)
+    Row(Modifier.fillMaxWidth().height(84.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+        PressIcon(Icons.Rounded.FastRewind, "Anterior", 44.dp) { PlayerConnection.previous() }
+        AnimatedContent(playing, transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.6f)) togetherWith fadeOut() }, label = "play") { on ->
+            PressIcon(if (on) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (on) "Pausar" else "Tocar", 60.dp) { PlayerConnection.togglePlay() }
         }
-        Spacer(Modifier.weight(1f))
-        IconButton(onClick = { PlayerConnection.previous() }, Modifier.size(56.dp)) { Icon(Icons.Rounded.SkipPrevious, "Anterior", Modifier.size(32.dp)) }
-        Spacer(Modifier.width(8.dp))
-        Box(
-            Modifier.width(96.dp).height(72.dp).clip(RoundedCornerShape(radius)).background(MaterialTheme.colorScheme.primary)
-                .clickable { PlayerConnection.togglePlay() },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Pausar" else "Tocar",
-                tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(36.dp),
-            )
+        PressIcon(Icons.Rounded.FastForward, "Próxima", 44.dp) { PlayerConnection.next() }
+    }
+}
+
+@Composable
+private fun PressIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.86f else 1f, spring(dampingRatio = 0.5f, stiffness = 500f), label = "press")
+    val halo by animateFloatAsState(if (pressed) 0.18f else 0f, tween(150), label = "halo")
+    Box(
+        Modifier.size(size + 32.dp).graphicsLayer { scaleX = scale; scaleY = scale }.clip(CircleShape)
+            .background(Color.White.copy(alpha = halo))
+            .clickable(interactionSource = source, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, label, tint = Color.White, modifier = Modifier.size(size)) }
+}
+
+/** Volume da música (o mesmo dos botões do aparelho), com os alto-falantes nas pontas. */
+@Composable
+private fun VolumeBar() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val audio = remember { context.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager }
+    val max = remember { audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
+    var level by remember { mutableStateOf(audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC).toFloat() / max) }
+    var dragging by remember { mutableStateOf(false) }
+    // acompanha os botões físicos de volume
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(400)
+            if (!dragging) level = audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC).toFloat() / max
         }
-        Spacer(Modifier.width(8.dp))
-        IconButton(onClick = { PlayerConnection.next() }, Modifier.size(56.dp)) { Icon(Icons.Rounded.SkipNext, "Próxima", Modifier.size(32.dp)) }
-        Spacer(Modifier.weight(1f))
-        IconButton(onClick = { PlayerConnection.cycleRepeat() }, colors = IconButtonDefaults.iconButtonColors()) {
-            Icon(
-                if (p.repeat == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat, "Repetir",
-                tint = if (p.repeat != Player.REPEAT_MODE_OFF) on else off,
-            )
-        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.AutoMirrored.Rounded.VolumeMute, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
+        ThinBar(
+            level,
+            onChange = { f ->
+                dragging = true; level = f
+                audio.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, (f * max).roundToInt(), 0)
+            },
+            onDone = { dragging = false },
+            modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+        )
+        Icon(Icons.AutoMirrored.Rounded.VolumeUp, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
+    }
+}
+
+/** Botão redondo de baixo (Letra, Fila): aceso fica branco com o ícone escuro. */
+@Composable
+private fun RoundToggle(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
+    val bg by androidx.compose.animation.animateColorAsState(if (selected) Color.White.copy(alpha = 0.9f) else Color.Transparent, label = "bg")
+    val fg by androidx.compose.animation.animateColorAsState(if (selected) Color.Black.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.75f), label = "fg")
+    Box(Modifier.size(44.dp).clip(CircleShape).background(bg).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, label, tint = fg, modifier = Modifier.size(24.dp))
     }
 }
 
@@ -363,19 +440,24 @@ private fun LyricsView(lyrics: Lyrics?, loaded: Boolean, positionMs: Long, isPla
         val third = list.layoutInfo.viewportSize.height / 3
         list.animateScrollToItem(current + 1, -third)
     }
-    val off = MaterialTheme.colorScheme.onSurface
-    val on = MaterialTheme.colorScheme.primary
+    // como no Apple Music: a linha cantada começa branco apagado e cada palavra acende para branco puro
+    val off = Color.White.copy(alpha = 0.45f)
+    val on = Color.White
     LazyColumn(state = list, contentPadding = PaddingValues(top = 0.dp, bottom = 240.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Spacer(Modifier.height(with(density) { (list.layoutInfo.viewportSize.height / 3).toDp() })) }
         itemsIndexed(lines) { i, line ->
             val lit = i == current
-            val alpha by animateFloatAsState(if (lit) 1f else 0.38f, tween(280), label = "alpha")
+            val alpha by animateFloatAsState(if (lit) 1f else 0.32f, tween(280), label = "alpha")
+            // linhas longe da cantada ficam desfocadas (Android 12+), como no Apple Music
+            val far = if (current < 0) 0 else minOf(kotlin.math.abs(i - current), 4)
+            val blurDp by animateDpAsState(if (following && android.os.Build.VERSION.SDK_INT >= 31) (far * 1.2f).dp else 0.dp, tween(400), label = "blur")
             val scale by animateFloatAsState(if (lit) 1.06f else 1f, tween(280), label = "scale")
             val text = if (lit) sungText(line.text.ifEmpty { "♪" }, line.atMs, lines.getOrNull(i + 1)?.atMs, now, off, on)
             else androidx.compose.ui.text.AnnotatedString(line.text.ifEmpty { "♪" })
             Text(
-                text, fontSize = 26.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, color = off,
+                text, fontSize = 30.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold, color = on,
                 modifier = Modifier.fillMaxWidth()
+                    .then(if (blurDp > 0.dp) Modifier.blur(blurDp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded) else Modifier)
                     .graphicsLayer {
                         this.alpha = alpha; scaleX = scale; scaleY = scale
                         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
@@ -407,6 +489,15 @@ private fun sungText(text: String, startMs: Long, nextMs: Long?, nowMs: Long, of
     }
 }
 
+/** Pílula da fila (aleatório, repetir), como no Apple Music: acesa fica branca. */
+@Composable
+private fun QueuePill(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, on: Boolean, onClick: () -> Unit) {
+    val bg by androidx.compose.animation.animateColorAsState(if (on) Color.White.copy(alpha = 0.9f) else Color.White.copy(alpha = 0.14f), label = "bg")
+    Box(Modifier.size(52.dp, 34.dp).clip(RoundedCornerShape(50)).background(bg).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, label, tint = if (on) Color.Black.copy(alpha = 0.75f) else Color.White, modifier = Modifier.size(20.dp))
+    }
+}
+
 /** A seguir: a atual e as próximas (o "x" tira da fila; as sugeridas vêm marcadas). */
 @Composable
 private fun QueueView(p: PlayerUi) {
@@ -414,8 +505,15 @@ private fun QueueView(p: PlayerUi) {
     LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                SectionTitle("A seguir", Modifier.weight(1f))
-                TextButton(onClick = { for (i in p.queue.lastIndex downTo p.index + 1) PlayerConnection.removeAt(i) }) { Text("Limpar fila") }
+                Text("A seguir", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                QueuePill(Icons.Rounded.Shuffle, "Aleatório", p.shuffle) { PlayerConnection.toggleShuffle() }
+                Spacer(Modifier.width(8.dp))
+                QueuePill(if (p.repeat == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat, "Repetir", p.repeat != Player.REPEAT_MODE_OFF) { PlayerConnection.cycleRepeat() }
+            }
+        }
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { for (i in p.queue.lastIndex downTo p.index + 1) PlayerConnection.removeAt(i) }) { Text("Limpar fila", color = Color.White.copy(alpha = 0.7f)) }
             }
         }
         p.queue.getOrNull(p.index)?.let { current ->

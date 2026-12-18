@@ -38,9 +38,9 @@ import coil3.request.crossfade
  * desfoque de verdade. [dense] escurece mais, para a letra e a fila ficarem legíveis.
  */
 @Composable
-fun CoverBackdrop(artworkUrl: String?, dense: Boolean, modifier: Modifier = Modifier) {
+fun CoverBackdrop(artworkUrl: String?, dense: Boolean, modifier: Modifier = Modifier, vivid: Boolean = false) {
     val surface = MaterialTheme.colorScheme.surface
-    val veil by animateFloatAsState(if (dense) 0.62f else 0.45f, tween(500), label = "veil")
+    val veil by animateFloatAsState(if (vivid) (if (dense) 0.45f else 0.22f) else if (dense) 0.62f else 0.45f, tween(500), label = "veil")
     val drift = rememberInfiniteTransition(label = "drift")
     val turn by drift.animateFloat(0f, 360f, infiniteRepeatable(tween(90_000, easing = LinearEasing)), label = "turn")
     val breathe by drift.animateFloat(1.45f, 1.7f, infiniteRepeatable(tween(14_000), RepeatMode.Reverse), label = "breathe")
@@ -51,6 +51,8 @@ fun CoverBackdrop(artworkUrl: String?, dense: Boolean, modifier: Modifier = Modi
                 model = ImageRequest.Builder(context).data(url).size(64).crossfade(true).build(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                // cores mais vivas, como o fundo do Apple Music
+                colorFilter = if (vivid) androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(1.5f) }) else null,
                 modifier = Modifier.fillMaxSize()
                     .graphicsLayer { rotationZ = turn; scaleX = breathe; scaleY = breathe }
                     .then(if (Build.VERSION.SDK_INT >= 31) Modifier.blur(48.dp, BlurredEdgeTreatment.Unbounded) else Modifier),
@@ -59,9 +61,9 @@ fun CoverBackdrop(artworkUrl: String?, dense: Boolean, modifier: Modifier = Modi
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
-                    0f to surface.copy(alpha = veil * 0.8f),
-                    0.5f to surface.copy(alpha = veil),
-                    1f to surface.copy(alpha = minOf(1f, veil + 0.3f)),
+                    0f to Color.Black.copy(alpha = veil * 0.8f),
+                    0.5f to Color.Black.copy(alpha = veil),
+                    1f to Color.Black.copy(alpha = minOf(1f, veil + 0.3f)),
                 ),
             ),
         )
