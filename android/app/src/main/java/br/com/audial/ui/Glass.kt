@@ -117,7 +117,7 @@ fun Modifier.connectionFlash(shape: Shape = RoundedCornerShape(50)): Modifier {
         val measure = androidx.compose.ui.graphics.PathMeasure().apply { setPath(path, false) }
         val length = measure.length
         if (length <= 0f) return@drawWithContent
-        val color = if (ok) Color(0xFF2BFF7A) else Color(0xFFFF4D4D)
+        val color = if (ok) Color(0xFF16A34A) else Color(0xFFFF4D4D)
         val width = (if (ok) 3.5f else 3f) * density
         // a cabeça anda uma volta inteira; o rastro (um terço da borda) vai apagando atrás dela
         val head = lap.value * length
