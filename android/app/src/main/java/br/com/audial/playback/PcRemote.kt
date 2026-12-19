@@ -194,6 +194,7 @@ object PcRemote {
             val where = "${pc.name}|${pc.host}|${pc.port}"
             prefs.edit().putString("ultimo", where).putString("casa", where).apply()
             Log.write("PC: conectado a ${pc.name}")
+            ConnectionFlash.ok()
             reader = scope.launch { readLoop(s, input) }
             // o PC manda o estado inteiro a cada 5 s: 15 s de silêncio é Wi-Fi que sumiu sem avisar
             scope.launch {
@@ -242,6 +243,7 @@ object PcRemote {
                 kotlinx.coroutines.delay(attempt * 3_000L)
             }
             Log.write("PC: não deu para voltar a ${last.name}")
+            ConnectionFlash.fail()
             onGiveUp?.invoke()
         }
     }
@@ -317,6 +319,7 @@ object PcRemote {
         }
         if (socket === s) {
             Log.write(if (closedByPc) "PC: o PC fechou a conexão" else "PC: conexão caiu")
+            ConnectionFlash.fail()
             val was = snapshot()
             val wasPlaying = System.currentTimeMillis() - lastPlayingAt < 10_000
             disconnect()

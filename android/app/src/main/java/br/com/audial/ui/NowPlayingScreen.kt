@@ -416,6 +416,7 @@ private fun OutputPill() {
     val tint = if (away) MaterialTheme.colorScheme.primaryFixedDim else Color.White.copy(alpha = 0.75f)
     Row(
         Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = if (away) 0.14f else 0f))
+            .connectionFlash()
             .clickable { Nav.sheet = Sheet.Devices }
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -171,6 +171,7 @@ private fun GlassTabs(haze: HazeState) {
     Row(
         Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(64.dp)
             .hazeGlass(HazeInput.Sources(haze), barGlass())
+            .connectionFlash(ContinuousRoundedCornerShape(50))
             .padding(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -211,6 +212,7 @@ private fun MiniPlayer(p: PlayerUi, haze: HazeState) {
     Box(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 10.dp)
             .hazeGlass(HazeInput.Sources(haze), barGlass())
+            .connectionFlash(ContinuousRoundedCornerShape(50))
             .clip(RoundedCornerShape(50)).clickable { Nav.openNowPlaying() },
     ) {
         Row(Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {

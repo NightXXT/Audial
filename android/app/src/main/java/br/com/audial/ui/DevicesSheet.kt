@@ -71,7 +71,7 @@ fun DevicesSheet() {
         scope.launch {
             val why = PlayerConnection.moveToPc(pc, code)
             busy = null
-            if (why == null) Nav.sheet = null else problem = why
+            if (why == null) Nav.sheet = null else { problem = why; br.com.audial.playback.ConnectionFlash.fail() }
         }
     }
 

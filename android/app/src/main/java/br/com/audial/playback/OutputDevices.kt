@@ -37,8 +37,11 @@ object OutputDevices {
     }
 
     fun refresh() {
-        val device = mediaDevice() ?: run { _current.value = Output("Este celular", Kind.Phone); return }
-        _current.value = describe(device)
+        val before = _current.value
+        val now = mediaDevice()?.let(::describe) ?: Output("Este celular", Kind.Phone)
+        _current.value = now
+        // conectou um fone, uma caixa ou o carro: o vidro pisca verde
+        if (now != before && now.kind != Kind.Phone) ConnectionFlash.ok()
     }
 
     /** O aparelho que o Android usa para música agora (Android 13+ diz exatamente; antes, o de maior prioridade). */
