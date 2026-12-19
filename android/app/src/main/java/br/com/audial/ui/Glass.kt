@@ -113,12 +113,18 @@ fun Modifier.connectionFlash(shape: Shape = RoundedCornerShape(50)): Modifier {
         drawContent()
         val alpha = fade.value
         if (alpha <= 0f) return@drawWithContent
-        val path = androidx.compose.ui.graphics.Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithContent)) }
+        // fina, como a borda do vidro, e por dentro dela (o traço centrado na borda saía meio para fora)
+        val width = 1.5f * density
+        val inset = width / 2
+        val inner = androidx.compose.ui.geometry.Size(size.width - width, size.height - width)
+        val path = androidx.compose.ui.graphics.Path().apply {
+            addOutline(shape.createOutline(inner, layoutDirection, this@drawWithContent))
+            translate(androidx.compose.ui.geometry.Offset(inset, inset))
+        }
         val measure = androidx.compose.ui.graphics.PathMeasure().apply { setPath(path, false) }
         val length = measure.length
         if (length <= 0f) return@drawWithContent
         val color = if (ok) Color(0xFF16A34A) else Color(0xFFFF4D4D)
-        val width = (if (ok) 3.5f else 3f) * density
         // a cabeça anda uma volta inteira; o rastro (um terço da borda) vai apagando atrás dela
         val head = lap.value * length
         val tail = length * 0.33f
@@ -134,14 +140,14 @@ fun Modifier.connectionFlash(shape: Shape = RoundedCornerShape(50)): Modifier {
                 val piece = androidx.compose.ui.graphics.Path()
                 measure.getSegment(a, b, piece, true)
                 // o verde leva um brilho largo por baixo; os dois levam o traço firme por cima (pontas retas: emendam sem bolinhas)
-                if (ok) drawPath(piece, color.copy(alpha = alpha * strength * 0.35f), style = androidx.compose.ui.graphics.drawscope.Stroke(width * 3.2f, cap = androidx.compose.ui.graphics.StrokeCap.Butt))
+                if (ok) drawPath(piece, color.copy(alpha = alpha * strength * 0.35f), style = androidx.compose.ui.graphics.drawscope.Stroke(width * 2.4f, cap = androidx.compose.ui.graphics.StrokeCap.Butt))
                 drawPath(piece, color.copy(alpha = alpha * strength), style = androidx.compose.ui.graphics.drawscope.Stroke(width, cap = androidx.compose.ui.graphics.StrokeCap.Butt))
             }
         }
         // a cabeça da luz, redonda
         val at = (head % length + length) % length
         val tip = measure.getPosition(at)
-        if (ok) drawCircle(color.copy(alpha = alpha * 0.35f), width * 1.6f, tip)
-        drawCircle(color.copy(alpha = alpha), width * 0.5f, tip)
+        if (ok) drawCircle(color.copy(alpha = alpha * 0.35f), width * 1.2f, tip)
+        drawCircle(color.copy(alpha = alpha), width * 0.6f, tip)
     }
 }
