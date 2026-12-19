@@ -30,6 +30,8 @@
                         </StackPanel>
                     </Border>
                     <TextBlock x:Name="PhoneStatus" Style="{StaticResource Text.Secondary}" TextWrapping="Wrap" TextTrimming="None" />
+                    <ToggleSwitch x:Name="PhoneLeaveSwitch" Toggled="OnPhoneLeaveToggled" Header="{l:Tx T='Pausar quando o celular sair de casa'}" OnContent="{l:Tx T='Ativado'}" OffContent="{l:Tx T='Desativado'}" />
+                    <TextBlock x:Name="PhoneLeaveHint" Text="{l:Tx T='Se o celular que estava controlando o PC sair do Wi-Fi com a música tocando, o PC pausa e ela continua no celular. Pode pausar sem querer se o celular ficar muito tempo parado com a tela apagada; é só dar play de novo.'}" Style="{StaticResource Text.Secondary}" FontSize="13" TextWrapping="Wrap" TextTrimming="None" />
                     <StackPanel x:Name="PhoneList" Spacing="6" />
                 </StackPanel>
             </Border>

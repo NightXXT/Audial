@@ -39,7 +39,12 @@ namespace YtMusic.App.Platform;
 /// </summary>
 public sealed class PhoneRemote : ObservableObject, IDisposable
 {
+#if DEBUG
+	// test hook (Debug builds only): AUDIAL_PHONE_PORT puts a test copy on another port (the installed Audial uses 47960)
+	public static readonly int Port = int.TryParse(Environment.GetEnvironmentVariable("AUDIAL_PHONE_PORT"), out int test) ? test : 47960;
+#else
 	public const int Port = 47960;
+#endif
 
 	public const int DiscoveryPort = 47961;
 
@@ -140,12 +145,14 @@ public sealed class PhoneRemote : ObservableObject, IDisposable
 			App.Diagnose("Phone remote: saved state unreadable (" + ex.GetType().Name + ")");
 		}
 		_phones = saved?.Phones ?? new List<PairedPhone>();
+		_pauseWhenLeaving = saved?.PauseWhenLeaving == true;
 		OnPropertyChanged(nameof(Phones));
 #if DEBUG
 		// test hook (Debug builds only): AUDIAL_PHONE_REMOTE=1 turns it on without the Devices page
 		if (Environment.GetEnvironmentVariable("AUDIAL_PHONE_REMOTE") == "1")
 		{
 			saved = new Saved { Enabled = true, Phones = _phones };
+			_pauseWhenLeaving = _pauseWhenLeaving || Environment.GetEnvironmentVariable("AUDIAL_PHONE_PAUSE_LEAVE") == "1";
 		}
 #endif
 		if (saved?.Enabled == true)
@@ -173,6 +180,29 @@ public sealed class PhoneRemote : ObservableObject, IDisposable
 			Stop();
 		}
 		await SaveAsync();
+	}
+
+	private bool _pauseWhenLeaving;
+
+	/// <summary>
+	/// "Pausar quando o celular sair de casa": a phone that was connected and stops answering all of a sudden (it left
+	/// the Wi-Fi; a phone that hangs up normally does not count) pauses the music here, since it goes on playing there.
+	/// Only phones that send the "still here" signal (Audial 0.3.6 or newer) can trigger it. Off by default: a phone
+	/// in deep sleep at home can also go silent.
+	/// </summary>
+	public bool PauseWhenLeaving => _pauseWhenLeaving;
+
+	public async Task SetPauseWhenLeavingAsync(bool on)
+	{
+		if (_pauseWhenLeaving == on)
+		{
+			return;
+		}
+		_pauseWhenLeaving = on;
+		OnPropertyChanged(nameof(PauseWhenLeaving));
+		await SaveAsync();
+		// the phones learn it with the next state (their "you left" notice says the PC was paused)
+		Interlocked.Exchange(ref _dirty, 2);
 	}
 
 	public async Task ForgetAsync(string id)
@@ -274,13 +304,15 @@ public sealed class PhoneRemote : ObservableObject, IDisposable
 
 	private async Task SaveAsync()
 	{
-		string json = JsonSerializer.Serialize(new Saved { Enabled = Enabled, Phones = _phones });
+		string json = JsonSerializer.Serialize(new Saved { Enabled = Enabled, PauseWhenLeaving = _pauseWhenLeaving, Phones = _phones });
 		await _store.SaveAsync(json, CancellationToken.None);
 	}
 
 	private sealed class Saved
 	{
 		public bool Enabled { get; set; }
+
+		public bool PauseWhenLeaving { get; set; }
 
 		public List<PairedPhone> Phones { get; set; } = new List<PairedPhone>();
 	}
@@ -394,6 +426,12 @@ public sealed class PhoneRemote : ObservableObject, IDisposable
 		{
 			OnPropertyChanged(nameof(Connected));
 			UpdateStatus();
+			// the phone went quiet without hanging up: it left home with the music
+			if (session.Vanished && _pauseWhenLeaving && _vm.IsPlaying)
+			{
+				App.Diagnose("Phone remote: " + session.Phone?.Name + " left, pausing");
+				_ = _vm.Playback.TogglePlayPauseAsync();
+			}
 		});
 	}
 
@@ -506,6 +544,7 @@ public sealed class PhoneRemote : ObservableObject, IDisposable
 			["repeat"] = pb.Repeat switch { RepeatMode.One => "one", RepeatMode.All => "all", _ => "off" },
 			["source"] = _vm.SourceText,
 			["index"] = pb.Queue.CurrentIndex,
+			["pauseOnLeave"] = _pauseWhenLeaving,
 		};
 		if (withQueue)
 		{
@@ -660,6 +699,12 @@ public sealed class PhoneRemote : ObservableObject, IDisposable
 
 		public PairedPhone? Phone { get; private set; }
 
+		/// <summary>The phone sends "ping" every 5 s (Audial 0.3.6+): only then can its silence mean it left.</summary>
+		public bool Pings { get; private set; }
+
+		/// <summary>It stopped answering (15 s without a line) instead of hanging up.</summary>
+		public bool Vanished { get; private set; }
+
 		public Session(PhoneRemote owner, TcpClient client)
 		{
 			_owner = owner;
@@ -757,10 +802,34 @@ public sealed class PhoneRemote : ObservableObject, IDisposable
 				});
 				while (!ct.IsCancellationRequested)
 				{
-					JsonNode? message = await ReadAsync(reader, ct);
+					JsonNode? message;
+					if (Pings)
+					{
+						using CancellationTokenSource quiet = CancellationTokenSource.CreateLinkedTokenSource(ct);
+						quiet.CancelAfter(TimeSpan.FromSeconds(15));
+						try
+						{
+							message = await ReadAsync(reader, quiet.Token);
+						}
+						catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+						{
+							App.Diagnose("Phone remote: " + Phone.Name + " stopped answering");
+							Vanished = true;
+							return;
+						}
+					}
+					else
+					{
+						message = await ReadAsync(reader, ct);
+					}
 					if (message == null)
 					{
 						return;
+					}
+					if (message["t"]?.GetValue<string>() == "ping")
+					{
+						Pings = true;
+						continue;
 					}
 					if (message["t"]?.GetValue<string>() == "cmd")
 					{

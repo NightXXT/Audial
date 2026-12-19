@@ -68,7 +68,10 @@ public sealed partial class DevicesPage : Page
 	{
 		_phoneRefreshing = true;
 		PhoneSwitch.IsOn = _phone.Enabled;
+		PhoneLeaveSwitch.IsOn = _phone.PauseWhenLeaving;
 		_phoneRefreshing = false;
+		PhoneLeaveSwitch.Visibility = _phone.Enabled ? Visibility.Visible : Visibility.Collapsed;
+		PhoneLeaveHint.Visibility = PhoneLeaveSwitch.Visibility;
 		PhoneCodePanel.Visibility = _phone.Enabled ? Visibility.Visible : Visibility.Collapsed;
 		PhoneCode.Text = _phone.PairingCode;
 		PhoneStatus.Text = _phone.Enabled ? _phone.Status : L.T("Desligado. Ligue para o celular achar este PC na rede de casa.");
@@ -96,6 +99,15 @@ public sealed partial class DevicesPage : Page
 		}
 		await _phone.SetEnabledAsync(PhoneSwitch.IsOn);
 		RefreshPhone();
+	}
+
+	private async void OnPhoneLeaveToggled(object sender, RoutedEventArgs e)
+	{
+		if (_phoneRefreshing)
+		{
+			return;
+		}
+		await _phone.SetPauseWhenLeavingAsync(PhoneLeaveSwitch.IsOn);
 	}
 
 	private void OnChanged(object? sender, PropertyChangedEventArgs e)
