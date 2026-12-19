@@ -220,6 +220,7 @@ private fun PcOfferBar(haze: HazeState) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 10.dp)
                 .hazeGlass(HazeInput.Sources(haze), barGlass())
+                .connectionFlash(ContinuousRoundedCornerShape(50))
                 .padding(start = 18.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

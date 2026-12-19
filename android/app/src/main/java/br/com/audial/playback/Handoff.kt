@@ -159,6 +159,7 @@ object Handoff {
         val pc = PcRemote.probe(home) ?: return
         val title = PlayerConnection.state.value.track?.title
         Log.write("Continuar: chegou em casa, ${pc.name} ligado")
+        ConnectionFlash.ask()
         notify(
             NOTE_PC, "Chegou em casa",
             if (title != null) "Continuar “$title” no PC (${pc.name})?" else "Continuar a música no PC (${pc.name})?",

@@ -91,23 +91,25 @@ fun Modifier.glass(shape: Shape = RoundedCornerShape(28.dp), strength: Float = 1
         .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f * strength), Color.White.copy(alpha = 0.06f * strength))), shape)
 
 /**
- * O aviso de conexão ([br.com.audial.playback.ConnectionFlash]) na borda do vidro: uma luz dá uma volta pela borda,
- * com um rastro que some, verde (forte, com brilho) ao conectar e vermelha ao falhar. O vidro em si não muda.
+ * O aviso de conexão ([br.com.audial.playback.ConnectionFlash]) na borda do vidro: uma linha fina sai do meio de cima e
+ * desenha a borda inteira até fechar o anel, e some. Verde no sentido do relógio (conectou), vermelha no sentido
+ * contrário (caiu ou falhou), roxa quando pergunta se quer conectar. O vidro em si não muda.
  */
 @Composable
 fun Modifier.connectionFlash(shape: Shape = RoundedCornerShape(50)): Modifier {
     val event by br.com.audial.playback.ConnectionFlash.last.collectAsState()
     val lap = remember { androidx.compose.animation.core.Animatable(0f) }
     val fade = remember { androidx.compose.animation.core.Animatable(0f) }
-    var ok by remember { androidx.compose.runtime.mutableStateOf(true) }
+    var kind by remember { androidx.compose.runtime.mutableStateOf(br.com.audial.playback.ConnectionFlash.Kind.Connected) }
     androidx.compose.runtime.LaunchedEffect(event?.id) {
         val e = event ?: return@LaunchedEffect
         if (!br.com.audial.playback.ConnectionFlash.shouldShow(e)) return@LaunchedEffect
-        ok = e.ok
+        kind = e.kind
         lap.snapTo(0f)
         fade.snapTo(1f)
-        lap.animateTo(1f, androidx.compose.animation.core.tween(1_100, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-        fade.animateTo(0f, androidx.compose.animation.core.tween(350))
+        lap.animateTo(1f, androidx.compose.animation.core.tween(1_200, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        kotlinx.coroutines.delay(250)
+        fade.animateTo(0f, androidx.compose.animation.core.tween(450))
     }
     return this.drawWithContent {
         drawContent()
@@ -124,30 +126,39 @@ fun Modifier.connectionFlash(shape: Shape = RoundedCornerShape(50)): Modifier {
         val measure = androidx.compose.ui.graphics.PathMeasure().apply { setPath(path, false) }
         val length = measure.length
         if (length <= 0f) return@drawWithContent
-        val color = if (ok) Color(0xFF16A34A) else Color(0xFFFF4D4D)
-        // a cabeça anda uma volta inteira; o rastro (um terço da borda) vai apagando atrás dela
-        val head = lap.value * length
-        val tail = length * 0.33f
-        val pieces = 16
+        val color = when (kind) {
+            br.com.audial.playback.ConnectionFlash.Kind.Connected -> Color(0xFF16A34A)
+            br.com.audial.playback.ConnectionFlash.Kind.Failed -> Color(0xFFFF4D4D)
+            br.com.audial.playback.ConnectionFlash.Kind.Ask -> Color(0xFFA855F7)
+        }
+        val clockwise = kind != br.com.audial.playback.ConnectionFlash.Kind.Failed
+        // o ponto de partida: o meio de cima da barra
+        val topCenter = androidx.compose.ui.geometry.Offset(size.width / 2, 0f)
+        val start = (0 until 64).map { it * length / 64 }.minBy { (measure.getPosition(it) - topCenter).getDistanceSquared() }
+        fun along(d: Float): Float { val p = if (clockwise) start + d else start - d; return ((p % length) + length) % length }
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width, cap = androidx.compose.ui.graphics.StrokeCap.Butt)
+        val glow = androidx.compose.ui.graphics.drawscope.Stroke(width * 2.4f, cap = androidx.compose.ui.graphics.StrokeCap.Butt)
+        val drawn = lap.value * length
+        val pieces = 48
         for (i in 0 until pieces) {
-            val from = head - tail + tail * i / pieces
-            val to = head - tail + tail * (i + 1) / pieces
-            val strength = (i + 1f) / pieces
-            for ((s, t) in listOf(from to to, from + length to to + length)) {
-                val a = s.coerceIn(0f, length)
-                val b = t.coerceIn(0f, length)
-                if (b <= a) continue
+            val d0 = drawn * i / pieces
+            val d1 = drawn * (i + 1) / pieces
+            if (d1 <= d0) continue
+            // o começo da linha fica mais fraco e a ponta que anda, mais forte: dá a sensação de movimento
+            val strength = 0.35f + 0.65f * (i + 1f) / pieces
+            var a = along(d0)
+            var b = along(d1)
+            if (!clockwise) { val t = a; a = b; b = t }
+            val ranges = if (b >= a) listOf(a to b) else listOf(a to length, 0f to b)
+            for ((s, e) in ranges) {
+                if (e <= s) continue
                 val piece = androidx.compose.ui.graphics.Path()
-                measure.getSegment(a, b, piece, true)
-                // o verde leva um brilho largo por baixo; os dois levam o traço firme por cima (pontas retas: emendam sem bolinhas)
-                if (ok) drawPath(piece, color.copy(alpha = alpha * strength * 0.35f), style = androidx.compose.ui.graphics.drawscope.Stroke(width * 2.4f, cap = androidx.compose.ui.graphics.StrokeCap.Butt))
-                drawPath(piece, color.copy(alpha = alpha * strength), style = androidx.compose.ui.graphics.drawscope.Stroke(width, cap = androidx.compose.ui.graphics.StrokeCap.Butt))
+                measure.getSegment(s, e, piece, true)
+                if (kind != br.com.audial.playback.ConnectionFlash.Kind.Failed) drawPath(piece, color.copy(alpha = alpha * strength * 0.3f), style = glow)
+                drawPath(piece, color.copy(alpha = alpha * strength), style = stroke)
             }
         }
-        // a cabeça da luz, redonda
-        val at = (head % length + length) % length
-        val tip = measure.getPosition(at)
-        if (ok) drawCircle(color.copy(alpha = alpha * 0.35f), width * 1.2f, tip)
-        drawCircle(color.copy(alpha = alpha), width * 0.6f, tip)
+        // a ponta da linha, redonda, até fechar a volta
+        if (lap.value < 1f) drawCircle(color.copy(alpha = alpha), width * 0.8f, measure.getPosition(along(drawn)))
     }
 }

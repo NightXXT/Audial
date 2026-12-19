@@ -263,7 +263,10 @@ object PcRemote {
         if (paired(last.name) == null) return
         offering = scope.launch {
             val pc = probe(last) ?: return@launch
-            if (_active.value == null && prefs.getString("ultimo", null) != null) offer.value = pc
+            if (_active.value == null && prefs.getString("ultimo", null) != null) {
+                offer.value = pc
+                ConnectionFlash.ask()
+            }
         }
     }
 

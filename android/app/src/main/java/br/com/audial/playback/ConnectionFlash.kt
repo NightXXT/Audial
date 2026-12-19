@@ -4,12 +4,17 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * O vidro das barras pisca verde quando algo conecta (o PC, um fone, uma caixa, o carro) e vermelho quando a conexão
- * falha ou cai, e volta ao normal. Cada aviso tem um número novo, para o mesmo resultado duas vezes seguidas piscar
- * de novo.
+ * Uma linha dá a volta inteira na borda do vidro das barras: verde, no sentido do relógio, quando algo conecta (o PC,
+ * um fone, uma caixa, o carro); vermelha, no sentido contrário, quando a conexão falha ou cai; roxa quando o Audial
+ * achou um aparelho e pergunta se quer conectar. Cada aviso tem um número novo, para o mesmo resultado duas vezes
+ * seguidas aparecer de novo.
  */
 object ConnectionFlash {
-    data class Event(val ok: Boolean, val id: Long, val at: Long = System.currentTimeMillis())
+    enum class Kind { Connected, Failed, Ask }
+
+    data class Event(val kind: Kind, val id: Long, val at: Long = System.currentTimeMillis()) {
+        val ok: Boolean get() = kind != Kind.Failed
+    }
 
     private val _last = MutableStateFlow<Event?>(null)
     val last: StateFlow<Event?> = _last
@@ -17,10 +22,13 @@ object ConnectionFlash {
     private var count = 0L
 
     @Synchronized
-    fun ok() { _last.value = Event(true, ++count) }
+    fun ok() { _last.value = Event(Kind.Connected, ++count) }
 
     @Synchronized
-    fun fail() { _last.value = Event(false, ++count) }
+    fun fail() { _last.value = Event(Kind.Failed, ++count) }
+
+    @Synchronized
+    fun ask() { _last.value = Event(Kind.Ask, ++count) }
 
     private var shownId = 0L
     private var shownAt = 0L
