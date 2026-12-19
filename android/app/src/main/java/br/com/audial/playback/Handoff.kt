@@ -34,6 +34,7 @@ object Handoff {
     private const val CHANNEL = "continuar"
     private const val NOTE_HERE = 7101
     private const val NOTE_PC = 7102
+    private const val WHY_CLOSED = "O PC parou de tocar"
     const val EXTRA_HERE = "audial.continuar_aqui"
     private const val ACTION_PC = "br.com.audial.CONTINUAR_NO_PC"
 
@@ -105,7 +106,7 @@ object Handoff {
             when {
                 // o PC estava parado: não há música para continuar, só tenta voltar
                 !wasPlaying || !enabled() -> PcRemote.reconnect()
-                closedByPc -> takeOver(was, at, "O PC parou de tocar")
+                closedByPc -> takeOver(was, at, WHY_CLOSED)
                 !onWifi() -> takeOver(was, at, "Você saiu de casa")
                 // caiu com o Wi-Fi ainda aí: pode ser só um soluço da rede. Tenta voltar; se o PC não responder, assume
                 else -> PcRemote.reconnect { scope.launch { takeOver(was, at, "O PC parou de responder") } }
@@ -124,11 +125,17 @@ object Handoff {
         val playNow = out.kind != OutputDevices.Kind.Phone && out.kind != OutputDevices.Kind.Hdmi
         Log.write("Continuar: $why; ${tracks.size} músicas para o celular em ${start / 1000} s (${if (playNow) "tocando em ${out.name}" else "esperando"})")
         PlayerConnection.loadHere(app, tracks, start, playNow, "continuando do PC")
-        if (playNow && startedPlaying()) return
+        // saiu de casa e o PC pausa sozinho nesse caso (opção do PC): a notificação conta
+        val pcPaused = why != WHY_CLOSED && PcRemote.pcPausesOnLeave
+        val title = was.track?.title ?: tracks.first().title
+        if (playNow && startedPlaying()) {
+            notify(NOTE_HERE, why, "“$title” continua no celular${if (pcPaused) ". O PC foi pausado." else ""}")
+            return
+        }
         // no alto-falante, ou o Android não deixou tocar com o app em segundo plano: pergunta
         waitingSince = System.currentTimeMillis()
         PlayerConnection.keepAlive = true
-        notify(NOTE_HERE, why, "Toque para continuar “${was.track?.title ?: tracks.first().title}” no celular, de onde parou")
+        notify(NOTE_HERE, why, "${if (pcPaused) "O PC foi pausado. " else ""}Toque para continuar “$title” no celular, de onde parou")
     }
 
     /** Começou a tocar mesmo? (o Android ignora o pedido de som de app em segundo plano sem avisar) */

@@ -196,10 +196,16 @@ object PcRemote {
             Log.write("PC: conectado a ${pc.name}")
             ConnectionFlash.ok()
             reader = scope.launch { readLoop(s, input) }
-            // o PC manda o estado inteiro a cada 5 s: 15 s de silêncio é Wi-Fi que sumiu sem avisar
+            // o PC manda o estado inteiro a cada 5 s: 15 s de silêncio é Wi-Fi que sumiu sem avisar. E o celular manda
+            // "ping" a cada 5 s: com "Pausar quando o celular sair de casa" ligado, o silêncio dele faz o PC pausar
             scope.launch {
+                var pinged = 0L
                 while (socket === s) {
-                    kotlinx.coroutines.delay(3_000)
+                    kotlinx.coroutines.delay(1_000)
+                    if (System.currentTimeMillis() - pinged >= 5_000) {
+                        pinged = System.currentTimeMillis()
+                        runCatching { synchronized(out) { out.write("{\"t\":\"ping\"}\n"); out.flush() } }
+                    }
                     if (socket === s && System.currentTimeMillis() - lastHeard > 15_000) {
                         Log.write("PC: sem resposta há 15 s")
                         runCatching { s.close() }
@@ -382,6 +388,7 @@ object PcRemote {
             queueIndexes = items.mapNotNull { it["i"]?.jsonPrimitive?.intOrNull }
         }
         lastStateAt = System.currentTimeMillis()
+        s["pauseOnLeave"]?.jsonPrimitive?.booleanOrNull?.let { pcPausesOnLeave = it }
         if (s["playing"]?.jsonPrimitive?.booleanOrNull == true) lastPlayingAt = lastStateAt
         _ui.value = PlayerUi(
             track = trackOf(s["track"]),
@@ -397,6 +404,11 @@ object PcRemote {
         )
         volume.value = s["volume"]?.jsonPrimitive?.doubleOrNull ?: volume.value
     }
+
+    /** O PC pausa quando este celular sai de casa ("Pausar quando o celular sair de casa", no PC). */
+    @Volatile
+    var pcPausesOnLeave = false
+        private set
 
     /** Volume do PC, 0–100. */
     val volume = MutableStateFlow(50.0)
