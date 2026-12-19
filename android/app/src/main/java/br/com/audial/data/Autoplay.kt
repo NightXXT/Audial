@@ -30,6 +30,9 @@ class Autoplay(seedArtists: Collection<String>) {
     private val playedCores = mutableSetOf<String>()
     private var lastChannel: String? = null
 
+    /** Os artistas das duas últimas: nada do mesmo artista tão perto (três Tim Maia seguidos parecia playlist dele). */
+    private val recentArtists = ArrayDeque<String>()
+
     /** Artistas de uma rádio do YouTube Music: o "bairro" do estilo da música de partida. */
     companion object {
         suspend fun forSeed(seed: Track): Autoplay {
@@ -43,8 +46,15 @@ class Autoplay(seedArtists: Collection<String>) {
             "(?i)(show completo|dvd completo|ao vivo completo|full album|[áa]lbum completo|\\bmix\\b|medley|pout ?pourri|playlist|colet[âa]nea|" +
                 "greatest hits|best of|grandes sucessos|\\bminutos\\b|\\bhours?\\b|\\bhoras\\b|\\bloop\\b|extended|estendid|live stream|transmiss|" +
                 "\\bcover\\b|drum|guitar|piano|tradu[çc][ãa]o|legendad|karaok|instrumental|rea[çc][ãa]o|react|tutorial|#shorts|slowed|sped up|\\b8d\\b|" +
-                "nightcore|remix by|vlog|making of|bastidores|entrevista)",
+                "nightcore|remix by|vlog|making of|bastidores|entrevista| / .+ / )",
         )
+
+        /** Música feita por IA (o YouTube está cheio): pelo título ou pelo canal, nunca "Ai Se Eu Te Pego" ou "Eu Ia". */
+        private val madeByAi = Regex(
+            "(?i)(\\bsuno\\b|\\budio\\b|intelig[êe]ncia artificial|artificial intelligence|\\bai[- ]?(generated|cover|version|song|music|vocals?)\\b|\\b(ia|ai) (cover|vers[ãa]o|music|m[úu]sica|song)\\b|(gerad[ao]|feit[ao]|criad[ao]|cantad[ao]|vers[ãa]o|voz|vocal) (com|por|de|em|na|pela) (ia|ai)\\b|vers[ãa]o (ia|ai)\\b|[(\\[](ia|ai|a\\.i\\.)[)\\]]|#(ia|ai)\\b|\\bai music\\b|\\baimusic\\b|\\bmade with ai\\b)",
+        )
+
+        private fun isAi(title: String, channel: String) = madeByAi.containsMatchIn(title) || madeByAi.containsMatchIn(channel)
 
         private fun norm(s: String): String =
             Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")
@@ -58,7 +68,8 @@ class Autoplay(seedArtists: Collection<String>) {
 
         /** O nome da música, sem artista nem "(Ao Vivo)": a mesma música em outra versão não toca de novo. */
         private fun core(title: String): String {
-            var t = title.replace(Regex("[(\\[].*?[)\\]]"), "")
+            // "(Ao Vivo)", "[Clipe]" e "#NoSentimento" não fazem parte do nome
+            var t = title.replace(Regex("#\\S+"), "").replace(Regex("[(\\[].*?[)\\]]"), "")
             if (" - " in t) t = t.substringAfterLast(" - ")
             return norm(t).take(20)
         }
@@ -76,7 +87,7 @@ class Autoplay(seedArtists: Collection<String>) {
             .take(15)
             .filter { c ->
                 c.id !in skip && core(c.title) !in playedCores && c.seconds != null && c.seconds in 90..480 &&
-                    !notASong.containsMatchIn(c.title) && c.channel != lastChannel && c.views >= 1e6 && inStyle(c)
+                    !notASong.containsMatchIn(c.title) && !isAi(c.title, c.channel) && c.channel != lastChannel && c.views >= 1e6 && inStyle(c) && !recent(c.channel + " " + c.title)
             }
             .maxByOrNull { log10(it.views) }
         if (pick != null) {
@@ -84,10 +95,15 @@ class Autoplay(seedArtists: Collection<String>) {
             return Track(pick.id, pick.title, cleanChannel(pick.channel), null, pick.seconds, "https://i.ytimg.com/vi/${pick.id}/hqdefault.jpg")
         }
         val fallback = runCatching { YouTubeMusic.hotRadio(current.id) }.getOrDefault(emptyList())
-            .firstOrNull { it.id !in skip && core(it.title) !in playedCores && !notASong.containsMatchIn(it.title) }
+            .firstOrNull { it.id !in skip && core(it.title) !in playedCores && !notASong.containsMatchIn(it.title) && !isAi(it.title, it.artist) && !recent(it.artist + " " + it.title) }
             ?: return null
         accept(fallback.artist, fallback.title)
         return fallback
+    }
+
+    private fun recent(text: String): Boolean {
+        val hay = norm(text)
+        return recentArtists.any { it in hay }
     }
 
     private fun inStyle(c: Candidate): Boolean {
@@ -100,6 +116,12 @@ class Autoplay(seedArtists: Collection<String>) {
         style += names(cleanChannel(channel))
         playedCores += core(title)
         lastChannel = channel
+        // só o nome principal ("Tim Maia", não cada parte com "e"/"feat."): dueto com outro parceiro ainda conta
+        val main = norm(cleanChannel(channel).split(Regex(",| & | e | feat\\.? | ft\\.? ", RegexOption.IGNORE_CASE))[0])
+        if (main.length >= 4) {
+            recentArtists.addLast(main)
+            if (recentArtists.size > 2) recentArtists.removeFirst()
+        }
     }
 
     private fun cleanChannel(channel: String) =
