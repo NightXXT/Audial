@@ -187,11 +187,24 @@ object PcRemote {
             s.soTimeout = 0
             socket = s
             writer = out
+            lastHeard = System.currentTimeMillis()
             _active.value = pc
-            // lembra: ao reabrir o app (ou se a conexão cair) ele volta sozinho para este PC
-            prefs.edit().putString("ultimo", "${pc.name}|${pc.host}|${pc.port}").apply()
+            // lembra: ao reabrir o app (ou se a conexão cair) ele volta sozinho para este PC; "casa" fica mesmo
+            // quando a pessoa sai (é o PC para o qual o celular oferece voltar ao chegar em casa)
+            val where = "${pc.name}|${pc.host}|${pc.port}"
+            prefs.edit().putString("ultimo", where).putString("casa", where).apply()
             Log.write("PC: conectado a ${pc.name}")
             reader = scope.launch { readLoop(s, input) }
+            // o PC manda o estado inteiro a cada 5 s: 15 s de silêncio é Wi-Fi que sumiu sem avisar
+            scope.launch {
+                while (socket === s) {
+                    kotlinx.coroutines.delay(3_000)
+                    if (socket === s && System.currentTimeMillis() - lastHeard > 15_000) {
+                        Log.write("PC: sem resposta há 15 s")
+                        runCatching { s.close() }
+                    }
+                }
+            }
             null
         } catch (e: Exception) {
             Log.write("PC: ${e.javaClass.simpleName} ${e.message}")
@@ -211,11 +224,9 @@ object PcRemote {
      * Volta para o último PC escolhido (ao abrir o app ou quando a conexão cai): tenta o endereço de antes e, se o
      * PC mudou de IP, procura pelo nome na rede. Algumas tentativas, sem atrapalhar se a pessoa já escolheu outro.
      */
-    fun reconnect() {
+    fun reconnect(onGiveUp: (() -> Unit)? = null) {
         if (_active.value != null || reconnecting?.isActive == true) return
-        val raw = prefs.getString("ultimo", null) ?: return
-        val parts = raw.split('|').takeIf { it.size == 3 } ?: return
-        val last = Pc(parts[0], parts[1], parts[2].toIntOrNull() ?: return)
+        val last = pcFrom(prefs.getString("ultimo", null)) ?: return
         if (paired(last.name) == null) return
         reconnecting = scope.launch {
             for (attempt in 1..4) {
@@ -231,7 +242,55 @@ object PcRemote {
                 kotlinx.coroutines.delay(attempt * 3_000L)
             }
             Log.write("PC: não deu para voltar a ${last.name}")
+            onGiveUp?.invoke()
         }
+    }
+
+    private fun pcFrom(raw: String?): Pc? {
+        val parts = raw?.split('|')?.takeIf { it.size == 3 } ?: return null
+        return Pc(parts[0], parts[1], parts[2].toIntOrNull() ?: return null)
+    }
+
+    /** O PC de casa (o último usado, pareado), mesmo depois que o celular passou a tocar sozinho. */
+    fun homePc(): Pc? = pcFrom(prefs.getString("casa", null))?.takeIf { paired(it.name) != null }
+
+    /** Não volta sozinho para o PC ao reabrir o app (o celular assumiu a música). */
+    fun forgetLast() { prefs.edit().remove("ultimo").apply() }
+
+    /**
+     * O PC está ligado e com o controle aberto? Só abre a conexão e lê o "oi" (não entra), procurando pelo nome se o
+     * IP mudou. Retorna o PC com o endereço de agora.
+     */
+    suspend fun probe(pc: Pc): Pc? = withContext(Dispatchers.IO) {
+        fun answers(p: Pc) = runCatching {
+            Socket().use { s ->
+                s.connect(InetSocketAddress(p.host, p.port), 2_500)
+                s.soTimeout = 2_500
+                val hi = BufferedReader(InputStreamReader(s.getInputStream(), Charsets.UTF_8)).readLine() ?: return@use false
+                Json.parseToJsonElement(hi).jsonObject["t"]?.jsonPrimitive?.content == "hi"
+            }
+        }.getOrDefault(false)
+        if (answers(pc)) return@withContext pc
+        discover()
+        kotlinx.coroutines.delay(2_000)
+        found.value.firstOrNull { it.name == pc.name && it.host != pc.host }?.takeIf(::answers)
+    }
+
+    /** O Wi-Fi caiu: não espera o silêncio, fecha já (o [Handoff] decide se o celular continua a música). */
+    fun networkLost() {
+        if (_active.value != null) runCatching { socket?.close() }
+    }
+
+    /** Hora da última linha que o PC mandou e da última vez que ele disse que estava tocando. */
+    @Volatile private var lastHeard = 0L
+    @Volatile private var lastStateAt = 0L
+    @Volatile private var lastPlayingAt = 0L
+
+    /** O que o PC tocava quando a conexão caiu, com a posição andada até agora. */
+    private fun snapshot(): PlayerUi {
+        val ui = _ui.value
+        val walked = if (ui.isPlaying) System.currentTimeMillis() - lastStateAt else 0
+        return ui.copy(positionMs = (ui.positionMs + walked).coerceAtMost(ui.durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE))
     }
 
     fun disconnect() {
@@ -244,18 +303,25 @@ object PcRemote {
     }
 
     private fun readLoop(s: Socket, input: BufferedReader) {
+        // fim limpo (o PC fechou o Audial, desligou o controle ou desligou) ou a rede que caiu
+        var closedByPc = false
         try {
             while (true) {
-                val line = input.readLine() ?: break
+                val line = input.readLine()
+                if (line == null) { closedByPc = true; break }
+                lastHeard = System.currentTimeMillis()
                 val json = runCatching { Json.parseToJsonElement(line).jsonObject }.getOrNull() ?: continue
                 if (json["t"]?.jsonPrimitive?.content == "state") apply(json)
             }
         } catch (_: Exception) {
         }
         if (socket === s) {
-            Log.write("PC: conexão encerrada")
+            Log.write(if (closedByPc) "PC: o PC fechou a conexão" else "PC: conexão caiu")
+            val was = snapshot()
+            val wasPlaying = System.currentTimeMillis() - lastPlayingAt < 10_000
             disconnect()
-            reconnect() // caiu sem a pessoa pedir: tenta voltar
+            // caiu sem a pessoa pedir: o Handoff tenta voltar ou passa a música para o celular
+            Handoff.pcGone(was, wasPlaying, closedByPc)
         }
     }
 
@@ -280,6 +346,8 @@ object PcRemote {
             queue = items.mapNotNull { item -> trackOf(item)?.let { QueueEntry(it, item["suggested"]?.jsonPrimitive?.booleanOrNull == true) } }
             queueIndexes = items.mapNotNull { it["i"]?.jsonPrimitive?.intOrNull }
         }
+        lastStateAt = System.currentTimeMillis()
+        if (s["playing"]?.jsonPrimitive?.booleanOrNull == true) lastPlayingAt = lastStateAt
         _ui.value = PlayerUi(
             track = trackOf(s["track"]),
             isPlaying = s["playing"]?.jsonPrimitive?.booleanOrNull == true,

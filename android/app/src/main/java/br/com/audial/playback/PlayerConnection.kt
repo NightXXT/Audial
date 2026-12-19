@@ -242,6 +242,36 @@ object PlayerConnection {
     /** Volta a tocar no celular (o PC continua com a dele; aqui fica a fila que estava antes). */
     fun moveToPhone() = PcRemote.leave()
 
+    // ---- continuar entre o PC e o celular ([Handoff]); funcionam também com o app fechado ----
+
+    /** Conecta ao serviço (se a tela não estiver aberta) e espera ficar pronto. */
+    suspend fun ensure(context: Context): MediaController? {
+        if (controller == null) connect(context)
+        return ready()
+    }
+
+    /** Põe [tracks] no player do celular a partir de [startMs]; toca já só se [play]. */
+    suspend fun loadHere(context: Context, tracks: List<Track>, startMs: Long, play: Boolean, from: String?) {
+        val c = ensure(context) ?: return
+        source = from
+        c.setMediaItems(tracks.map { MediaItems.fromTrack(it) }, 0, startMs.coerceAtLeast(0))
+        c.shuffleModeEnabled = false
+        c.prepare()
+        if (play) c.play()
+        refresh()
+    }
+
+    /** Toca o que estiver carregado no celular (a fila que veio do PC). */
+    suspend fun resumeHere(context: Context) {
+        val c = ensure(context) ?: return
+        if (c.mediaItemCount == 0) return
+        if (c.playbackState == Player.STATE_IDLE) c.prepare()
+        c.play()
+    }
+
+    /** O celular está tocando sozinho agora? */
+    suspend fun playingHere(context: Context): Boolean = ensure(context)?.isPlaying == true
+
     private fun act(block: (MediaController) -> Unit) {
         scope.launch { ready()?.let(block) }
     }

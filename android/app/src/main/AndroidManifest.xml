@@ -54,5 +54,6 @@
             </intent-filter>
         </service>
         <receiver android:name=".update.InstallResult" android:exported="false" />
+        <receiver android:name=".playback.HandoffReceiver" android:exported="false" />
     </application>
 </manifest>

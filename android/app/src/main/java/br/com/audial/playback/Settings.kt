@@ -43,6 +43,11 @@ object Settings {
         get() = prefs.getBoolean("atualizar_sozinho", true)
         set(value) { prefs.edit().putBoolean("atualizar_sozinho", value).apply(); changed() }
 
+    /** A música continua sozinha entre o PC e o celular (sair de casa, chegar, entrar no carro): [Handoff]. */
+    var handoff: Boolean
+        get() = prefs.getBoolean("continuar_entre", true)
+        set(value) { prefs.edit().putBoolean("continuar_entre", value).apply(); changed() }
+
     /** Quando procurou atualização pela última vez (no máximo a cada 6 h: o GitHub limita os pedidos). */
     var lastUpdateCheck: Long
         get() = prefs.getLong("atualizacao_olhada", 0L)

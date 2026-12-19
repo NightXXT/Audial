@@ -37,6 +37,11 @@ class MainActivity : ComponentActivity() {
         if (BuildConfig.DEBUG) intent?.getStringExtra("audial.pc")?.split(':')?.takeIf { it.size == 3 }?.let { (h, p, n) ->
             p.toIntOrNull()?.let { br.com.audial.playback.PcRemote.addManual(br.com.audial.playback.PcRemote.Pc(n, h, it)) }
         }
+        // depuração: "--ei audial.saiu 5" finge que saiu do Wi-Fi há 5 min e que ele acabou de voltar (chegou em casa)
+        if (BuildConfig.DEBUG && intent?.hasExtra("audial.saiu") == true) {
+            br.com.audial.playback.Handoff.pretendLeft(intent.getIntExtra("audial.saiu", 5))
+            br.com.audial.playback.Handoff.pretendArrived()
+        }
         if (BuildConfig.DEBUG) intent?.getStringExtra("audial.fingir_versao")?.let { br.com.audial.update.Updater.pretendVersion = it }
         lifecycleScope.launch { br.com.audial.update.Updater.autoCheck(applicationContext) }
         // a confirmação de instalação do Android abre daqui (a tela que está na frente)

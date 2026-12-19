@@ -23,6 +23,7 @@ class AudialApp : Application(), SingletonImageLoader.Factory {
         Sound.init(this)
         br.com.audial.playback.OutputDevices.init(this)
         br.com.audial.playback.PcRemote.init(this)
+        br.com.audial.playback.Handoff.init(this)
         NewPipe.init(NewPipeDownloader, Localization("pt", "BR"), ContentCountry("BR"))
         Log.init(this)
     }
