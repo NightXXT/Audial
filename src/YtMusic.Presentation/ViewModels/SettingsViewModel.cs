@@ -784,6 +784,23 @@ public sealed class SettingsViewModel : ObservableObject
 		}
 	}
 
+	public bool ContinueWithHits
+	{
+		get
+		{
+			return _settings.ContinueWithHits;
+		}
+		set
+		{
+			if (_settings.ContinueWithHits != value)
+			{
+				_settings.ContinueWithHits = value;
+				Save();
+				OnPropertyChanged("ContinueWithHits");
+			}
+		}
+	}
+
 	public bool MinimizeToTray
 	{
 		get

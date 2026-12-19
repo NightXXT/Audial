@@ -147,8 +147,65 @@ internal sealed class Recommender
 		{
 			return System.Array.Empty<Track>();
 		}
+		if (_settings.ContinueWithHits)
+		{
+			IReadOnlyList<Track> hits = await HitsAsync(lastTracks, 5, ct);
+			if (hits.Count >= 2)
+			{
+				App.Diagnose($"Continuar tocando: {hits.Count} pedradas do YouTube depois de {lastTracks.LastOrDefault()?.Id}: " + string.Join(" | ", hits.Select(t => t.Artist + " - " + t.Title)));
+				return hits;
+			}
+		}
 		IReadOnlyList<Track> found = await RecommendAsync(Anchors(lastTracks), 5, Mode.Continue, lastTracks, ct);
 		App.Diagnose($"Continuar tocando: {found.Count} sugestões depois de {lastTracks.LastOrDefault()?.Id}");
+		return found;
+	}
+
+	private YouTubeAutoplay? _autoplay;
+
+	/// <summary>
+	/// "Pedrada atrás da outra": the next songs the way youtube.com would autoplay them (see <see cref="YouTubeAutoplay"/>),
+	/// one after the other from the last one. The chain keeps its style while the person's last own pick is the same.
+	/// </summary>
+	private async Task<IReadOnlyList<Track>> HitsAsync(IReadOnlyList<Track> lastTracks, int count, CancellationToken ct)
+	{
+		if (_music == null)
+		{
+			return System.Array.Empty<Track>();
+		}
+		// files on this PC never go to YouTube: the chain starts from the last song that is not one
+		Track[] online = lastTracks.Where(t => !t.IsLocal).ToArray();
+		Track? current = online.LastOrDefault();
+		if (current == null)
+		{
+			return System.Array.Empty<Track>();
+		}
+		// a chain in the middle (only suggestions in reach) goes on with its style and what it already played
+		Track? seed = online.LastOrDefault(t => !_playback.IsSuggested(t.Id));
+		YouTubeAutoplay autoplay = _autoplay is { } a && (seed == null || a.SeedId == seed.Id) ? a : await YouTubeAutoplay.ForSeedAsync(_music, seed ?? current, ct);
+		_autoplay = autoplay;
+		HashSet<string> skip = new HashSet<string>(lastTracks.Select(t => t.Id));
+		foreach (Track t in _history.Items.Take(300))
+		{
+			skip.Add(t.Id);
+		}
+		// the same song as a video or as audio has two ids: by the name, nothing heard comes back
+		foreach (Track t in lastTracks.Concat(_history.Items.Take(100)))
+		{
+			autoplay.MarkPlayed(t.Title);
+		}
+		List<Track> found = new List<Track>();
+		while (found.Count < count)
+		{
+			Track? next = await autoplay.NextAsync(current, skip, ct);
+			if (next == null)
+			{
+				break;
+			}
+			found.Add(next);
+			skip.Add(next.Id);
+			current = next;
+		}
 		return found;
 	}
 

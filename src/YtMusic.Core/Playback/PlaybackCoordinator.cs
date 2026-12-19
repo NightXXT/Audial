@@ -782,6 +782,11 @@ public sealed class PlaybackCoordinator
 				}
 				if ((object?)song != null && (object?)_queue.Current == current)
 				{
+					// the audio version of a suggestion is still a suggestion (the "sugerida" mark and what seeds the next ones)
+					if (IsSuggested(current.Id))
+					{
+						MarkSuggested(song.Id);
+					}
 					_queue.Update(_queue.CurrentIndex, song);
 					// only the playing song's way back matters: keep the map from growing over days of listening
 					if (_swappedFrom.Count >= 256)

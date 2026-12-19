@@ -874,5 +874,7 @@
  "Remover": "Remove",
  "Esperando o celular": "Waiting for the phone",
  "Conectado: ": "Connected: ",
- "Não deu para abrir a porta {0} (outro programa está usando?)": "Could not open port {0} (is another program using it?)"
+ "Não deu para abrir a porta {0} (outro programa está usando?)": "Could not open port {0} (is another program using it?)",
+ "Pedrada atrás da outra": "Hit after hit",
+ "Ligado, o Audial continua como o YouTube faria: os sucessos mais ouvidos do mesmo estilo, sem show completo, coletânea nem cover. Desligado, ele escolhe pelo seu gosto.": "On, Audial keeps going the way YouTube would: the most played hits of the same style, with no full concerts, compilations or covers. Off, it picks by your taste."
 }

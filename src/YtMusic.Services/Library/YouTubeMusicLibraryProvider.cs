@@ -536,6 +536,146 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 		return result;
 	}
 
+	/// <summary>One suggestion beside a video on youtube.com: the site's "a seguir" list.</summary>
+	public sealed record WatchSuggestion(string Id, string Title, string Channel, int? Seconds, double Views);
+
+	/// <summary>
+	/// The suggestions youtube.com shows beside the video, in its order, the one it would autoplay first (public WEB
+	/// client, no account). The "pedrada atrás da outra" mode picks the next song from these.
+	/// </summary>
+	public async Task<IReadOnlyList<WatchSuggestion>> GetWatchSuggestionsAsync(string videoId, CancellationToken ct)
+	{
+		if (LocalTrackId.IsLocal(videoId))
+		{
+			return System.Array.Empty<WatchSuggestion>();
+		}
+		Dictionary<string, object> body = new Dictionary<string, object>
+		{
+			["videoId"] = videoId,
+			["context"] = new
+			{
+				client = new
+				{
+					clientName = "WEB",
+					clientVersion = "2." + DateTime.UtcNow.ToString("yyyyMMdd") + ".01.00",
+					hl = "pt",
+					gl = "BR"
+				}
+			}
+		};
+		using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, "https://www.youtube.com/youtubei/v1/next?prettyPrint=false");
+		request.Headers.Referrer = new Uri("https://www.youtube.com/");
+		request.Headers.TryAddWithoutValidation("Origin", "https://www.youtube.com");
+		request.Content = JsonContent.Create(body);
+		using HttpResponseMessage response = await _http.SendAsync(request, ct);
+		if (!response.IsSuccessStatusCode)
+		{
+			throw new ServiceUnavailableException($"O YouTube não respondeu (HTTP {response.StatusCode}).");
+		}
+		using JsonDocument doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+		JsonElement root = doc.RootElement;
+		string? autoplay = Find(root, "autoplayVideo").Select(x => StringAt(At(x, "watchEndpoint"), "videoId")).FirstOrDefault(x => x != null);
+		List<WatchSuggestion> list = new List<WatchSuggestion>();
+		// the current format of the suggestions
+		foreach (JsonElement lockup in Find(root, "lockupViewModel"))
+		{
+			if (StringAt(lockup, "contentType") != "LOCKUP_CONTENT_TYPE_VIDEO" || StringAt(lockup, "contentId") is not string id)
+			{
+				continue;
+			}
+			JsonElement meta = At(At(lockup, "metadata"), "lockupMetadataViewModel");
+			string? title = StringAt(At(meta, "title"), "content");
+			if (string.IsNullOrWhiteSpace(title))
+			{
+				continue;
+			}
+			string[] parts = (from row in Array(At(At(At(meta, "metadata"), "contentMetadataViewModel"), "metadataRows"))
+				from part in Array(At(row, "metadataParts"))
+				select StringAt(At(part, "text"), "content") into x
+				where x != null
+				select x).ToArray();
+			string? badge = Find(lockup, "thumbnailBadgeViewModel").Select(x => StringAt(x, "text")).FirstOrDefault(x => x != null && x.Contains(':'));
+			list.Add(new WatchSuggestion(id, title, parts.Length > 0 ? parts[0] : "", ClockSeconds(badge), ViewsIn(parts.Length > 1 ? parts[1] : null)));
+		}
+		// the older format, if it still comes
+		foreach (JsonElement row in Find(root, "compactVideoRenderer"))
+		{
+			if (StringAt(row, "videoId") is string id)
+			{
+				list.Add(new WatchSuggestion(id, Text(At(row, "title")), Text(At(row, "longBylineText")), ClockSeconds(Text(At(row, "lengthText"))), ViewsIn(Text(At(row, "viewCountText")))));
+			}
+		}
+		return list.DistinctBy(x => x.Id).OrderBy(x => x.Id == autoplay ? 0 : 1).ToArray();
+	}
+
+	/// <summary>"3:45" or "1:02:03" in seconds; null when it is not a clock.</summary>
+	private static int? ClockSeconds(string? text)
+	{
+		if (string.IsNullOrWhiteSpace(text) || !text.Contains(':'))
+		{
+			return null;
+		}
+		int total = 0;
+		foreach (string part in text.Trim().Split(':'))
+		{
+			if (!int.TryParse(part.Trim(), out int n))
+			{
+				return null;
+			}
+			total = total * 60 + n;
+		}
+		return total;
+	}
+
+	/// <summary>"1,4 bi", "271 mi", "31 mil", "1.234 visualizações" as a number.</summary>
+	private static double ViewsIn(string? text)
+	{
+		if (text == null)
+		{
+			return 0.0;
+		}
+		Match m = Regex.Match(text.ToLowerInvariant(), "(\\d[\\d.,]*)\\s*(mil|mi|bi)?");
+		if (!m.Success)
+		{
+			return 0.0;
+		}
+		double unit = m.Groups[2].Value switch { "mil" => 1e3, "mi" => 1e6, "bi" => 1e9, _ => 1.0 };
+		string number = unit == 1.0 ? m.Groups[1].Value.Replace(".", "").Replace(",", "") : m.Groups[1].Value.Replace(".", "").Replace(',', '.');
+		return double.TryParse(number, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v) ? v * unit : 0.0;
+	}
+
+	/// <summary>
+	/// The "Em alta" radio YouTube Music offers above a song's queue: what is hot now. The reserve when no suggestion
+	/// beside the video fits.
+	/// </summary>
+	public async Task<IReadOnlyList<Track>> GetHotRadioAsync(string videoId, CancellationToken ct)
+	{
+		if (LocalTrackId.IsLocal(videoId))
+		{
+			return System.Array.Empty<Track>();
+		}
+		using JsonDocument first = await SendAsync("next", new Dictionary<string, object>
+		{
+			["videoId"] = videoId,
+			["playlistId"] = "RDAMVM" + videoId,
+			["isAudioOnly"] = true
+		}, null, ct, useGoogleAuthorization: false);
+		JsonElement chip = Find(first.RootElement, "chipCloudChipRenderer").FirstOrDefault(x => string.Equals(Text(At(x, "text")), "Em alta", StringComparison.OrdinalIgnoreCase));
+		JsonElement endpoint = Find(chip, "watchEndpoint").FirstOrDefault();
+		if (StringAt(endpoint, "playlistId") is not string playlist)
+		{
+			return System.Array.Empty<Track>();
+		}
+		Dictionary<string, object> body = new Dictionary<string, object> { ["playlistId"] = playlist, ["isAudioOnly"] = true };
+		if (StringAt(endpoint, "params") is string p)
+		{
+			body["params"] = p;
+		}
+		using JsonDocument doc = await SendAsync("next", body, null, ct, useGoogleAuthorization: false);
+		return Find(doc.RootElement, "playlistPanelVideoRenderer").Select(ParsePanelRow).OfType<Track>()
+			.Where(x => x.Id != videoId).DistinctBy(x => x.Id).ToArray();
+	}
+
 	private static Track? ParsePanelRow(JsonElement row)
 	{
 		if (row.ValueKind != JsonValueKind.Object || At(row, "unplayableText").ValueKind == JsonValueKind.Object)

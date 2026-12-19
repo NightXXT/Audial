@@ -29,6 +29,9 @@ public sealed class AppSettings
 	/// <summary>"Continuar tocando": when the queue ends, similar songs keep playing.</summary>
 	public bool ContinuePlaying { get; set; } = true;
 
+	/// <summary>"Pedrada atrás da outra": continuing picks the hits youtube.com would autoplay (in the same style) instead of the taste profile's picks.</summary>
+	public bool ContinueWithHits { get; set; } = true;
+
 	/// <summary>Repeat in the player bar: "off", "all" (the queue) or "one" (the current track).</summary>
 	public string RepeatMode { get; set; } = "off";
 
