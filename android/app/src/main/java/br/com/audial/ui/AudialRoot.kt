@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import br.com.audial.playback.PlayerConnection
 import br.com.audial.playback.PlayerUi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * A casca: abas Início, Buscar e Biblioteca embaixo, mini player logo acima, telas empilhadas por cima das abas e,
@@ -127,6 +128,7 @@ fun AudialRoot() {
                 .onSizeChanged { barHeight = with(density) { it.height.toDp() } + 8.dp },
         ) {
             UpdateBar()
+            PcOfferBar(haze)
             MessageBar(player)
             AnimatedVisibility(player.track != null, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
                 MiniPlayer(player, haze)
@@ -203,6 +205,35 @@ private fun GlassTabs(haze: HazeState) {
                     )
                 }
             }
+    }
+}
+
+/** "Conectar ao PC?": ao abrir o app com o último PC ligado na rede. */
+@Composable
+private fun PcOfferBar(haze: HazeState) {
+    val pc by br.com.audial.playback.PcRemote.offer.collectAsState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var shown by remember { mutableStateOf<br.com.audial.playback.PcRemote.Pc?>(null) }
+    if (pc != null) shown = pc
+    AnimatedVisibility(pc != null, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
+        val name = shown?.name.orEmpty()
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 10.dp)
+                .hazeGlass(HazeInput.Sources(haze), barGlass())
+                .padding(start = 18.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(androidx.compose.material.icons.Icons.Rounded.Computer, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Conectar ao PC?", style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                Text(name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+            androidx.compose.material3.TextButton(onClick = { scope.launch { br.com.audial.playback.PcRemote.answerOffer(false) } }) { Text("Agora não") }
+            androidx.compose.material3.Button(onClick = {
+                scope.launch { br.com.audial.playback.PcRemote.answerOffer(true)?.let { Nav.message = it } }
+            }) { Text("Conectar") }
+        }
     }
 }
 

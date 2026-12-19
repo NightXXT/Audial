@@ -90,8 +90,8 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         // conectar ao serviço é o que o põe em primeiro plano com a notificação quando a música toca
         PlayerConnection.connect(this)
-        // estava controlando o PC: volta para ele
-        br.com.audial.playback.PcRemote.reconnect()
+        // estava controlando o PC: pergunta se quer voltar para ele (se ele estiver ligado na rede)
+        br.com.audial.playback.PcRemote.offerReconnect()
     }
 
     override fun onStop() {

@@ -248,6 +248,33 @@ object PcRemote {
         }
     }
 
+    /** O último PC, ligado e na mesma rede, esperando a pessoa dizer se quer conectar (null: nada a perguntar). */
+    val offer = MutableStateFlow<Pc?>(null)
+
+    private var offering: Job? = null
+
+    /**
+     * Ao abrir o app: em vez de voltar sozinho para o último PC (conectava toda hora, sem a pessoa querer), confere se
+     * ele está ligado na rede e pergunta ([offer]). Uma conexão que cai no meio do uso ainda volta sozinha ([reconnect]).
+     */
+    fun offerReconnect() {
+        if (_active.value != null || reconnecting?.isActive == true || offering?.isActive == true || offer.value != null) return
+        val last = pcFrom(prefs.getString("ultimo", null)) ?: return
+        if (paired(last.name) == null) return
+        offering = scope.launch {
+            val pc = probe(last) ?: return@launch
+            if (_active.value == null && prefs.getString("ultimo", null) != null) offer.value = pc
+        }
+    }
+
+    /** A resposta da pergunta: conecta, ou deixa de perguntar até a pessoa escolher o PC de novo em "Tocar em". */
+    suspend fun answerOffer(connect: Boolean): String? {
+        val pc = offer.value ?: return null
+        offer.value = null
+        if (!connect) { forgetLast(); return null }
+        return connect(pc, null)?.also { ConnectionFlash.fail() }
+    }
+
     private fun pcFrom(raw: String?): Pc? {
         val parts = raw?.split('|')?.takeIf { it.size == 3 } ?: return null
         return Pc(parts[0], parts[1], parts[2].toIntOrNull() ?: return null)

@@ -24,7 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
@@ -91,30 +91,57 @@ fun Modifier.glass(shape: Shape = RoundedCornerShape(28.dp), strength: Float = 1
         .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f * strength), Color.White.copy(alpha = 0.06f * strength))), shape)
 
 /**
- * O aviso de conexão ([br.com.audial.playback.ConnectionFlash]) por cima do vidro: verde ao conectar, vermelho ao
- * falhar. Acende rápido, fica um instante e some devagar.
+ * O aviso de conexão ([br.com.audial.playback.ConnectionFlash]) na borda do vidro: uma luz dá uma volta pela borda,
+ * com um rastro que some, verde (forte, com brilho) ao conectar e vermelha ao falhar. O vidro em si não muda.
  */
 @Composable
 fun Modifier.connectionFlash(shape: Shape = RoundedCornerShape(50)): Modifier {
     val event by br.com.audial.playback.ConnectionFlash.last.collectAsState()
-    val glow = remember { androidx.compose.animation.core.Animatable(0f) }
-    var color by remember { androidx.compose.runtime.mutableStateOf(Color.Transparent) }
+    val lap = remember { androidx.compose.animation.core.Animatable(0f) }
+    val fade = remember { androidx.compose.animation.core.Animatable(0f) }
+    var ok by remember { androidx.compose.runtime.mutableStateOf(true) }
     androidx.compose.runtime.LaunchedEffect(event?.id) {
         val e = event ?: return@LaunchedEffect
-        // só o que acabou de acontecer: um aviso velho não pisca de novo quando a barra volta (ao fechar o Tocando agora)
-        if (System.currentTimeMillis() - e.at > 1_500) return@LaunchedEffect
-        color = if (e.ok) Color(0xFF22C55E) else Color(0xFFEF4444)
-        glow.animateTo(0.55f, androidx.compose.animation.core.tween(180))
-        kotlinx.coroutines.delay(650)
-        glow.animateTo(0f, androidx.compose.animation.core.tween(900))
+        if (!br.com.audial.playback.ConnectionFlash.shouldShow(e)) return@LaunchedEffect
+        ok = e.ok
+        lap.snapTo(0f)
+        fade.snapTo(1f)
+        lap.animateTo(1f, androidx.compose.animation.core.tween(1_100, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        fade.animateTo(0f, androidx.compose.animation.core.tween(350))
     }
     return this.drawWithContent {
         drawContent()
-        val a = glow.value
-        if (a > 0f) {
-            val outline = shape.createOutline(size, layoutDirection, this)
-            drawOutline(outline, color.copy(alpha = a * 0.55f))
-            drawOutline(outline, color.copy(alpha = a), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+        val alpha = fade.value
+        if (alpha <= 0f) return@drawWithContent
+        val path = androidx.compose.ui.graphics.Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithContent)) }
+        val measure = androidx.compose.ui.graphics.PathMeasure().apply { setPath(path, false) }
+        val length = measure.length
+        if (length <= 0f) return@drawWithContent
+        val color = if (ok) Color(0xFF2BFF7A) else Color(0xFFFF4D4D)
+        val width = (if (ok) 3.5f else 3f) * density
+        // a cabeça anda uma volta inteira; o rastro (um terço da borda) vai apagando atrás dela
+        val head = lap.value * length
+        val tail = length * 0.33f
+        val pieces = 16
+        for (i in 0 until pieces) {
+            val from = head - tail + tail * i / pieces
+            val to = head - tail + tail * (i + 1) / pieces
+            val strength = (i + 1f) / pieces
+            for ((s, t) in listOf(from to to, from + length to to + length)) {
+                val a = s.coerceIn(0f, length)
+                val b = t.coerceIn(0f, length)
+                if (b <= a) continue
+                val piece = androidx.compose.ui.graphics.Path()
+                measure.getSegment(a, b, piece, true)
+                // o verde leva um brilho largo por baixo; os dois levam o traço firme por cima (pontas retas: emendam sem bolinhas)
+                if (ok) drawPath(piece, color.copy(alpha = alpha * strength * 0.35f), style = androidx.compose.ui.graphics.drawscope.Stroke(width * 3.2f, cap = androidx.compose.ui.graphics.StrokeCap.Butt))
+                drawPath(piece, color.copy(alpha = alpha * strength), style = androidx.compose.ui.graphics.drawscope.Stroke(width, cap = androidx.compose.ui.graphics.StrokeCap.Butt))
+            }
         }
+        // a cabeça da luz, redonda
+        val at = (head % length + length) % length
+        val tip = measure.getPosition(at)
+        if (ok) drawCircle(color.copy(alpha = alpha * 0.35f), width * 1.6f, tip)
+        drawCircle(color.copy(alpha = alpha), width * 0.5f, tip)
     }
 }
