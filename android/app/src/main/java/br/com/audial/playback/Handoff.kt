@@ -34,7 +34,7 @@ object Handoff {
     private const val CHANNEL = "continuar"
     private const val NOTE_HERE = 7101
     private const val NOTE_PC = 7102
-    private const val ACTION_HERE = "br.com.audial.CONTINUAR_AQUI"
+    const val EXTRA_HERE = "audial.continuar_aqui"
     private const val ACTION_PC = "br.com.audial.CONTINUAR_NO_PC"
 
     /** Por quanto tempo a fila que veio do PC espera o carro ou o fone. */
@@ -76,10 +76,17 @@ object Handoff {
                 val since = waitingSince
                 if (since == 0L || out.kind == OutputDevices.Kind.Phone || out.kind == OutputDevices.Kind.Hdmi) return@collect
                 waitingSince = 0
-                if (System.currentTimeMillis() - since > WAIT_MS || !enabled()) return@collect
+                if (System.currentTimeMillis() - since > WAIT_MS || !enabled()) { PlayerConnection.keepAlive = false; return@collect }
                 Log.write("Continuar: ${out.name} conectou, tocando a fila do PC")
                 cancel(NOTE_HERE)
                 PlayerConnection.resumeHere(app)
+                if (!startedPlaying()) {
+                    // o Android não deixa app em segundo plano pegar o som: pergunta (o botão do carro também toca)
+                    waitingSince = System.currentTimeMillis()
+                    PlayerConnection.keepAlive = true
+                    val title = PlayerConnection.state.value.track?.title
+                    notify(NOTE_HERE, "${out.name} conectou", "Toque para continuar${title?.let { " “$it”" }.orEmpty()} de onde parou")
+                }
             }
         }
     }
@@ -117,20 +124,26 @@ object Handoff {
         val playNow = out.kind != OutputDevices.Kind.Phone && out.kind != OutputDevices.Kind.Hdmi
         Log.write("Continuar: $why; ${tracks.size} músicas para o celular em ${start / 1000} s (${if (playNow) "tocando em ${out.name}" else "esperando"})")
         PlayerConnection.loadHere(app, tracks, start, playNow, "continuando do PC")
-        if (playNow) return
+        if (playNow && startedPlaying()) return
+        // no alto-falante, ou o Android não deixou tocar com o app em segundo plano: pergunta
         waitingSince = System.currentTimeMillis()
-        notify(
-            NOTE_HERE, why,
-            "Toque para continuar “${was.track?.title ?: tracks.first().title}” no celular, de onde parou",
-            "Continuar aqui", Intent(ACTION_HERE),
-        )
+        PlayerConnection.keepAlive = true
+        notify(NOTE_HERE, why, "Toque para continuar “${was.track?.title ?: tracks.first().title}” no celular, de onde parou")
     }
 
-    /** A pessoa tocou na notificação "continuar no celular". */
-    internal fun continueHere() {
+    /** Começou a tocar mesmo? (o Android ignora o pedido de som de app em segundo plano sem avisar) */
+    private suspend fun startedPlaying(): Boolean {
+        repeat(8) { delay(500); if (PlayerConnection.playingHere(app)) return true }
+        Log.write("Continuar: o Android não deixou tocar em segundo plano")
+        return false
+    }
+
+    /** A pessoa tocou na notificação "continuar no celular" (o app abre: com ele na tela o som é liberado). */
+    fun continueHere() {
         waitingSince = 0
         cancel(NOTE_HERE)
-        scope.launch { PlayerConnection.resumeHere(app) }
+        // um instante para a tela abrir: antes disso o Android ainda vê o app em segundo plano
+        scope.launch { delay(400); PlayerConnection.resumeHere(app) }
     }
 
     // ---- chegou em casa ----
@@ -164,13 +177,25 @@ object Handoff {
 
     // ---- notificação ----
 
-    private fun notify(id: Int, title: String, text: String, action: String, intent: Intent) {
+    /** "Continuar aqui": abre o app (só com ele na tela o Android libera o som) e toca. */
+    private fun notify(id: Int, title: String, text: String) = notify(
+        id, title, text, "Continuar aqui",
+        PendingIntent.getActivity(
+            app, id,
+            Intent(app, br.com.audial.MainActivity::class.java).putExtra(EXTRA_HERE, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        ),
+    )
+
+    private fun notify(id: Int, title: String, text: String, action: String, intent: Intent) = notify(
+        id, title, text, action,
+        PendingIntent.getBroadcast(app, id, intent.setClass(app, HandoffReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT),
+    )
+
+    private fun notify(id: Int, title: String, text: String, action: String, tap: PendingIntent) {
         val nm = NotificationManagerCompat.from(app)
         if (!nm.areNotificationsEnabled()) return
-        val tap = PendingIntent.getBroadcast(
-            app, id, intent.setClass(app, HandoffReceiver::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
         val note = NotificationCompat.Builder(app, CHANNEL)
             .setSmallIcon(br.com.audial.R.drawable.ic_notification)
             .setContentTitle(title)
@@ -199,7 +224,6 @@ object Handoff {
 class HandoffReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
-            "br.com.audial.CONTINUAR_AQUI" -> Handoff.continueHere()
             "br.com.audial.CONTINUAR_NO_PC" -> {
                 val name = intent.getStringExtra("name") ?: return
                 val host = intent.getStringExtra("host") ?: return

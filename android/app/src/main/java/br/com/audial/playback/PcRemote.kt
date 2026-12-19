@@ -334,7 +334,9 @@ object PcRemote {
             artist = o["artist"]?.jsonPrimitive?.content.orEmpty(),
             album = (o["album"] as? JsonPrimitive)?.takeIf { it.isString }?.content,
             durationSec = o["duration"]?.jsonPrimitive?.doubleOrNull?.toInt(),
-            artworkUrl = (o["art"] as? JsonPrimitive)?.takeIf { it.isString }?.content,
+            // sem capa do PC: a miniatura do vídeo (as músicas locais do PC não têm uma)
+            artworkUrl = (o["art"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+                ?: id.takeUnless { it.startsWith("local:") }?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" },
         )
     }
 

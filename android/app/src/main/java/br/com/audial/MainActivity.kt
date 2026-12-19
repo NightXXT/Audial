@@ -37,11 +37,6 @@ class MainActivity : ComponentActivity() {
         if (BuildConfig.DEBUG) intent?.getStringExtra("audial.pc")?.split(':')?.takeIf { it.size == 3 }?.let { (h, p, n) ->
             p.toIntOrNull()?.let { br.com.audial.playback.PcRemote.addManual(br.com.audial.playback.PcRemote.Pc(n, h, it)) }
         }
-        // depuração: "--ei audial.saiu 5" finge que saiu do Wi-Fi há 5 min e que ele acabou de voltar (chegou em casa)
-        if (BuildConfig.DEBUG && intent?.hasExtra("audial.saiu") == true) {
-            br.com.audial.playback.Handoff.pretendLeft(intent.getIntExtra("audial.saiu", 5))
-            br.com.audial.playback.Handoff.pretendArrived()
-        }
         if (BuildConfig.DEBUG) intent?.getStringExtra("audial.fingir_versao")?.let { br.com.audial.update.Updater.pretendVersion = it }
         lifecycleScope.launch { br.com.audial.update.Updater.autoCheck(applicationContext) }
         // a confirmação de instalação do Android abre daqui (a tela que está na frente)
@@ -62,6 +57,17 @@ class MainActivity : ComponentActivity() {
 
     /** Link do YouTube compartilhado com o app, ou "tocar … no Audial" do Assistente: vira uma busca. */
     private fun handle(intent: Intent?) {
+        // depuração: "--ei audial.saiu 5" finge que saiu do Wi-Fi há 5 min e que ele acabou de voltar (chegou em casa)
+        if (BuildConfig.DEBUG && intent?.hasExtra("audial.saiu") == true) {
+            br.com.audial.playback.Handoff.pretendLeft(intent.getIntExtra("audial.saiu", 5))
+            br.com.audial.playback.Handoff.pretendArrived()
+        }
+        // tocou em "Continuar aqui": a fila que veio do PC toca agora que o app está na tela
+        if (intent?.getBooleanExtra(br.com.audial.playback.Handoff.EXTRA_HERE, false) == true) {
+            intent.removeExtra(br.com.audial.playback.Handoff.EXTRA_HERE)
+            br.com.audial.playback.Handoff.continueHere()
+            return
+        }
         when (intent?.action) {
             Intent.ACTION_SEND -> {
                 val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return

@@ -59,7 +59,8 @@ object PlayerConnection {
     private var source: String? = null
 
     fun connect(context: Context) {
-        if (controller != null || connecting?.isActive == true) return
+        if (controller != null) { startTicking(); return } // ficou aberta pelo keepAlive
+        if (connecting?.isActive == true) return
         val app = context.applicationContext
         connecting = scope.launch {
             val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
@@ -71,8 +72,15 @@ object PlayerConnection {
         }
     }
 
+    /**
+     * A fila que veio do PC está esperando no celular ([Handoff]): a conexão com o serviço fica aberta mesmo com o
+     * app fechado, senão o Android encerra o player parado e a fila some.
+     */
+    @Volatile var keepAlive = false
+
     fun disconnect() {
         ticker?.cancel()
+        if (keepAlive) return
         connecting?.cancel()
         controller?.run { removeListener(listener); release() }
         controller = null
@@ -258,12 +266,14 @@ object PlayerConnection {
         c.shuffleModeEnabled = false
         c.prepare()
         if (play) c.play()
+        keepAlive = !play
         refresh()
     }
 
     /** Toca o que estiver carregado no celular (a fila que veio do PC). */
     suspend fun resumeHere(context: Context) {
         val c = ensure(context) ?: return
+        keepAlive = false
         if (c.mediaItemCount == 0) return
         if (c.playbackState == Player.STATE_IDLE) c.prepare()
         c.play()
