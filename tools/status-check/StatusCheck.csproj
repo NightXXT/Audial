@@ -13,6 +13,8 @@
   </PropertyGroup>
   <!-- a mesma busca e o mesmo YoutubeExplode do app; sem o cliente OAuth (o conferidor não usa conta) -->
   <ItemGroup>
+    <!-- o Core também, com a mesma propriedade: sem isso ele é compilado duas vezes ao mesmo tempo e uma atropela a outra -->
+    <ProjectReference Include="..\..\src\YtMusic.Core\YtMusic.Core.csproj" AdditionalProperties="AudialOAuthFile=nao-incluir" />
     <ProjectReference Include="..\..\src\YtMusic.Services\YtMusic.Services.csproj" AdditionalProperties="AudialOAuthFile=nao-incluir" />
   </ItemGroup>
 </Project>
