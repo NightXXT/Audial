@@ -105,6 +105,7 @@ public sealed partial class SettingsPage : Page
 		BuildAppearance();
 		InitGames();
 		InitMixer();
+		InitAudialStatus();
 		InitComputerFolders();
 	}
 

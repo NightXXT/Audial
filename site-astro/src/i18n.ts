@@ -15,6 +15,7 @@ export const PARES: Record<string, string> = {
   "/baixar": "/en/download",
   "/privacidade": "/en/privacy",
   "/termos": "/en/terms",
+  "/status": "/en/status",
 };
 
 export function alternativo(path: string): string | undefined {
@@ -39,6 +40,7 @@ export const UI = {
     links: [
       ["/novidades", "Novidades"],
       ["/apoiar", "Apoiar"],
+      ["/status", "Status"],
       ["/privacidade", "Privacidade"],
       ["/termos", "Termos"],
     ],
@@ -56,6 +58,7 @@ export const UI = {
     links: [
       ["/en/changelog", "What's new"],
       ["/en/support", "Support"],
+      ["/en/status", "Status"],
       ["/en/privacy", "Privacy"],
       ["/en/terms", "Terms"],
     ],

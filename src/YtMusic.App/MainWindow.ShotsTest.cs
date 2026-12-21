@@ -59,6 +59,7 @@ public sealed partial class MainWindow
 				("equalizador", () => ContentFrame.Navigate(typeof(Views.SettingsPage))),
 				("mesa-de-som", () => ContentFrame.Navigate(typeof(Views.SettingsPage))),
 				("mesa-de-som-dj", () => { }),
+				("status-no-app", () => { }),
 				("audicao", () => ContentFrame.Navigate(typeof(Views.HearingTestPage))),
 				("audicao-resultado", () => { }),
 				("audicao-config", () => { }),
@@ -89,6 +90,11 @@ public sealed partial class MainWindow
 				if (name == "equalizador" && ContentFrame.Content is Views.SettingsPage settingsPage)
 				{
 					settingsPage.PrepareEqualizerShot();
+					await Task.Delay(1500);
+				}
+				if (name == "status-no-app" && ContentFrame.Content is Views.SettingsPage statusPage)
+				{
+					statusPage.ShowStatusForShot();
 					await Task.Delay(1500);
 				}
 				if ((name == "mesa-de-som" || name == "mesa-de-som-dj") && ContentFrame.Content is Views.SettingsPage mixerPage)

@@ -1,0 +1,152 @@
+---
+// /status e /en/status: se o Audial está funcionando agora. Os números vêm do conferidor (tools/status-check), que
+// roda no GitHub a cada 30 minutos e publica status.json no ramo "status"; a página lê esse arquivo no navegador,
+// então muda sozinha, sem publicar o site de novo. Os avisos são escritos à mão em status/avisos.json.
+import Pagina from "../layouts/Pagina.astro";
+import type { Lang } from "../i18n";
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = {
+  pt: {
+    title: "Status · Audial",
+    description: "Se o Audial está funcionando agora: busca, tocar músicas, letras, atualizações, Android e site, conferidos a cada 30 minutos.",
+    kicker: "Status",
+    carregando: "Conferindo…",
+    explicacao: "A cada 30 minutos um teste automático faz o que o app faz: busca músicas, abre o áudio de algumas, procura letras e confere se a atualização do Windows e o APK do Android estão no lugar. As barras mostram os últimos 7 dias, um quadradinho por dia.",
+  },
+  en: {
+    title: "Status · Audial",
+    description: "Whether Audial is working right now: search, playing songs, lyrics, updates, Android and the website, checked every 30 minutes.",
+    kicker: "Status",
+    carregando: "Checking…",
+    explicacao: "Every 30 minutes an automatic test does what the app does: searches for songs, opens the audio of a few, looks up lyrics and checks that the Windows update and the Android APK are in place. The bars show the last 7 days, one square per day.",
+  },
+}[lang];
+---
+<Pagina lang={lang} title={t.title} description={t.description}>
+  <main class="status" id="conteudo" data-lang={lang}>
+    <div class="status-head">
+      <span class="kicker">{t.kicker}</span>
+      <h1 id="geral" class="geral carregando"><span class="dot" aria-hidden="true"></span><span id="geralTexto">{t.carregando}</span></h1>
+      <p id="atualizado" class="atualizado"></p>
+    </div>
+    <section id="avisos" class="avisos" aria-live="polite"></section>
+    <section class="itens card" id="itens" aria-busy="true"></section>
+    <p class="status-note">{t.explicacao}</p>
+  </main>
+</Pagina>
+
+<style>
+  .status { max-width: 820px; margin: 0 auto; padding: 72px 24px 120px; }
+  .status-head { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; margin-bottom: 36px; }
+  .geral { display: flex; align-items: center; gap: 14px; font-size: clamp(30px, 4.6vw, 48px); font-weight: 800; letter-spacing: -0.035em; line-height: 1.1; }
+  .dot { width: 18px; height: 18px; border-radius: 50%; background: var(--color-text-muted); flex: none; }
+  .geral.ok .dot { background: #34D399; box-shadow: 0 0 0 6px rgba(52, 211, 153, .16); }
+  .geral.instavel .dot { background: var(--color-warning); box-shadow: 0 0 0 6px rgba(245, 165, 36, .16); }
+  .geral.fora .dot { background: var(--color-danger); box-shadow: 0 0 0 6px rgba(255, 107, 129, .16); }
+  .geral.carregando .dot { animation: pulsa 1.2s ease-in-out infinite; }
+  @keyframes pulsa { 50% { opacity: .35; } }
+  .atualizado { color: var(--color-text-secondary); font-size: 14px; }
+  .avisos { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; }
+  :global(.aviso) { border-radius: 16px; padding: 16px 18px; border: 1px solid var(--color-border-strong); background: var(--color-surface); }
+  :global(.aviso.instavel) { border-color: rgba(245, 165, 36, .45); background: rgba(245, 165, 36, .07); }
+  :global(.aviso.fora) { border-color: rgba(255, 107, 129, .45); background: rgba(255, 107, 129, .07); }
+  :global(.aviso.resolvido) { opacity: .7; }
+  :global(.aviso h3) { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+  :global(.aviso p) { color: var(--color-text-secondary); font-size: 14px; }
+  :global(.aviso small) { display: block; color: var(--color-text-muted); font-size: 12px; margin-top: 6px; }
+  .itens { padding: 6px 22px; gap: 0; }
+  .itens:hover { transform: none; }
+  :global(.item) { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; padding: 16px 0; border-bottom: 1px solid var(--color-border); }
+  :global(.item:last-child) { border-bottom: 0; }
+  :global(.item-nome) { font-weight: 600; font-size: 16px; }
+  :global(.item-estado) { font-size: 14px; font-weight: 600; text-align: right; }
+  :global(.item-estado.ok) { color: #34D399; }
+  :global(.item-estado.instavel) { color: var(--color-warning); }
+  :global(.item-estado.fora) { color: var(--color-danger); }
+  :global(.item-detalhe) { color: var(--color-text-secondary); font-size: 13px; }
+  :global(.barras) { display: flex; gap: 4px; justify-content: flex-end; align-items: center; }
+  :global(.barras span) { width: 14px; height: 22px; border-radius: 4px; background: rgba(255, 255, 255, .08); }
+  :global(.barras span.ok) { background: #34D399; }
+  :global(.barras span.instavel) { background: var(--color-warning); }
+  :global(.barras span.fora) { background: var(--color-danger); }
+  .status-note { color: var(--color-text-muted); font-size: 14px; text-align: center; margin-top: 28px; }
+  @media (max-width: 560px) {
+    :global(.item) { grid-template-columns: 1fr; }
+    :global(.item-estado), :global(.barras) { text-align: left; justify-content: flex-start; }
+  }
+</style>
+
+<script>
+  const URL_STATUS = "https://raw.githubusercontent.com/NightXXT/Audial/status/status.json";
+  const root = document.querySelector<HTMLElement>(".status")!;
+  const en = root.dataset.lang === "en";
+  const T = en
+    ? { ok: "Everything is working", instavel: "Some things are unstable", fora: "Something is down", erro: "Couldn't read the status right now",
+        estado: { ok: "Working", instavel: "Unstable", fora: "Down" }, em: "Checked", resolvido: "Resolved", desde: "Since", aviso: "Notice" }
+    : { ok: "Tudo funcionando", instavel: "Algumas coisas instáveis", fora: "Algo fora do ar", erro: "Não deu para ler o status agora",
+        estado: { ok: "Funcionando", instavel: "Instável", fora: "Fora do ar" }, em: "Conferido", resolvido: "Resolvido", desde: "Desde", aviso: "Aviso" };
+  type Estado = "ok" | "instavel" | "fora";
+  const rank = (e: string) => (e === "fora" ? 2 : e === "instavel" ? 1 : 0);
+  const fmt = (iso: string) => new Date(iso).toLocaleString(en ? "en-US" : "pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+  const el = (tag: string, cls: string, text?: string) => { const e = document.createElement(tag); e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  async function carregar() {
+    const geral = document.getElementById("geral")!;
+    const texto = document.getElementById("geralTexto")!;
+    try {
+      // só no PC de quem testa: ?json=/arquivo.json lê um status de teste
+      const teste = location.hostname === "localhost" ? new URLSearchParams(location.search).get("json") : null;
+      const r = await fetch((teste ?? URL_STATUS) + "?t=" + Math.floor(Date.now() / 60000), { cache: "no-store" });
+      if (!r.ok) throw new Error(String(r.status));
+      const s = await r.json();
+      const g: Estado = s.geral;
+      geral.className = "geral " + g;
+      texto.textContent = T[g];
+      document.getElementById("atualizado")!.textContent = `${T.em} ${fmt(s.atualizado)}`;
+
+      const avisos = document.getElementById("avisos")!;
+      avisos.replaceChildren();
+      for (const a of s.avisos ?? []) {
+        const box = el("article", "aviso " + (a.ativo ? a.nivel ?? "instavel" : "resolvido"));
+        box.append(el("h3", "", (en ? a.titulo_en : a.titulo) || a.titulo || T.aviso));
+        const corpo = (en ? a.texto_en : a.texto) || a.texto;
+        if (corpo) box.append(el("p", "", corpo));
+        box.append(el("small", "", a.ativo ? `${T.desde} ${fmt(a.inicio)}` : `${T.resolvido} · ${fmt(a.fim)}`));
+        avisos.append(box);
+      }
+
+      const itens = document.getElementById("itens")!;
+      itens.replaceChildren();
+      const dias = [...Array(7)].map((_, i) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - 6 + i); return d.getTime(); });
+      for (const it of s.itens) {
+        const linha = el("div", "item");
+        linha.append(el("span", "item-nome", en ? it.nome_en : it.nome));
+        linha.append(el("span", "item-estado " + it.estado, T.estado[it.estado as Estado]));
+        linha.append(el("span", "item-detalhe", (en ? it.detalhe_en : it.detalhe) ?? it.detalhe));
+        const barras = el("span", "barras");
+        const hist: [number, string][] = s.historico?.[it.id] ?? [];
+        dias.forEach((inicio, i) => {
+          const fim = inicio + 86400000;
+          const doDia = hist.filter(([t]) => t * 1000 >= inicio && t * 1000 < fim).map(([, e]) => e);
+          const pior = doDia.reduce((a, e) => (rank(e) > rank(a) ? e : a), doDia.length ? "ok" : "");
+          const b = el("span", pior);
+          const nome = new Date(inicio).toLocaleDateString(en ? "en-US" : "pt-BR", { weekday: "short", day: "2-digit" });
+          const falhas = doDia.filter((e) => e !== "ok").length;
+          b.title = doDia.length ? `${nome}: ${doDia.length - falhas}/${doDia.length} ${en ? "checks ok" : "conferências ok"}` : nome;
+          barras.append(b);
+          if (i === 6) b.setAttribute("aria-label", b.title);
+        });
+        linha.append(barras);
+        itens.append(linha);
+      }
+      itens.setAttribute("aria-busy", "false");
+    } catch {
+      geral.className = "geral";
+      texto.textContent = T.erro;
+    }
+  }
+  carregar();
+  setInterval(carregar, 5 * 60 * 1000);
+</script>

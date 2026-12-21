@@ -940,5 +940,17 @@
  "Não tem próxima música na fila para ouvir antes.": "There is no next track in the queue to hear first.",
  "Escolha o fone da pré-escuta em Configurações, Mesa de som e DJ.": "Choose the pre-listen headphones in Settings, Mixing desk and DJ.",
  "O fone da pré-escuta é o mesmo aparelho do som principal: escolha outro, senão o público ouve.": "The pre-listen headphones are the same device as the main sound: choose another one, or the audience will hear it.",
- "Não deu para abrir a próxima música na pré-escuta.": "Could not open the next track for pre-listen."
+ "Não deu para abrir a próxima música na pré-escuta.": "Could not open the next track for pre-listen.",
+ "Tudo funcionando": "Everything is working",
+ "O YouTube não está deixando tocar músicas agora": "YouTube is not letting songs play right now",
+ "Uma parte do Audial está fora do ar": "Part of Audial is down",
+ "O YouTube está instável agora: algumas músicas podem demorar": "YouTube is unstable right now: some songs may take longer",
+ "Algumas coisas estão instáveis": "Some things are unstable",
+ "{0} (conferido às {1:HH:mm})": "{0} (checked at {1:HH:mm})",
+ "Aviso do Audial: {0}. Não é problema no seu PC.": "Audial notice: {0}. It is not a problem with your PC.",
+ "O YouTube está instável agora, não é problema no seu PC. Mais em audial.com.br/status.": "YouTube is unstable right now, it is not a problem with your PC. More at audial.com.br/status.",
+ "Status: {0}.": "Status: {0}.",
+ "Status: conferindo…": "Status: checking…",
+ "Status: não deu para conferir agora.": "Status: could not check right now.",
+ "Ver o status": "See the status"
 }

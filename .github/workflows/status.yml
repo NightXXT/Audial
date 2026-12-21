@@ -1,0 +1,54 @@
+# Página de status (audial.com.br/status): a cada 30 minutos o conferidor (tools/status-check) faz o que o app faz e
+# publica no ramo "status" (sem histórico de commits; o histórico de 7 dias fica dentro do JSON):
+#   status.json     com o histórico, para a página (lido em https://raw.githubusercontent.com/NightXXT/Audial/status/status.json)
+#   status-app.json sem o histórico (~1 KB), para o app, que lê de hora em hora
+# Avisos escritos à mão: status/avisos.json na main (mudar esse arquivo roda o conferidor na hora).
+name: Status
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["status/avisos.json", "tools/status-check/**"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: status
+  cancel-in-progress: false
+
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Status anterior (para o histórico)
+        run: |
+          if git fetch --depth=1 origin status 2>/dev/null; then
+            git show FETCH_HEAD:status.json > anterior.json || echo '{}' > anterior.json
+          else
+            echo '{}' > anterior.json
+          fi
+
+      - name: Conferir
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: dotnet run --project tools/status-check -c Release -- --out status.json --previous anterior.json --avisos status/avisos.json
+
+      - name: Publicar no ramo status
+        run: |
+          mkdir publicar && cp status.json status-app.json publicar/
+          cd publicar
+          git init -q -b status
+          git add status.json status-app.json
+          git -c user.name="Audial Status" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "status $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" status
