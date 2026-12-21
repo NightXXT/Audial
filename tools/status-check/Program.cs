@@ -84,6 +84,13 @@ results.Add(await Check("tocar", "Tocar músicas", "Playing songs", async () =>
 			why.Add(error);
 		}
 	}
+	// O YouTube pede "prove que não é um robô" para servidores de datacenter, como os do GitHub, mesmo com tudo
+	// funcionando na casa das pessoas. Dali isso não prova nada: "desconhecido", e nunca "fora" (num PC comum, prova).
+	bool datacenter = Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true";
+	if (datacenter && ok == 0 && why.Any(w => w.Contains("not a bot", StringComparison.OrdinalIgnoreCase)))
+	{
+		return ("desconhecido", "o YouTube não deixa conferir daqui do servidor de testes", "YouTube doesn't allow this check from the test server");
+	}
 	string state = ok == ids.Length ? "ok" : ok > 0 ? "instavel" : "fora";
 	string reason = why.Count > 0 ? " · " + why.Distinct().First() : "";
 	return (state, $"{ok} de {ids.Length} músicas tocaram" + reason, $"{ok} of {ids.Length} songs played" + reason);
@@ -173,8 +180,23 @@ foreach (Item item in results)
 			list.Add(pair.DeepClone());
 		}
 	}
-	list.Add(new JsonArray(now.ToUnixTimeSeconds(), item.State));
+	if (item.State != "desconhecido")
+	{
+		list.Add(new JsonArray(now.ToUnixTimeSeconds(), item.State));
+	}
 	history[item.Id] = list;
+}
+
+// Não deu para conferir agora, mas outra rodada (a do PC) conferiu há menos de 2 horas: vale o resultado dela.
+for (int i = 0; i < results.Count; i++)
+{
+	Item item = results[i];
+	if (item.State == "desconhecido" && history[item.Id] is JsonArray { Count: > 0 } h && h[^1] is JsonArray last
+		&& now.ToUnixTimeSeconds() - last[0]!.GetValue<long>() < 2 * 3600)
+	{
+		string at = DateTimeOffset.FromUnixTimeSeconds(last[0]!.GetValue<long>()).ToOffset(TimeSpan.FromHours(-3)).ToString("HH:mm");
+		results[i] = item with { State = last[1]!.GetValue<string>(), Detail = $"última conferência às {at}", DetailEn = $"last checked at {at} (Brasília time)" };
+	}
 }
 
 int Rank(string s) => s switch { "fora" => 2, "instavel" => 1, _ => 0 };

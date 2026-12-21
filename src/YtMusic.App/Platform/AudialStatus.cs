@@ -128,7 +128,8 @@ public sealed class AudialStatus : IDisposable
 		}
 		string line = Notice ?? Overall switch
 		{
-			"ok" => L.T("Tudo funcionando"),
+			// "desconhecido": GitHub's servers can't check the playing part (YouTube refuses them), so don't promise it
+			"ok" => Playing is "desconhecido" ? L.T("Nenhum problema conhecido") : L.T("Tudo funcionando"),
 			"fora" => Playing is "fora" ? L.T("O YouTube não está deixando tocar músicas agora") : L.T("Uma parte do Audial está fora do ar"),
 			_ => Playing is "instavel" or "fora" ? L.T("O YouTube está instável agora: algumas músicas podem demorar") : L.T("Algumas coisas estão instáveis"),
 		};

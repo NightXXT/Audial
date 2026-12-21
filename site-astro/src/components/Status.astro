@@ -65,6 +65,7 @@ const t = {
   :global(.item-estado.ok) { color: #34D399; }
   :global(.item-estado.instavel) { color: var(--color-warning); }
   :global(.item-estado.fora) { color: var(--color-danger); }
+  :global(.item-estado.desconhecido) { color: var(--color-text-secondary); }
   :global(.item-detalhe) { color: var(--color-text-secondary); font-size: 13px; }
   :global(.barras) { display: flex; gap: 4px; justify-content: flex-end; align-items: center; }
   :global(.barras span) { width: 14px; height: 22px; border-radius: 4px; background: rgba(255, 255, 255, .08); }
@@ -83,10 +84,10 @@ const t = {
   const root = document.querySelector<HTMLElement>(".status")!;
   const en = root.dataset.lang === "en";
   const T = en
-    ? { ok: "Everything is working", instavel: "Some things are unstable", fora: "Something is down", erro: "Couldn't read the status right now", velho: "No recent check",
-        estado: { ok: "Working", instavel: "Unstable", fora: "Down" }, em: "Checked", resolvido: "Resolved", desde: "Since", aviso: "Notice" }
-    : { ok: "Tudo funcionando", instavel: "Algumas coisas instáveis", fora: "Algo fora do ar", erro: "Não deu para ler o status agora", velho: "Sem conferência recente",
-        estado: { ok: "Funcionando", instavel: "Instável", fora: "Fora do ar" }, em: "Conferido", resolvido: "Resolvido", desde: "Desde", aviso: "Aviso" };
+    ? { ok: "Everything is working", instavel: "Some things are unstable", fora: "Something is down", erro: "Couldn't read the status right now", velho: "No recent check", parcial: "No known problems",
+        estado: { ok: "Working", instavel: "Unstable", fora: "Down", desconhecido: "Not checked" }, em: "Checked", resolvido: "Resolved", desde: "Since", aviso: "Notice" }
+    : { ok: "Tudo funcionando", instavel: "Algumas coisas instáveis", fora: "Algo fora do ar", erro: "Não deu para ler o status agora", velho: "Sem conferência recente", parcial: "Nenhum problema conhecido",
+        estado: { ok: "Funcionando", instavel: "Instável", fora: "Fora do ar", desconhecido: "Sem conferência" }, em: "Conferido", resolvido: "Resolvido", desde: "Desde", aviso: "Aviso" };
   type Estado = "ok" | "instavel" | "fora";
   const rank = (e: string) => (e === "fora" ? 2 : e === "instavel" ? 1 : 0);
   const fmt = (iso: string) => new Date(iso).toLocaleString(en ? "en-US" : "pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -105,7 +106,7 @@ const t = {
       // o conferidor roda a cada 30 min: com mais de 2 h sem conferir, o último resultado já não vale para "agora"
       const velho = Date.now() - new Date(s.atualizado).getTime() > 2 * 3600 * 1000;
       geral.className = "geral " + (velho ? "" : g);
-      texto.textContent = velho ? T.velho : T[g];
+      texto.textContent = velho ? T.velho : g === "ok" && s.itens.some((i: { estado: string }) => i.estado === "desconhecido") ? T.parcial : T[g];
       document.getElementById("atualizado")!.textContent = `${T.em} ${fmt(s.atualizado)}`;
 
       const avisos = document.getElementById("avisos")!;
@@ -125,7 +126,7 @@ const t = {
       for (const it of s.itens) {
         const linha = el("div", "item");
         linha.append(el("span", "item-nome", en ? it.nome_en : it.nome));
-        linha.append(el("span", "item-estado " + it.estado, T.estado[it.estado as Estado]));
+        linha.append(el("span", "item-estado " + it.estado, T.estado[it.estado as keyof typeof T.estado] ?? it.estado));
         linha.append(el("span", "item-detalhe", (en ? it.detalhe_en : it.detalhe) ?? it.detalhe));
         const barras = el("span", "barras");
         const hist: [number, string][] = s.historico?.[it.id] ?? [];

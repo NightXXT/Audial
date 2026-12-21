@@ -953,5 +953,6 @@
  "Status: conferindo…": "Status: checking…",
  "Status: não deu para conferir agora.": "Status: could not check right now.",
  "Ver o status": "See the status",
- "Status: sem conferência recente.": "Status: no recent check."
+ "Status: sem conferência recente.": "Status: no recent check.",
+ "Nenhum problema conhecido": "No known problems"
 }
