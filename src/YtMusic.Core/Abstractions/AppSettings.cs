@@ -176,4 +176,41 @@ public sealed class AppSettings
 
 	/// <summary>Background: "obsidiana", "tingido" (tinted with the accent) or "preto".</summary>
 	public string BackgroundStyle { get; set; } = "obsidiana";
+
+	// ---------- Mesa de som e DJ ----------
+
+	/// <summary>Where the sound goes: a WASAPI endpoint id, or null for the Windows default (follows it when it changes).</summary>
+	public string? OutputDeviceId { get; set; }
+
+	/// <summary>"shared" (normal), "exclusive" (WASAPI exclusive, less delay, only Audial on that device) or "asio".</summary>
+	public string OutputMode { get; set; } = "shared";
+
+	/// <summary>ASIO driver name (as in HKLM\SOFTWARE\ASIO), for OutputMode "asio".</summary>
+	public string? AsioDriver { get; set; }
+
+	/// <summary>First ASIO output channel (0 = outputs 1-2, 2 = outputs 3-4…).</summary>
+	public int AsioChannel { get; set; }
+
+	/// <summary>"Som direto para a mesa": no equaliser, spatial sound, corrections or limiter; the mixer does the rest.</summary>
+	public bool CleanOutput { get; set; }
+
+	/// <summary>"Modo show": no Automix, and at the end of each track the next one waits, ready, for Play.</summary>
+	public bool ShowMode { get; set; }
+
+	/// <summary>Seconds of "Fade e parar".</summary>
+	public double ShowFadeSeconds { get; set; } = 3;
+
+	/// <summary>Headphones for "Pré-escuta" (the next track before it goes out): a WASAPI endpoint id.</summary>
+	public string? CueDeviceId { get; set; }
+
+	/// <summary>Pré-escuta volume, 0–1.</summary>
+	public double CueVolume { get; set; } = 0.8;
+
+	public bool MidiEnabled { get; set; }
+
+	/// <summary>MIDI input (DJ controller) by name; null = the first one found.</summary>
+	public string? MidiDevice { get; set; }
+
+	/// <summary>Action → control ("note:ch:n" or "cc:ch:n"), learned in Settings.</summary>
+	public System.Collections.Generic.Dictionary<string, string> MidiMap { get; set; } = new System.Collections.Generic.Dictionary<string, string>();
 }

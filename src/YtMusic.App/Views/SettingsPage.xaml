@@ -214,6 +214,15 @@
                     </StackPanel>
                 </StackPanel>
             </Border>
+            <Border x:Name="MixerCard" Style="{StaticResource Card.Border}">
+                <StackPanel Spacing="14">
+                    <StackPanel Orientation="Horizontal" Spacing="14">
+                        <Border Width="40" Height="40" CornerRadius="12" Background="{StaticResource Brush.AccentSoft}"><FontIcon Glyph="&#xE8D6;" FontSize="20" Foreground="{StaticResource Brush.Rose}" /></Border>
+                        <TextBlock Text="{l:Tx T='Mesa de som e DJ'}" Style="{StaticResource Text.Heading}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel x:Name="MixerPanel" Spacing="14" />
+                </StackPanel>
+            </Border>
             <Border Style="{StaticResource Card.Border}">
                 <StackPanel Spacing="12">
                     <StackPanel Orientation="Horizontal" Spacing="14">

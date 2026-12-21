@@ -57,6 +57,8 @@ public sealed partial class MainWindow
 				("configuracoes", () => ContentFrame.Navigate(typeof(Views.SettingsPage))),
 				("artista", () => { if (artist != null) ContentFrame.Navigate(typeof(Views.ArtistPage), artist); }),
 				("equalizador", () => ContentFrame.Navigate(typeof(Views.SettingsPage))),
+				("mesa-de-som", () => ContentFrame.Navigate(typeof(Views.SettingsPage))),
+				("mesa-de-som-dj", () => { }),
 				("audicao", () => ContentFrame.Navigate(typeof(Views.HearingTestPage))),
 				("audicao-resultado", () => { }),
 				("audicao-config", () => { }),
@@ -87,6 +89,11 @@ public sealed partial class MainWindow
 				if (name == "equalizador" && ContentFrame.Content is Views.SettingsPage settingsPage)
 				{
 					settingsPage.PrepareEqualizerShot();
+					await Task.Delay(1500);
+				}
+				if ((name == "mesa-de-som" || name == "mesa-de-som-dj") && ContentFrame.Content is Views.SettingsPage mixerPage)
+				{
+					mixerPage.ShowMixerForShot(name == "mesa-de-som-dj");
 					await Task.Delay(1500);
 				}
 				await SaveShotAsync(Path.Combine(folder, name + ".png"));

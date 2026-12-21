@@ -558,6 +558,7 @@ public partial class App : Application
 		services.AddSingleton<Platform.Games.GameRadioServer>();
 		services.AddSingleton<Platform.Games.CabinMode>();
 		services.AddSingleton<Platform.Games.GameButtons>();
+		services.AddSingleton<Platform.Mixer.DjController>();
 		services.AddSingleton<PlaybackMemory>();
 		services.AddSingleton<YtMusic.App.Theme.ThemeService>();
 		services.AddSingleton<PlayerViewModel>();

@@ -6,8 +6,10 @@ using System.Threading.Tasks;
 using NAudio.CoreAudioApi;
 using NAudio.CoreAudioApi.Interfaces;
 using NAudio.Wave;
+using NAudio.Wave.Asio;
 using NAudio.Wave.SampleProviders;
 using YtMusic.App.Platform.Audio.Dsp;
+using YtMusic.Core.Localization;
 
 namespace YtMusic.App.Platform.Audio;
 
@@ -16,6 +18,9 @@ namespace YtMusic.App.Platform.Audio;
 /// then go through the equaliser, the spatial sound, the headphone correction and the limiter, and out to the default sound device with
 /// WASAPI. Following a new default device, recovering a lost one and closing the device after a while of silence
 /// (so the PC can sleep) all happen here too.
+/// "Mesa de som e DJ": the output can also be a chosen device, WASAPI exclusive (less delay) or an ASIO driver (sound
+/// cards and digital mixers, on a chosen pair of outputs), and <see cref="Clean"/> skips every effect so the mixer gets
+/// the track as it is. A second engine with <see cref="IsCue"/> plays the Pré-escuta on the DJ's headphones.
 /// Debug: AUDIAL_RECORD=&lt;file.wav&gt; writes the mix (before the volume) to a WAV file.
 /// </summary>
 internal sealed class AudioEngine : ISampleProvider, IDisposable
@@ -48,7 +53,13 @@ internal sealed class AudioEngine : ISampleProvider, IDisposable
 
 	private long _frame;
 
-	private WasapiOut? _output;
+	private IWavePlayer? _output;
+
+	private readonly DjEq _djEq = new DjEq(SampleRate);
+
+	private float _fade = 1f, _fadeTarget = 1f, _fadeStep;
+
+	private StaThread? _asioThread;
 
 	private bool _opening;
 
@@ -84,6 +95,107 @@ internal sealed class AudioEngine : ISampleProvider, IDisposable
 	public long Frame => Interlocked.Read(ref _frame);
 
 	public string? DeviceName { get; private set; }
+
+	/// <summary>What went wrong the last time the chosen output was opened (shown in Settings), or null.</summary>
+	public string? OutputProblem { get; private set; }
+
+	/// <summary>WASAPI endpoint id; null follows the Windows default.</summary>
+	public string? DeviceId { get; private set; }
+
+	/// <summary>"shared", "exclusive" or "asio".</summary>
+	public string Mode { get; private set; } = "shared";
+
+	public string? AsioDriver { get; private set; }
+
+	public int AsioChannel { get; private set; }
+
+	/// <summary>"Som direto para a mesa": decks and volume only, no effects and no limiter.</summary>
+	public bool Clean { get; set; }
+
+	/// <summary>The Pré-escuta engine (headphones): always clean, and never fed to the game radio or the hearing test.</summary>
+	public bool IsCue { get; init; }
+
+	/// <summary>The DJ mixer knobs (grave, médio, agudo) of a MIDI controller.</summary>
+	public DjEq DjEq => _djEq;
+
+	public event EventHandler? OutputChanged;
+
+	/// <summary>Picks where the sound goes; reopens the output if it is open and something changed.</summary>
+	public void Configure(string? deviceId, string? mode, string? asioDriver, int asioChannel)
+	{
+		mode = mode is "exclusive" or "asio" ? mode : "shared";
+		deviceId = string.IsNullOrWhiteSpace(deviceId) ? null : deviceId;
+		asioDriver = string.IsNullOrWhiteSpace(asioDriver) ? null : asioDriver;
+		asioChannel = Math.Max(0, asioChannel);
+		if (deviceId == DeviceId && mode == Mode && asioDriver == AsioDriver && asioChannel == AsioChannel)
+		{
+			return;
+		}
+		DeviceId = deviceId;
+		Mode = mode;
+		AsioDriver = asioDriver;
+		AsioChannel = asioChannel;
+		App.Diagnose($"Audio output set to {mode}{(mode == "asio" ? " " + asioDriver + " ch " + (asioChannel + 1) : deviceId != null ? " " + deviceId : " (default)")}{(IsCue ? " [cue]" : "")}");
+		bool open;
+		lock (_gate)
+		{
+			open = _output != null || _opening;
+		}
+		if (open)
+		{
+			Task.Run(delegate
+			{
+				CloseOutput();
+				EnsureOutput();
+			});
+		}
+	}
+
+	/// <summary>Fades the whole output to <paramref name="target"/> (0–1) in <paramref name="seconds"/> ("Fade e parar").</summary>
+	public void FadeTo(float target, double seconds)
+	{
+		target = Math.Clamp(target, 0f, 1f);
+		Volatile.Write(ref _fadeStep, seconds <= 0.001 ? 1f : 1f / (float)(seconds * SampleRate));
+		Volatile.Write(ref _fadeTarget, target);
+	}
+
+	/// <summary>The sound devices Windows has right now (id, name).</summary>
+	public static (string Id, string Name)[] RenderDevices()
+	{
+		try
+		{
+			using var e = new MMDeviceEnumerator();
+			return e.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active).Select(d => (d.ID, d.FriendlyName)).ToArray();
+		}
+		catch (Exception ex) when (!(ex is OutOfMemoryException))
+		{
+			App.Diagnose("Could not list the sound devices: " + ex.Message);
+			return Array.Empty<(string, string)>();
+		}
+	}
+
+	/// <summary>ASIO drivers installed (names only: nothing is opened).</summary>
+	public static string[] AsioDrivers()
+	{
+		try
+		{
+			return AsioOut.GetDriverNames();
+		}
+		catch (Exception ex) when (!(ex is OutOfMemoryException))
+		{
+			return Array.Empty<string>();
+		}
+	}
+
+	/// <summary>Opens the ASIO driver's own control panel (buffer size, sample rate, routing).</summary>
+	public void ShowAsioPanel()
+	{
+		if (Mode != "asio" || _output is not AsioOut asio)
+		{
+			return;
+		}
+		_asioThread?.Run(() => asio.ShowControlPanel());
+	}
 
 	public AudioEngine()
 	{
@@ -180,9 +292,16 @@ internal sealed class AudioEngine : ISampleProvider, IDisposable
 				_watcher = new DeviceWatcher(this);
 				_enumerator.RegisterEndpointNotificationCallback(_watcher);
 			}
-			MMDevice device = _enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
-			var output = new WasapiOut(device, AudioClientShareMode.Shared, useEventSync: true, LatencyMs);
-			output.Init(new DeviceFeed(this));
+			if (Mode == "asio")
+			{
+				if (OpenAsio())
+				{
+					return;
+				}
+				// the driver didn't open: play on the Windows device instead of going silent
+			}
+			MMDevice device = ChosenDevice();
+			IWavePlayer output = Mode == "exclusive" ? OpenExclusive(device) ?? OpenShared(device) : OpenShared(device);
 			// (test copies are kept silent by MuteOutput in the feed alone: NAudio's WasapiOut.Volume is the device's master
 			// volume, the whole PC's, and setting it to 0 here muted the person's own sound during every test run)
 			output.PlaybackStopped += OnPlaybackStopped;
@@ -197,7 +316,12 @@ internal sealed class AudioEngine : ISampleProvider, IDisposable
 			}
 			output.Play();
 			DeviceName = device.FriendlyName;
-			App.Diagnose("Audio output: " + device.FriendlyName + (MuteOutput ? " (muted for tests)" : ""));
+			if (Mode == "shared")
+			{
+				OutputProblem = DeviceId != null && device.ID != DeviceId ? L.T("O aparelho escolhido não está ligado agora: tocando no padrão do Windows.") : null;
+			}
+			App.Diagnose("Audio output: " + device.FriendlyName + (output is WasapiOut w && Mode == "exclusive" && OutputProblem == null ? " (exclusive)" : "") + (IsCue ? " [cue]" : "") + (MuteOutput ? " (muted for tests)" : ""));
+			OutputChanged?.Invoke(this, EventArgs.Empty);
 		}
 		catch (Exception ex) when (!(ex is OutOfMemoryException))
 		{
@@ -213,9 +337,139 @@ internal sealed class AudioEngine : ISampleProvider, IDisposable
 		}
 	}
 
+	/// <summary>The chosen device if it is there and on, else the Windows default.</summary>
+	private MMDevice ChosenDevice()
+	{
+		if (DeviceId != null)
+		{
+			try
+			{
+				MMDevice d = _enumerator!.GetDevice(DeviceId);
+				if (d.State == DeviceState.Active)
+				{
+					return d;
+				}
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException))
+			{
+			}
+			App.Diagnose("Chosen audio device not available, using the default");
+		}
+		return _enumerator!.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+	}
+
+	private IWavePlayer OpenShared(MMDevice device)
+	{
+		var output = new WasapiOut(device, AudioClientShareMode.Shared, useEventSync: true, LatencyMs);
+		output.Init(new DeviceFeed(this, SampleFormat.Float));
+		return output;
+	}
+
+	/// <summary>
+	/// WASAPI exclusive: only Audial on that device, no Windows mixer in between (less delay, the bits go out as they
+	/// are). Devices differ in what they take, so 32-bit float, 24-bit and 16-bit are tried at 48 kHz; null if none.
+	/// </summary>
+	private IWavePlayer? OpenExclusive(MMDevice device)
+	{
+		foreach (SampleFormat f in new[] { SampleFormat.Float, SampleFormat.Int24, SampleFormat.Int16 })
+		{
+			WaveFormat format = DeviceFeed.FormatOf(f);
+			try
+			{
+				if (!device.AudioClient.IsFormatSupported(AudioClientShareMode.Exclusive, format))
+				{
+					continue;
+				}
+				var output = new WasapiOut(device, AudioClientShareMode.Exclusive, useEventSync: true, 20);
+				output.Init(new DeviceFeed(this, f));
+				OutputProblem = null;
+				App.Diagnose($"Exclusive output as {format}");
+				return output;
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException))
+			{
+				App.Diagnose($"Exclusive {f} failed: {ex.GetType().Name} {ex.Message}");
+			}
+		}
+		OutputProblem = L.T("Esse aparelho não aceitou o modo exclusivo (talvez outro programa esteja usando ele): tocando no modo normal.");
+		return null;
+	}
+
+	/// <summary>Opens the ASIO driver on its own STA thread (drivers are COM objects made for one thread).</summary>
+	private bool OpenAsio()
+	{
+		string? driver = AsioDriver;
+		if (driver == null)
+		{
+			OutputProblem = L.T("Escolha o driver ASIO da placa ou da mesa.");
+			return false;
+		}
+		_asioThread ??= new StaThread("Audial ASIO");
+		AsioOut? asio = null;
+		string? problem = null;
+		_asioThread.Run(delegate
+		{
+			try
+			{
+				asio = new AsioOut(driver) { ChannelOffset = AsioChannel };
+				if (!asio.IsSampleRateSupported(SampleRate))
+				{
+					problem = L.F("O driver {0} não aceita 48 kHz. Mude a taxa para 48000 Hz no painel do driver ou da mesa.", driver);
+					asio.Dispose();
+					asio = null;
+					return;
+				}
+				if (AsioChannel + 2 > asio.DriverOutputChannelCount)
+				{
+					problem = L.F("O driver {0} tem só {1} saídas: escolha um par de canais que exista.", driver, asio.DriverOutputChannelCount);
+					asio.Dispose();
+					asio = null;
+					return;
+				}
+				asio.Init(new DeviceFeed(this, SampleFormat.Float));
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException))
+			{
+				problem = L.F("Não deu para abrir o driver {0} ({1}). Outro programa pode estar usando ele.", driver, ex.Message);
+				try
+				{
+					asio?.Dispose();
+				}
+				catch (Exception)
+				{
+				}
+				asio = null;
+			}
+		});
+		if (asio == null)
+		{
+			OutputProblem = problem;
+			App.Diagnose("ASIO output failed: " + problem);
+			return false;
+		}
+		asio.PlaybackStopped += OnPlaybackStopped;
+		lock (_gate)
+		{
+			if (_disposed)
+			{
+				AsioOut a = asio;
+				_asioThread.Run(() => a.Dispose());
+				return true;
+			}
+			_output = asio;
+		}
+		AsioOut started = asio;
+		_asioThread.Run(() => started.Play());
+		OutputProblem = null;
+		DeviceName = $"{driver} · {L.T("saídas")} {AsioChannel + 1}-{AsioChannel + 2}";
+		App.Diagnose($"Audio output: ASIO {driver}, outputs {AsioChannel + 1}-{AsioChannel + 2}, {asio.FramesPerBuffer} frames per buffer{(MuteOutput ? " (muted for tests)" : "")}");
+		OutputChanged?.Invoke(this, EventArgs.Empty);
+		return true;
+	}
+
 	private void CloseOutput()
 	{
-		WasapiOut? output;
+		IWavePlayer? output;
 		lock (_gate)
 		{
 			output = _output;
@@ -224,8 +478,20 @@ internal sealed class AudioEngine : ISampleProvider, IDisposable
 		}
 		try
 		{
-			output?.Stop();
-			output?.Dispose();
+			if (output is AsioOut asio && _asioThread != null)
+			{
+				// ASIO is stopped and released on the thread that opened it
+				_asioThread.Run(delegate
+				{
+					asio.Stop();
+					asio.Dispose();
+				});
+			}
+			else
+			{
+				output?.Stop();
+				output?.Dispose();
+			}
 		}
 		catch (Exception ex) when (!(ex is OutOfMemoryException))
 		{
@@ -258,7 +524,14 @@ internal sealed class AudioEngine : ISampleProvider, IDisposable
 			{
 				try
 				{
-					(sender as IDisposable)?.Dispose();
+					if (sender is AsioOut asio && _asioThread != null)
+					{
+						_asioThread.Run(() => asio.Dispose());
+					}
+					else
+					{
+						(sender as IDisposable)?.Dispose();
+					}
 				}
 				catch (Exception ex) when (!(ex is OutOfMemoryException))
 				{
@@ -288,8 +561,22 @@ internal sealed class AudioEngine : ISampleProvider, IDisposable
 		});
 	}
 
+	/// <summary>The chosen device was plugged back in or unplugged: move to it, or off it.</summary>
+	private void OnDeviceStateChanged(string deviceId)
+	{
+		if (DeviceId != null && Mode != "asio" && string.Equals(deviceId, DeviceId, StringComparison.OrdinalIgnoreCase))
+		{
+			App.Diagnose("Chosen audio device changed state");
+			ScheduleReopen(TimeSpan.FromMilliseconds(500));
+		}
+	}
+
 	private void OnDefaultDeviceChanged()
 	{
+		if (DeviceId != null || Mode == "asio")
+		{
+			return; // a device of its own was chosen: the Windows default doesn't matter
+		}
 		bool open;
 		lock (_gate)
 		{
@@ -370,7 +657,17 @@ internal sealed class AudioEngine : ISampleProvider, IDisposable
 		{
 			d.Render(buffer, offset, frames, frame);
 		}
-		Meter.Process(buffer, offset, frames, LiveMeter.Now + LatencyMs * 0.75 / 1000);
+		if (!IsCue)
+		{
+			Meter.Process(buffer, offset, frames, LiveMeter.Now + LatencyMs * 0.75 / 1000);
+		}
+		_djEq.Process(buffer, offset, frames);
+		if (Clean || IsCue)
+		{
+			// "Som direto para a mesa" (and the Pré-escuta): the mixer gets the track as it is
+			FinishBlock(buffer, offset, frames, frame, startTicks);
+			return count;
+		}
 		_equalizer.Process(buffer, offset, frames);
 		_spatializer.Process(buffer, offset, frames);
 		_correction.Process(buffer, offset, frames);
@@ -410,21 +707,38 @@ internal sealed class AudioEngine : ISampleProvider, IDisposable
 		_limiter.Process(buffer, offset, frames);
 		_minLimiterGain = Math.Min(_minLimiterGain, _limiter.MinGainSinceLastCall());
 		_clipped += _limiter.TakeClipped();
+		FinishBlock(buffer, offset, frames, frame, startTicks);
+		return count;
+	}
+
+	/// <summary>Recording, the game radio, the fade and the volume: the end of every block, with or without effects.</summary>
+	private void FinishBlock(float[] buffer, int offset, int frames, long frame, long startTicks)
+	{
 		_recorder?.WriteSamples(buffer, offset, frames * 2);
-		Games.GameRadioTap? tap = Tap;
-		tap?.Write(buffer, offset, frames);
+		if (!IsCue)
+		{
+			Games.GameRadioTap? tap = Tap;
+			tap?.Write(buffer, offset, frames);
+		}
 		const float k = 0.0012f; // ~20 ms glide
+		float fadeTarget = Volatile.Read(ref _fadeTarget);
+		float fadeStep = Volatile.Read(ref _fadeStep);
 		for (int i = 0; i < frames; i++)
 		{
 			_volume += (_volumeTarget - _volume) * k;
+			if (_fade != fadeTarget)
+			{
+				_fade = _fade < fadeTarget ? Math.Min(fadeTarget, _fade + fadeStep) : Math.Max(fadeTarget, _fade - fadeStep);
+			}
+			// the fade follows the ear (squared), so the last second doesn't sound like a cut
+			float g = _volume * _fade * _fade;
 			int j = offset + i * 2;
-			buffer[j] *= _volume;
-			buffer[j + 1] *= _volume;
+			buffer[j] *= g;
+			buffer[j + 1] *= g;
 			_peakOut = Math.Max(_peakOut, Math.Max(Math.Abs(buffer[j]), Math.Abs(buffer[j + 1])));
 		}
 		Interlocked.Exchange(ref _frame, frame + frames);
 		_maxWorkMs = Math.Max(_maxWorkMs, (System.Diagnostics.Stopwatch.GetTimestamp() - startTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
-		return count;
 	}
 
 	/// <summary>Every 10 s while playing, one diagnostics line on how healthy the output is.</summary>
@@ -463,6 +777,7 @@ internal sealed class AudioEngine : ISampleProvider, IDisposable
 			d.Dispose();
 		}
 		CloseOutput();
+		_asioThread?.Dispose();
 		try
 		{
 			if (_watcher != null)
@@ -513,39 +828,132 @@ internal sealed class AudioEngine : ISampleProvider, IDisposable
 	/// away into a loud buzz when paused with the equaliser off. The engine now always works on a real float[] and
 	/// only this copy touches the device's bytes.
 	/// </summary>
+	private enum SampleFormat
+	{
+		Float,
+		Int24,
+		Int16,
+	}
+
 	private sealed class DeviceFeed : IWaveProvider
 	{
 		private readonly AudioEngine _engine;
 
+		private readonly SampleFormat _format;
+
+		private readonly int _bytes;
+
 		private float[] _mix = new float[4096];
 
-		public DeviceFeed(AudioEngine engine)
+		public DeviceFeed(AudioEngine engine, SampleFormat format)
 		{
 			_engine = engine;
+			_format = format;
+			_bytes = format switch { SampleFormat.Int24 => 3, SampleFormat.Int16 => 2, _ => 4 };
+			WaveFormat = FormatOf(format);
 		}
 
-		public WaveFormat WaveFormat => _engine.WaveFormat;
+		public static WaveFormat FormatOf(SampleFormat f) => f switch
+		{
+			SampleFormat.Int24 => new WaveFormat(SampleRate, 24, 2),
+			SampleFormat.Int16 => new WaveFormat(SampleRate, 16, 2),
+			_ => WaveFormat.CreateIeeeFloatWaveFormat(SampleRate, 2),
+		};
+
+		public WaveFormat WaveFormat { get; }
 
 		public int Read(byte[] buffer, int offset, int count)
 		{
-			int samples = count / 4;
+			int samples = count / _bytes;
 			if (_mix.Length < samples)
 			{
 				_mix = new float[samples];
 			}
 			_engine.Read(_mix, 0, samples);
 			// the hearing test's beeps replace whatever is playing (the music is paused during the test anyway)
-			TestTone.Render(_mix, samples);
-			if (MuteOutput || MuteForGameRadio)
+			if (!_engine.IsCue)
 			{
-				Array.Clear(buffer, offset, samples * 4);
+				TestTone.Render(_mix, samples);
 			}
-			else
+			if (MuteOutput || (MuteForGameRadio && !_engine.IsCue))
+			{
+				Array.Clear(buffer, offset, samples * _bytes);
+			}
+			else if (_format == SampleFormat.Float)
 			{
 				Buffer.BlockCopy(_mix, 0, buffer, offset, samples * 4);
 			}
-			return samples * 4;
+			else if (_format == SampleFormat.Int24)
+			{
+				for (int i = 0, o = offset; i < samples; i++, o += 3)
+				{
+					int v = (int)Math.Round(Math.Clamp(_mix[i], -1f, 1f) * 8388607f);
+					buffer[o] = (byte)v;
+					buffer[o + 1] = (byte)(v >> 8);
+					buffer[o + 2] = (byte)(v >> 16);
+				}
+			}
+			else
+			{
+				for (int i = 0, o = offset; i < samples; i++, o += 2)
+				{
+					short v = (short)Math.Round(Math.Clamp(_mix[i], -1f, 1f) * 32767f);
+					buffer[o] = (byte)v;
+					buffer[o + 1] = (byte)(v >> 8);
+				}
+			}
+			return samples * _bytes;
 		}
+	}
+
+	/// <summary>One thread with a COM single-threaded apartment, for the ASIO driver: everything on it runs in order.</summary>
+	private sealed class StaThread : IDisposable
+	{
+		private readonly System.Collections.Concurrent.BlockingCollection<Action> _work = new System.Collections.Concurrent.BlockingCollection<Action>();
+
+		public StaThread(string name)
+		{
+			var t = new Thread(() =>
+			{
+				foreach (Action a in _work.GetConsumingEnumerable())
+				{
+					try
+					{
+						a();
+					}
+					catch (Exception ex) when (!(ex is OutOfMemoryException))
+					{
+						App.Diagnose("ASIO thread: " + ex.Message);
+					}
+				}
+			}) { IsBackground = true, Name = name };
+			t.SetApartmentState(ApartmentState.STA);
+			t.Start();
+		}
+
+		/// <summary>Runs on the thread and waits for it (up to 10 s).</summary>
+		public void Run(Action action)
+		{
+			if (_work.IsAddingCompleted)
+			{
+				return;
+			}
+			using var done = new ManualResetEventSlim();
+			_work.Add(delegate
+			{
+				try
+				{
+					action();
+				}
+				finally
+				{
+					done.Set();
+				}
+			});
+			done.Wait(TimeSpan.FromSeconds(10));
+		}
+
+		public void Dispose() => _work.CompleteAdding();
 	}
 
 	/// <summary>Windows tells us here when the default output changes (headphones plugged in, another device chosen).</summary>
@@ -568,6 +976,7 @@ internal sealed class AudioEngine : ISampleProvider, IDisposable
 
 		public void OnDeviceStateChanged(string deviceId, DeviceState newState)
 		{
+			_engine.OnDeviceStateChanged(deviceId);
 		}
 
 		public void OnDeviceAdded(string pwstrDeviceId)

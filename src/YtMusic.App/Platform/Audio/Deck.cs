@@ -149,8 +149,14 @@ internal sealed class Deck : IDisposable
 
 	internal double BlockRate = 1;
 
-	public Deck(LibVLC vlc, Track track, string url, double startAt, double rate)
+	public Deck(LibVLC vlc, Track track, string url, double startAt, double rate, bool startPaused = false)
 	{
+		// "Modo show": LibVLC opens and buffers the track, then waits on its first frame for Play (SetPaused(false))
+		_startPaused = startPaused;
+		if (startPaused)
+		{
+			_runTarget = 0;
+		}
 		_vlc = vlc;
 		_url = url;
 		Track = track;
@@ -186,10 +192,16 @@ internal sealed class Deck : IDisposable
 		}
 	}
 
+	private bool _startPaused;
+
 	private Media CreateMedia(double startAt)
 	{
 		var media = new Media(_vlc, _url, FromType.FromLocation);
 		media.AddOption(":no-video");
+		if (_startPaused)
+		{
+			media.AddOption(":start-paused");
+		}
 		media.AddOption(":network-caching=1000");
 		if (startAt > 0.05)
 		{
@@ -214,6 +226,10 @@ internal sealed class Deck : IDisposable
 		}
 		_fadeStep = 1f / (0.01f * Rate);
 		_runTarget = paused ? 0 : 1;
+		if (!paused)
+		{
+			_startPaused = false; // a later seek reopens the media playing
+		}
 		_player.SetPause(paused);
 	}
 

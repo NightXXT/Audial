@@ -104,6 +104,7 @@ public sealed partial class SettingsPage : Page
 		// BuildProfile(); perfil fora desde o lançamento
 		BuildAppearance();
 		InitGames();
+		InitMixer();
 		InitComputerFolders();
 	}
 

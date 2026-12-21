@@ -87,6 +87,17 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 
 	private bool _endHandled;
 
+	/// <summary>"Modo show": the track ended on its own, so the next one opens paused, waiting for Play.</summary>
+	private bool _armNext;
+
+	/// <summary>A "Fade e parar" in progress (cancelled by Play, a new track or another fade).</summary>
+	private int _fadeId;
+
+	/// <summary>Pré-escuta: a second engine on the DJ's headphones, with the next track.</summary>
+	private AudioEngine? _cueEngine;
+
+	private Deck? _cueDeck;
+
 	private bool _disposed;
 
 	public string Name => L.T("Áudio nativo · motor do Audial (LibVLC + WASAPI)");
@@ -227,9 +238,134 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 		}
 	}
 
+	/// <summary>The output (device, exclusive/ASIO, clean) and the Pré-escuta device, from "Mesa de som e DJ".</summary>
+	public void ApplyOutputSettings()
+	{
+		_engine.Configure(_settings.OutputDeviceId, _settings.OutputMode, _settings.AsioDriver, _settings.AsioChannel);
+		_engine.Clean = _settings.CleanOutput;
+		if (_cueEngine != null)
+		{
+			_cueEngine.Configure(_settings.CueDeviceId, "shared", null, 0);
+			_cueEngine.SetVolume(Math.Clamp(_settings.CueVolume, 0, 1));
+		}
+		if (_settings.ShowMode && _mix != null && !_mix.Switched)
+		{
+			CancelMix();
+		}
+	}
+
+	/// <summary>Where the sound is going now, and what went wrong with the chosen output (for Settings).</summary>
+	internal (string? Device, string? Problem) OutputStatus => (_engine.DeviceName, _engine.OutputProblem);
+
+	internal (string? Device, string? Problem, Track? Track) CueStatus => (_cueEngine?.DeviceName, _cueEngine?.OutputProblem, _cueDeck != null && !_cueDeck.Finished ? _cueDeck.Track : null);
+
+	internal event EventHandler? OutputChanged
+	{
+		add => _engine.OutputChanged += value;
+		remove => _engine.OutputChanged -= value;
+	}
+
+	/// <summary>The ASIO driver's own control panel (buffer size, sample rate), when the output is ASIO.</summary>
+	internal void ShowAsioPanel() => _engine.ShowAsioPanel();
+
+	/// <summary>The DJ knobs (grave, médio, agudo) in dB, from a MIDI controller.</summary>
+	internal void SetDjEq(double low, double mid, double high) => _engine.DjEq.Set(low, mid, high);
+
+	internal double[] DjEqGains => _engine.DjEq.Gains;
+
+	/// <summary>"Fade e parar": the music goes down over a few seconds, then pauses. Play brings it back at full volume.</summary>
+	public async Task FadeOutAndPauseAsync()
+	{
+		if (State != PlayerState.Playing || _main == null)
+		{
+			return;
+		}
+		int id = ++_fadeId;
+		double seconds = Math.Clamp(_settings.ShowFadeSeconds, 0.5, 15);
+		App.Diagnose($"Fade e parar: {seconds:0.0}s");
+		_engine.FadeTo(0, seconds);
+		await Task.Delay(TimeSpan.FromSeconds(seconds + 0.08));
+		if (id != _fadeId || _disposed)
+		{
+			return;
+		}
+		await PauseAsync();
+		_engine.FadeTo(1, 0); // the deck is paused (silent); on Play it fades in by itself
+	}
+
+	private void CancelFade()
+	{
+		_fadeId++;
+		_engine.FadeTo(1, 0);
+	}
+
+	/// <summary>
+	/// Pré-escuta: the next track in the queue, on the headphones chosen in Settings, from about a third in (where it
+	/// usually has its chorus), without touching what the audience hears. Again stops it. Returns a message for the UI.
+	/// </summary>
+	public async Task<string> ToggleCueAsync()
+	{
+		if (_cueDeck != null && !_cueDeck.Finished)
+		{
+			StopCue();
+			return L.T("Pré-escuta desligada.");
+		}
+		Track? next = _upcoming;
+		if (next == null || next.IsDemo)
+		{
+			return L.T("Não tem próxima música na fila para ouvir antes.");
+		}
+		if (string.IsNullOrEmpty(_settings.CueDeviceId))
+		{
+			return L.T("Escolha o fone da pré-escuta em Configurações, Mesa de som e DJ.");
+		}
+		if (_settings.CueDeviceId == _settings.OutputDeviceId && _settings.OutputMode != "asio")
+		{
+			return L.T("O fone da pré-escuta é o mesmo aparelho do som principal: escolha outro, senão o público ouve.");
+		}
+		if (_cueEngine == null)
+		{
+			_cueEngine = new AudioEngine { IsCue = true };
+			_cueEngine.Configure(_settings.CueDeviceId, "shared", null, 0);
+		}
+		_cueEngine.SetVolume(Math.Clamp(_settings.CueVolume, 0, 1));
+		try
+		{
+			string url = await ResolveAsync(next.Id, CancellationToken.None);
+			LibVLC vlc = await _vlc;
+			if (_disposed)
+			{
+				return "";
+			}
+			double length = next.Duration?.TotalSeconds ?? 0;
+			double at = length > 90 ? Math.Round(length / 3) : 0;
+			StopCue();
+			var deck = new Deck(vlc, next, url, at, 1);
+			_cueDeck = deck;
+			_cueEngine.Add(deck);
+			deck.Play();
+			App.Diagnose($"Pré-escuta: {next.Id} from {at:0}s");
+			return L.F("Pré-escuta: {0}", next.Title);
+		}
+		catch (Exception ex) when (!(ex is OutOfMemoryException))
+		{
+			_streams.Forget(next.Id);
+			App.Diagnose("Pré-escuta failed: " + ex.Message);
+			return L.T("Não deu para abrir a próxima música na pré-escuta.");
+		}
+	}
+
+	private void StopCue()
+	{
+		Deck? cue = _cueDeck;
+		_cueDeck = null;
+		cue?.Stop(0.05);
+	}
+
 	/// <summary>Reads the "Som e efeitos" settings again (equaliser, spatial sound, Automix).</summary>
 	public void ApplySoundSettings()
 	{
+		ApplyOutputSettings();
 		double[] bands = SoundOptions.NormalizeBands(_settings.EqualizerBands);
 		_engine.Equalizer.SetGains(_settings.EqualizerEnabled ? bands : null);
 		SpatialMode mode = _settings.SpatialMode switch
@@ -275,6 +411,9 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 	public async Task LoadAndPlayAsync(Track track, CancellationToken ct)
 	{
 		long generation = ++_generation;
+		bool startPaused = _armNext;
+		_armNext = false;
+		CancelFade();
 		CancelMix();
 		StopOutgoing(0.03);
 		_main?.Stop(0.03);
@@ -287,7 +426,7 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 		SetState(PlayerState.Loading);
 		this.PositionChanged?.Invoke(this, EventArgs.Empty);
 		_loadWatch = Stopwatch.StartNew();
-		await OpenAsync(track, 0, generation, ct);
+		await OpenAsync(track, 0, generation, ct, startPaused);
 	}
 
 	/// <summary>
@@ -295,7 +434,7 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 	/// sometimes fails or hands out one that won't open: a failed lookup is asked again once at once, and a deck that
 	/// errors before or while playing is reopened with a fresh address (see OnTick) before the user sees an error.
 	/// </summary>
-	private async Task OpenAsync(Track track, double startAt, long generation, CancellationToken ct)
+	private async Task OpenAsync(Track track, double startAt, long generation, CancellationToken ct, bool startPaused = false)
 	{
 		try
 		{
@@ -322,11 +461,17 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 			{
 				return;
 			}
-			var deck = new Deck(vlc, track, url, startAt, 1);
+			var deck = new Deck(vlc, track, url, startAt, 1, startPaused);
 			deck.SetLevel(Levelling ? AutomixPlanner.LevelGainDb(_analyzer.Peek(track.Id), _settings.NormalizeVolume) : 0);
 			_main = deck;
 			_engine.Add(deck);
 			deck.Play();
+			if (startPaused)
+			{
+				// "Modo show": loaded and waiting on its first frame; Play starts it at once
+				SetState(PlayerState.Paused);
+				App.Diagnose($"Modo show: {track.Id} ready, waiting for Play");
+			}
 			if (Levelling)
 			{
 				_ = LevelWhenAnalysedAsync(deck);
@@ -463,6 +608,7 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 
 	public Task ResumeAsync()
 	{
+		CancelFade();
 		if (_main != null)
 		{
 			_main.SetPaused(false);
@@ -577,6 +723,7 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 				else
 				{
 					SetState(PlayerState.Ended);
+					_armNext = _settings.ShowMode;
 					this.TrackEnded?.Invoke(this, EventArgs.Empty);
 				}
 			}
@@ -589,6 +736,14 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 		AutomixTick();
 		GlideTick();
 		_engine.Maintain();
+		if (_cueEngine != null)
+		{
+			if (_cueDeck != null && (_cueDeck.Drained || _cueDeck.HasError))
+			{
+				StopCue();
+			}
+			_cueEngine.Maintain();
+		}
 	}
 
 	private void AutomixTick()
@@ -612,7 +767,7 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 		}
 		Deck? main = _main;
 		Track? next = _upcoming;
-		if (!_settings.AutomixEnabled || main == null || next == null || main.HasError || next.Id == main.Track.Id || (State != PlayerState.Playing && mix?.In == null))
+		if (!_settings.AutomixEnabled || _settings.ShowMode || main == null || next == null || main.HasError || next.Id == main.Track.Id || (State != PlayerState.Playing && mix?.In == null))
 		{
 			if (mix != null)
 			{
@@ -801,6 +956,7 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 		_generation++;
 		_timer.Stop();
 		_engine.Dispose();
+		_cueEngine?.Dispose();
 		// LibVLC goes once the decks have stopped (they stop on the thread pool)
 		_vlc.ContinueWith(async delegate(Task<LibVLC> t)
 		{

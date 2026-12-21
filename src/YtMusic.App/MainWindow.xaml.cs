@@ -150,6 +150,7 @@ public sealed partial class MainWindow : Window
 		App.GetService<Platform.Games.GameRadioServer>().ApplySettings();
 		App.GetService<Platform.Games.CabinMode>().ApplySettings();
 		App.GetService<Platform.Games.GameButtons>().ApplySettings();
+		App.GetService<Platform.Mixer.DjController>().ApplySettings();
 		AddImportIndicator();
 		App.Diagnose("Startup: integrations applied (" + (Platform.LivesBuild.On ? "lives" : "public") + " build)");
 		Shell.PropertyChanged += OnShellChanged;
@@ -444,6 +445,11 @@ public sealed partial class MainWindow : Window
 			{
 				string? query = Environment.GetEnvironmentVariable("AUDIAL_SONGMIX_QUERY");
 				_ = RecommendationsTest.RunSongMixAsync(string.IsNullOrWhiteSpace(query) ? "Luke Combs Fast Car" : query);
+			}
+			if (Shell.IsPublicMusic && Environment.GetCommandLineArgs().Contains("--mixer-test") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")))
+			{
+				string? query = Environment.GetEnvironmentVariable("AUDIAL_AUTOMIX_QUERY");
+				_ = Platform.Mixer.MixerTest.RunAsync(string.IsNullOrWhiteSpace(query) ? "Alok" : query);
 			}
 			if (Shell.IsPublicMusic && Environment.GetCommandLineArgs().Contains("--shuffle-repeat-test") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")))
 			{
@@ -1474,6 +1480,7 @@ public sealed partial class MainWindow : Window
 		ShutdownStep("overlay", () => Own<LiveOverlayService>().Dispose());
 		ShutdownStep("cabin", () => Own<Platform.Games.CabinMode>().Dispose());
 		ShutdownStep("game buttons", () => Own<Platform.Games.GameButtons>().Dispose());
+		ShutdownStep("dj controller", () => Own<Platform.Mixer.DjController>().Dispose());
 		ShutdownStep("game radio", () => Own<Platform.Games.GameRadioServer>().Dispose());
 		ShutdownStep("discord", () => Own<DiscordPresenceService>().Dispose());
 		ShutdownStep("receiver", () => Own<GoogleMusicReceiver>().Dispose());
