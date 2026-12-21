@@ -121,7 +121,8 @@ public sealed class AudialStatus : IDisposable
 	/// <summary>One line for Settings: "Tudo funcionando", "O YouTube está instável agora"… or null if unknown.</summary>
 	public string? Summary()
 	{
-		if (Overall == null)
+		// an old result says nothing about now (the checker runs every 30 minutes)
+		if (Overall == null || CheckedAt is DateTimeOffset seen && DateTimeOffset.UtcNow - seen > TimeSpan.FromHours(2))
 		{
 			return null;
 		}
@@ -140,7 +141,7 @@ public sealed class AudialStatus : IDisposable
 		_ = Task.Run(async delegate
 		{
 			await RefreshAsync(TimeSpan.FromMinutes(2));
-			if (Notice == null && Playing is not ("instavel" or "fora"))
+			if (Summary() == null || (Notice == null && Playing is not ("instavel" or "fora")))
 			{
 				return;
 			}

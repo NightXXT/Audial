@@ -952,5 +952,6 @@
  "Status: {0}.": "Status: {0}.",
  "Status: conferindo…": "Status: checking…",
  "Status: não deu para conferir agora.": "Status: could not check right now.",
- "Ver o status": "See the status"
+ "Ver o status": "See the status",
+ "Status: sem conferência recente.": "Status: no recent check."
 }

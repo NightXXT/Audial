@@ -19,7 +19,7 @@ public sealed partial class SettingsPage
 		void Show()
 		{
 			string? line = status.Summary();
-			AudialStatusText.Text = line != null ? L.F("Status: {0}.", line.TrimEnd('.')) : status.Unreachable ? L.T("Status: não deu para conferir agora.") : L.T("Status: conferindo…");
+			AudialStatusText.Text = line != null ? L.F("Status: {0}.", line.TrimEnd('.')) : status.Overall != null ? L.T("Status: sem conferência recente.") : status.Unreachable ? L.T("Status: não deu para conferir agora.") : L.T("Status: conferindo…");
 		}
 		EventHandler changed = (_, _) => DispatcherQueue.TryEnqueue(Show);
 		status.Changed += changed;

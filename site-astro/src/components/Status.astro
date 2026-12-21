@@ -83,9 +83,9 @@ const t = {
   const root = document.querySelector<HTMLElement>(".status")!;
   const en = root.dataset.lang === "en";
   const T = en
-    ? { ok: "Everything is working", instavel: "Some things are unstable", fora: "Something is down", erro: "Couldn't read the status right now",
+    ? { ok: "Everything is working", instavel: "Some things are unstable", fora: "Something is down", erro: "Couldn't read the status right now", velho: "No recent check",
         estado: { ok: "Working", instavel: "Unstable", fora: "Down" }, em: "Checked", resolvido: "Resolved", desde: "Since", aviso: "Notice" }
-    : { ok: "Tudo funcionando", instavel: "Algumas coisas instáveis", fora: "Algo fora do ar", erro: "Não deu para ler o status agora",
+    : { ok: "Tudo funcionando", instavel: "Algumas coisas instáveis", fora: "Algo fora do ar", erro: "Não deu para ler o status agora", velho: "Sem conferência recente",
         estado: { ok: "Funcionando", instavel: "Instável", fora: "Fora do ar" }, em: "Conferido", resolvido: "Resolvido", desde: "Desde", aviso: "Aviso" };
   type Estado = "ok" | "instavel" | "fora";
   const rank = (e: string) => (e === "fora" ? 2 : e === "instavel" ? 1 : 0);
@@ -102,8 +102,10 @@ const t = {
       if (!r.ok) throw new Error(String(r.status));
       const s = await r.json();
       const g: Estado = s.geral;
-      geral.className = "geral " + g;
-      texto.textContent = T[g];
+      // o conferidor roda a cada 30 min: com mais de 2 h sem conferir, o último resultado já não vale para "agora"
+      const velho = Date.now() - new Date(s.atualizado).getTime() > 2 * 3600 * 1000;
+      geral.className = "geral " + (velho ? "" : g);
+      texto.textContent = velho ? T.velho : T[g];
       document.getElementById("atualizado")!.textContent = `${T.em} ${fmt(s.atualizado)}`;
 
       const avisos = document.getElementById("avisos")!;
