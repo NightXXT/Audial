@@ -46,8 +46,8 @@ public sealed class AudialStatus : IDisposable
 	/// <summary>"ok", "instavel", "fora", or null before the first read (or when GitHub didn't answer).</summary>
 	public string? Overall { get; private set; }
 
-	/// <summary>The state of "Tocar músicas".</summary>
-	public string? Playing { get; private set; }
+	/// <summary>The state of "YouTube Music" (user reports, from Detector404).</summary>
+	public string? YouTube { get; private set; }
 
 	/// <summary>The title of the newest active notice written by hand, if any.</summary>
 	public string? Notice { get; private set; }
@@ -77,14 +77,14 @@ public sealed class AudialStatus : IDisposable
 			using JsonDocument doc = JsonDocument.Parse(json);
 			JsonElement root = doc.RootElement;
 			Overall = root.TryGetProperty("geral", out JsonElement g) ? g.GetString() : null;
-			Playing = null;
+			YouTube = null;
 			if (root.TryGetProperty("itens", out JsonElement items))
 			{
 				foreach (JsonElement item in items.EnumerateArray())
 				{
-					if (item.TryGetProperty("id", out JsonElement id) && id.GetString() == "tocar")
+					if (item.TryGetProperty("id", out JsonElement id) && id.GetString() == "youtube")
 					{
-						Playing = item.GetProperty("estado").GetString();
+						YouTube = item.GetProperty("estado").GetString();
 					}
 				}
 			}
@@ -104,7 +104,7 @@ public sealed class AudialStatus : IDisposable
 			CheckedAt = root.TryGetProperty("atualizado", out JsonElement at) && DateTimeOffset.TryParse(at.GetString(), out DateTimeOffset when) ? when : null;
 			_readAt = DateTime.UtcNow;
 			Unreachable = false;
-			App.Diagnose($"Audial status: {Overall}, tocar {Playing}{(Notice != null ? ", aviso: " + Notice : "")}");
+			App.Diagnose($"Audial status: {Overall}, youtube {YouTube}{(Notice != null ? ", aviso: " + Notice : "")}");
 		}
 		catch (Exception ex) when (!(ex is OutOfMemoryException))
 		{
@@ -118,7 +118,7 @@ public sealed class AudialStatus : IDisposable
 		_ui.Post(() => Changed?.Invoke(this, EventArgs.Empty));
 	}
 
-	/// <summary>One line for Settings: "Tudo funcionando", "O YouTube está instável agora"… or null if unknown.</summary>
+	/// <summary>One line for Settings: "Nenhum problema conhecido", "O YouTube está instável agora"… or null if unknown.</summary>
 	public string? Summary()
 	{
 		// an old result says nothing about now (the checker runs every 30 minutes)
@@ -128,10 +128,9 @@ public sealed class AudialStatus : IDisposable
 		}
 		string line = Notice ?? Overall switch
 		{
-			// "desconhecido": GitHub's servers can't check the playing part (YouTube refuses them), so don't promise it
-			"ok" => Playing is "desconhecido" ? L.T("Nenhum problema conhecido") : L.T("Tudo funcionando"),
-			"fora" => Playing is "fora" ? L.T("O YouTube não está deixando tocar músicas agora") : L.T("Uma parte do Audial está fora do ar"),
-			_ => Playing is "instavel" or "fora" ? L.T("O YouTube está instável agora: algumas músicas podem demorar") : L.T("Algumas coisas estão instáveis"),
+			"ok" => L.T("Nenhum problema conhecido"),
+			"fora" => YouTube is "fora" ? L.T("O YouTube Music parece fora do ar agora") : L.T("Uma parte do Audial está fora do ar"),
+			_ => YouTube is "instavel" or "fora" ? L.T("O YouTube está instável agora: algumas músicas podem demorar") : L.T("Algumas coisas estão instáveis"),
 		};
 		return CheckedAt is DateTimeOffset at ? L.F("{0} (conferido às {1:HH:mm})", line, at.ToLocalTime()) : line;
 	}
@@ -142,13 +141,13 @@ public sealed class AudialStatus : IDisposable
 		_ = Task.Run(async delegate
 		{
 			await RefreshAsync(TimeSpan.FromMinutes(2));
-			if (Summary() == null || (Notice == null && Playing is not ("instavel" or "fora")))
+			if (Summary() == null || (Notice == null && YouTube is not ("instavel" or "fora")))
 			{
 				return;
 			}
 			string hint = Notice != null
 				? L.F("Aviso do Audial: {0}. Não é problema no seu PC.", Notice.TrimEnd('.'))
-				: L.T("O YouTube está instável agora, não é problema no seu PC. Mais em audial.com.br/status.");
+				: L.T("Tem muita gente com problema no YouTube Music agora, provavelmente não é o seu PC. Mais em audial.com.br/status.");
 			_ui.Post(delegate
 			{
 				// only if that error is still the one on screen
@@ -190,7 +189,7 @@ public sealed class AudialStatus : IDisposable
 				}
 			}
 			App.Diagnose($"STATUS TEST error shown: {shown}");
-			bool expectHint = Notice != null || Playing is "instavel" or "fora";
+			bool expectHint = Notice != null || YouTube is "instavel" or "fora";
 			App.Diagnose(expectHint == (shown != error) ? "STATUS TEST PASS" : "STATUS TEST FAIL hint");
 		}
 		catch (Exception ex) when (!(ex is OutOfMemoryException))

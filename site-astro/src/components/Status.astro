@@ -10,17 +10,17 @@ const { lang } = Astro.props;
 const t = {
   pt: {
     title: "Status · Audial",
-    description: "Se o Audial está funcionando agora: busca, tocar músicas, letras, atualizações, Android e site, conferidos a cada 30 minutos.",
+    description: "Se o Audial está funcionando agora: busca, YouTube Music, letras, atualizações, Android e site, conferidos a cada 30 minutos.",
     kicker: "Status",
     carregando: "Conferindo…",
-    explicacao: "A cada 30 minutos um teste automático faz o que o app faz: busca músicas, abre o áudio de algumas, procura letras e confere se a atualização do Windows e o APK do Android estão no lugar. As barras mostram os últimos 7 dias, um quadradinho por dia.",
+    explicacao: "A cada 30 minutos um teste automático faz o que o app faz: busca músicas, procura letras e confere se a atualização do Windows e o APK do Android estão no lugar. O YouTube Music vem das reclamações do Detector404, que não é uma fonte oficial do YouTube. As barras mostram os últimos 7 dias, um quadradinho por dia.",
   },
   en: {
     title: "Status · Audial",
-    description: "Whether Audial is working right now: search, playing songs, lyrics, updates, Android and the website, checked every 30 minutes.",
+    description: "Whether Audial is working right now: search, YouTube Music, lyrics, updates, Android and the website, checked every 30 minutes.",
     kicker: "Status",
     carregando: "Checking…",
-    explicacao: "Every 30 minutes an automatic test does what the app does: searches for songs, opens the audio of a few, looks up lyrics and checks that the Windows update and the Android APK are in place. The bars show the last 7 days, one square per day.",
+    explicacao: "Every 30 minutes an automatic test does what the app does: searches for songs, looks up lyrics and checks that the Windows update and the Android APK are in place. YouTube Music comes from user reports on Detector404, which is not an official YouTube source. The bars show the last 7 days, one square per day.",
   },
 }[lang];
 ---
@@ -67,6 +67,7 @@ const t = {
   :global(.item-estado.fora) { color: var(--color-danger); }
   :global(.item-estado.desconhecido) { color: var(--color-text-secondary); }
   :global(.item-detalhe) { color: var(--color-text-secondary); font-size: 13px; }
+  :global(.item-detalhe a) { color: var(--color-accent-light); text-decoration: underline; }
   :global(.barras) { display: flex; gap: 4px; justify-content: flex-end; align-items: center; }
   :global(.barras span) { width: 14px; height: 22px; border-radius: 4px; background: rgba(255, 255, 255, .08); }
   :global(.barras span.ok) { background: #34D399; }
@@ -84,9 +85,9 @@ const t = {
   const root = document.querySelector<HTMLElement>(".status")!;
   const en = root.dataset.lang === "en";
   const T = en
-    ? { ok: "Everything is working", instavel: "Some things are unstable", fora: "Something is down", erro: "Couldn't read the status right now", velho: "No recent check", parcial: "No known problems",
+    ? { ok: "No known problems", instavel: "Some things are unstable", fora: "Something is down", erro: "Couldn't read the status right now", velho: "No recent check",
         estado: { ok: "Working", instavel: "Unstable", fora: "Down", desconhecido: "Not checked" }, em: "Checked", resolvido: "Resolved", desde: "Since", aviso: "Notice" }
-    : { ok: "Tudo funcionando", instavel: "Algumas coisas instáveis", fora: "Algo fora do ar", erro: "Não deu para ler o status agora", velho: "Sem conferência recente", parcial: "Nenhum problema conhecido",
+    : { ok: "Nenhum problema conhecido", instavel: "Algumas coisas instáveis", fora: "Algo fora do ar", erro: "Não deu para ler o status agora", velho: "Sem conferência recente",
         estado: { ok: "Funcionando", instavel: "Instável", fora: "Fora do ar", desconhecido: "Sem conferência" }, em: "Conferido", resolvido: "Resolvido", desde: "Desde", aviso: "Aviso" };
   type Estado = "ok" | "instavel" | "fora";
   const rank = (e: string) => (e === "fora" ? 2 : e === "instavel" ? 1 : 0);
@@ -106,7 +107,7 @@ const t = {
       // o conferidor roda a cada 30 min: com mais de 2 h sem conferir, o último resultado já não vale para "agora"
       const velho = Date.now() - new Date(s.atualizado).getTime() > 2 * 3600 * 1000;
       geral.className = "geral " + (velho ? "" : g);
-      texto.textContent = velho ? T.velho : g === "ok" && s.itens.some((i: { estado: string }) => i.estado === "desconhecido") ? T.parcial : T[g];
+      texto.textContent = velho ? T.velho : T[g];
       document.getElementById("atualizado")!.textContent = `${T.em} ${fmt(s.atualizado)}`;
 
       const avisos = document.getElementById("avisos")!;
@@ -127,7 +128,13 @@ const t = {
         const linha = el("div", "item");
         linha.append(el("span", "item-nome", en ? it.nome_en : it.nome));
         linha.append(el("span", "item-estado " + it.estado, T.estado[it.estado as keyof typeof T.estado] ?? it.estado));
-        linha.append(el("span", "item-detalhe", (en ? it.detalhe_en : it.detalhe) ?? it.detalhe));
+        const detalhe = el("span", "item-detalhe", (en ? it.detalhe_en : it.detalhe) ?? it.detalhe);
+        if (it.fonte_url?.startsWith("https://")) {
+          const a = document.createElement("a");
+          a.href = it.fonte_url; a.target = "_blank"; a.rel = "noopener"; a.textContent = it.fonte;
+          detalhe.append(en ? " · source: " : " · fonte: ", a);
+        }
+        linha.append(detalhe);
         const barras = el("span", "barras");
         const hist: [number, string][] = s.historico?.[it.id] ?? [];
         dias.forEach((inicio, i) => {

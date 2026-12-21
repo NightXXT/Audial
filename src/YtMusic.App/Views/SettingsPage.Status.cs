@@ -4,7 +4,7 @@ using YtMusic.Core.Localization;
 
 namespace YtMusic.App.Views;
 
-/// <summary>Settings, under the version: the line from audial.com.br/status ("Tudo funcionando", or what is wrong).</summary>
+/// <summary>Settings, under the version: the line from audial.com.br/status ("Nenhum problema conhecido", or what is wrong).</summary>
 public sealed partial class SettingsPage
 {
 	/// <summary>--shots: the status line under the version.</summary>

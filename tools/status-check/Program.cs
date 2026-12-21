@@ -11,8 +11,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using YoutubeExplode;
-using YoutubeExplode.Videos.Streams;
+using System.Text.RegularExpressions;
 using YtMusic.Core.Models;
 using YtMusic.Services.Auth;
 using YtMusic.Services.Library;
@@ -39,61 +38,37 @@ results.Add(await Check("busca", "Buscar músicas", "Search", async () =>
 	return found.Count > 0 ? ("ok", $"{found.Count} músicas na busca", $"{found.Count} songs found") : ("fora", "a busca voltou vazia", "the search came back empty");
 }));
 
-results.Add(await Check("tocar", "Tocar músicas", "Playing songs", async () =>
+// Se muita gente está reclamando do YouTube Music, pelo Detector404 (detector404.com.br): a página pública deles, que o
+// robots.txt libera, traz o resultado em JSON-LD. É a mesma leitura que um visitante faz, duas vezes por hora, com o
+// nosso nome no User-Agent e o link da fonte na página. (Tocar uma música de verdade não dá para conferir daqui: o
+// YouTube recusa os servidores do GitHub.) Se a página mudar ou não abrir, é "desconhecido", nunca "fora".
+const string DetectorUrl = "https://detector404.com.br/youtubemusic";
+results.Add(await Check("youtube", "YouTube Music", "YouTube Music", async () =>
 {
-	// três músicas, cada uma com até três conexões novas (como o app faz quando o YouTube recusa a primeira)
-	string[] ids = found.Where(t => !t.IsLocal).Select(t => t.Id).Take(3).ToArray();
-	if (ids.Length == 0)
+	(string, string, string) unknown = ("desconhecido", "não deu para ler o Detector404 agora", "couldn't read Detector404 right now");
+	try
 	{
-		ids = new[] { "kJQP7kiw5Fk", "JGwWNGJdvx8", "OPf0YbXqDm0" };
-	}
-	int ok = 0;
-	var why = new List<string>();
-	foreach (string id in ids)
-	{
-		string? error = null;
-		for (int attempt = 0; attempt < 3; attempt++)
+		string html = await http.GetStringAsync(DetectorUrl);
+		JsonObject? data = Regex.Matches(html, @"<script[^>]*application/ld\+json[^>]*>(.*?)</script>", RegexOptions.Singleline)
+			.Select(m => FindDataset(JsonNode.Parse(m.Groups[1].Value))).FirstOrDefault(d => d != null);
+		bool? down = Flag(data, "network_unavailable"), complaints = Flag(data, "high_complaint_volume");
+		if (down == null || complaints == null
+			|| !DateTime.TryParse(data!["dateModified"]?.GetValue<string>(), System.Globalization.CultureInfo.InvariantCulture, out DateTime day) || (DateTime.UtcNow.Date - day.Date).TotalDays > 1)
 		{
-			try
-			{
-				// a new HttpClient each time, like the app: YoutubeExplode's shared one keeps the identity YouTube refused
-				using var connection = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-				var yt = new YoutubeClient(connection);
-				StreamManifest manifest = await yt.Videos.Streams.GetManifestAsync(id);
-				IStreamInfo audio = manifest.GetAudioOnlyStreams().OrderByDescending(s => s.Bitrate).First();
-				using var request = new HttpRequestMessage(HttpMethod.Get, audio.Url);
-				request.Headers.Range = new RangeHeaderValue(0, 65535);
-				using HttpResponseMessage response = await http.SendAsync(request, HttpCompletionOption.ResponseContentRead);
-				byte[] bytes = await response.Content.ReadAsByteArrayAsync();
-				if (response.IsSuccessStatusCode && bytes.Length >= 16384)
-				{
-					ok++;
-					error = null;
-					break;
-				}
-				error = $"áudio HTTP {(int)response.StatusCode}";
-			}
-			catch (Exception ex)
-			{
-				error = Short(ex);
-				await Task.Delay((attempt + 1) * 400);
-			}
+			return unknown;
 		}
-		if (error != null)
+		return (down.Value, complaints.Value) switch
 		{
-			why.Add(error);
-		}
+			(true, true) => ("fora", "fora do ar e com muita gente reclamando", "down, with many people reporting problems"),
+			(true, false) => ("instavel", "com falha de conexão em algumas cidades", "connection failures in some cities"),
+			(false, true) => ("instavel", "muita gente reclamando agora", "many people reporting problems now"),
+			_ => ("ok", "ninguém reclamando em peso", "no unusual reports"),
+		};
 	}
-	// O YouTube pede "prove que não é um robô" para servidores de datacenter, como os do GitHub, mesmo com tudo
-	// funcionando na casa das pessoas. Dali isso não prova nada: "desconhecido", e nunca "fora" (num PC comum, prova).
-	bool datacenter = Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true";
-	if (datacenter && ok == 0 && why.Any(w => w.Contains("not a bot", StringComparison.OrdinalIgnoreCase)))
+	catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or InvalidOperationException)
 	{
-		return ("desconhecido", "o YouTube não deixa conferir daqui do servidor de testes", "YouTube doesn't allow this check from the test server");
+		return unknown;
 	}
-	string state = ok == ids.Length ? "ok" : ok > 0 ? "instavel" : "fora";
-	string reason = why.Count > 0 ? " · " + why.Distinct().First() : "";
-	return (state, $"{ok} de {ids.Length} músicas tocaram" + reason, $"{ok} of {ids.Length} songs played" + reason);
 }));
 
 results.Add(await Check("letras", "Letras", "Lyrics", async () =>
@@ -122,7 +97,7 @@ results.Add(await Check("android", "Android (APK)", "Android (APK)", async () =>
 	JsonNode? r = await GitHub("https://api.github.com/repos/NightXXT/Audial/releases/tags/android");
 	string name = r?["name"]?.GetValue<string>() ?? "";
 	bool apk = r?["assets"]?.AsArray().Any(a => (a?["name"]?.GetValue<string>() ?? "").EndsWith(".apk", StringComparison.OrdinalIgnoreCase)) ?? false;
-	string version = System.Text.RegularExpressions.Regex.Match(name, @"\d+\.\d+(\.\d+)?").Value;
+	string version = Regex.Match(name, @"\d+\.\d+(\.\d+)?").Value;
 	return apk ? ("ok", version.Length > 0 ? $"versão {version}" : "APK disponível", version.Length > 0 ? $"version {version}" : "APK available") : ("fora", "o APK não está na página de download", "the APK is missing from the download page");
 }));
 
@@ -187,18 +162,6 @@ foreach (Item item in results)
 	history[item.Id] = list;
 }
 
-// Não deu para conferir agora, mas outra rodada (a do PC) conferiu há menos de 2 horas: vale o resultado dela.
-for (int i = 0; i < results.Count; i++)
-{
-	Item item = results[i];
-	if (item.State == "desconhecido" && history[item.Id] is JsonArray { Count: > 0 } h && h[^1] is JsonArray last
-		&& now.ToUnixTimeSeconds() - last[0]!.GetValue<long>() < 2 * 3600)
-	{
-		string at = DateTimeOffset.FromUnixTimeSeconds(last[0]!.GetValue<long>()).ToOffset(TimeSpan.FromHours(-3)).ToString("HH:mm");
-		results[i] = item with { State = last[1]!.GetValue<string>(), Detail = $"última conferência às {at}", DetailEn = $"last checked at {at} (Brasília time)" };
-	}
-}
-
 int Rank(string s) => s switch { "fora" => 2, "instavel" => 1, _ => 0 };
 string worst = results.Select(r => r.State).OrderByDescending(Rank).First();
 foreach (JsonNode? a in avisos)
@@ -221,6 +184,8 @@ var status = new JsonObject
 		["estado"] = r.State,
 		["detalhe"] = r.Detail,
 		["detalhe_en"] = r.DetailEn,
+		["fonte"] = r.Id == "youtube" ? "Detector404" : null,
+		["fonte_url"] = r.Id == "youtube" ? DetectorUrl : null,
 		["ms"] = r.Ms,
 	}).ToArray()),
 	["avisos"] = avisos,
@@ -258,6 +223,17 @@ async Task<Item> Check(string id, string name, string nameEn, Func<Task<(string 
 		return new Item(id, name, nameEn, "fora", Short(ex), Short(ex), (int)watch.ElapsedMilliseconds);
 	}
 }
+
+static JsonObject? FindDataset(JsonNode? node) => node switch
+{
+	JsonObject o when o["@type"] is JsonValue t && t.TryGetValue(out string? type) && type == "Dataset" => o,
+	JsonObject o => o.Select(p => FindDataset(p.Value)).FirstOrDefault(d => d != null),
+	JsonArray a => a.Select(FindDataset).FirstOrDefault(d => d != null),
+	_ => null,
+};
+
+static bool? Flag(JsonObject? data, string id) =>
+	(data?["variableMeasured"] as JsonArray)?.FirstOrDefault(v => v?["propertyID"]?.GetValue<string>() == id)?["value"] is JsonValue v && v.TryGetValue(out bool b) ? b : null;
 
 async Task<JsonNode?> GitHub(string url)
 {
