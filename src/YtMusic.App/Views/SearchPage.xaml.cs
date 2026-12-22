@@ -159,7 +159,7 @@ public sealed partial class SearchPage : Page, IReloadablePage
 		if (UiHelpers.ItemOf(sender) is TrendRow row)
 		{
 			int index = row.List.ToList().FindIndex(t => t.Id == row.Track.Id);
-			await App.GetService<YtMusic.Core.Playback.PlaybackCoordinator>().PlayQueueAsync(row.List, Math.Max(0, index));
+			await App.GetService<YtMusic.Core.Playback.PlaybackCoordinator>().PlayPickedAsync(row.List, Math.Max(0, index));
 		}
 	}
 

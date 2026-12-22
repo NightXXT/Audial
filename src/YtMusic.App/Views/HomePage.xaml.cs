@@ -621,7 +621,7 @@ public sealed partial class HomePage : Page, IReloadablePage
 		}
 		try
 		{
-			await App.GetService<PlaybackCoordinator>().PlayQueueAsync(array, num, new PlaySource(PlaySourceKind.Recent, L.T("Tocadas recentemente")));
+			await App.GetService<PlaybackCoordinator>().PlayPickedAsync(array, num, new PlaySource(PlaySourceKind.Recent, L.T("Tocadas recentemente")));
 		}
 		catch (Exception ex) when (!(ex is OutOfMemoryException))
 		{

@@ -171,6 +171,7 @@ public sealed class PlayerViewModel : ObservableObject
 		PlayPauseCommand = new AsyncRelayCommand(_playback.TogglePlayPauseAsync);
 		NextCommand = new AsyncRelayCommand(_playback.NextAsync);
 		PreviousCommand = new AsyncRelayCommand(_playback.PreviousAsync);
+		_playback.KeepsGoing = () => _settings.ContinuePlaying;
 		// recommendations off: smart shuffle (which mixes suggestions in) stays off too
 		_playback.SmartShuffle = settings.SmartShuffleEnabled && settings.ContinuePlaying;
 		_playback.Shuffle = settings.ShuffleEnabled;

@@ -485,6 +485,21 @@ public sealed class PlaybackCoordinator
 		}
 	}
 
+	/// <summary>"Continuar tocando quando a fila acabar" (null counts as on).</summary>
+	public Func<bool>? KeepsGoing { get; set; }
+
+	/// <summary>
+	/// One song picked from a list the person didn't make (search results, charts, an artist's songs, recently played).
+	/// The rest of that list follows it, so the music goes on; with "Continuar tocando" off, only the picked song plays:
+	/// nothing gets into the queue that wasn't chosen.
+	/// </summary>
+	public Task PlayPickedAsync(IReadOnlyList<Track> list, int index, PlaySource? source = null)
+	{
+		return index >= 0 && index < list.Count && KeepsGoing?.Invoke() == false
+			? PlayQueueAsync(new[] { list[index] }, 0, source)
+			: PlayQueueAsync(list, index, source);
+	}
+
 	public async Task PlayQueueAsync(IReadOnlyList<Track> tracks, int startIndex, PlaySource? source = null)
 	{
 		if (Source != source)
@@ -543,15 +558,24 @@ public sealed class PlaybackCoordinator
 
 	/// <summary>
 	/// Puts back the queue from the last time the app was open, without playing: the track shows in the player bar and
-	/// the Play button continues it from where it stopped.
+	/// the Play button continues it from where it stopped. The app's own suggestions (<paramref name="suggested"/>) come
+	/// back marked as such, and the ones ahead don't come back at all with "Continuar tocando" off.
 	/// </summary>
-	public void RestoreQueue(IReadOnlyList<Track> tracks, int index, TimeSpan position)
+	public void RestoreQueue(IReadOnlyList<Track> tracks, int index, TimeSpan position, IReadOnlyCollection<string>? suggested = null)
 	{
 		if (tracks.Count == 0 || _queue.Items.Count != 0)
 		{
 			return;
 		}
+		foreach (string id in suggested ?? Array.Empty<string>())
+		{
+			MarkSuggested(id);
+		}
 		_queue.Replace(tracks, Math.Clamp(index, 0, tracks.Count - 1));
+		if (KeepsGoing?.Invoke() == false)
+		{
+			RemoveSuggestionsAhead();
+		}
 		_restoredPosition = position > TimeSpan.FromSeconds(3.0) ? position : null;
 		this.CurrentTrackChanged?.Invoke(this, EventArgs.Empty);
 	}
