@@ -52,7 +52,6 @@ object RoadMode {
     private const val CHUNK = 2L * 1024 * 1024
     /** Espaço que fica sempre livre no aparelho. */
     private const val KEEP_FREE = 500L * 1024 * 1024
-    const val MOBILE_MAX = 30
 
     private lateinit var app: Context
     private lateinit var dir: File
@@ -212,7 +211,11 @@ object RoadMode {
 
     // ---- baixar ----
 
-    private fun limit(): Int = if (unmetered) Settings.roadCount else minOf(Settings.roadCount, MOBILE_MAX)
+    /** O mesmo em qualquer rede: se mudasse sem sinal, [prune] apagaria o que foi adiantado para a viagem. */
+    private fun limit(): Int = Settings.roadCount
+
+    /** Gasto aproximado, em MB: ~4 por música, ou ~1,6 na economia de dados. */
+    fun estimatedMb(count: Int, light: Boolean): Int = if (light) count * 16 / 10 else count * 4
 
     private fun target(): List<Track> = window.filterNot { it.id.startsWith("local:") }.take(limit())
 

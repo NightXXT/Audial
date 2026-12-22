@@ -53,12 +53,12 @@ object Settings {
         get() = prefs.getBoolean("estrada", false)
         set(value) { prefs.edit().putBoolean("estrada", value).apply(); changed(); RoadMode.settingsChanged() }
 
-    /** Quantas músicas da fila o modo estrada adianta: 10, 30 ou 100 (100 só no Wi-Fi). */
+    /** Quantas músicas da fila o modo estrada adianta: 10, 30 ou 100. */
     var roadCount: Int
         get() = prefs.getInt("estrada_quantas", 30)
         set(value) { prefs.edit().putInt("estrada_quantas", value).apply(); changed(); RoadMode.settingsChanged() }
 
-    /** O modo estrada pode adiantar pelos dados móveis (até 30). */
+    /** O modo estrada pode adiantar pelos dados móveis (a mesma quantidade do Wi-Fi). */
     var roadMobile: Boolean
         get() = prefs.getBoolean("estrada_dados", false)
         set(value) { prefs.edit().putBoolean("estrada_dados", value).apply(); changed(); RoadMode.settingsChanged() }

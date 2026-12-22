@@ -348,12 +348,12 @@ private fun RoadModeSetting(changes: Int) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(10, 30, 100).forEach { n -> Chip(n.toString(), count == n, { Settings.roadCount = n }) }
                 }
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { Settings.roadMobile = !mobile }, verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { Settings.roadMobile = !mobile }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.road_mobile), style = MaterialTheme.typography.bodyLarge)
-                        Text(stringResource(R.string.road_mobile_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.road_mobile_hint, count, br.com.audial.playback.RoadMode.estimatedMb(count, changes.let { Settings.dataSaver })), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Switch(mobile, { Settings.roadMobile = it })
+                    Switch(mobile, { Settings.roadMobile = it }, Modifier.padding(start = 12.dp))
                 }
             }
         }
