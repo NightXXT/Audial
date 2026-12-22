@@ -235,6 +235,9 @@ object RoadMode {
             val next = want.firstOrNull { t -> !has(t.id) && refused[t.id]?.let { now - it < SKIP_FOR_MS } != true } ?: return
             if (dir.usableSpace < KEEP_FREE + 10L * 1024 * 1024) { Log.write("Estrada: Pouco espaço livre: não adianto mais"); return }
             val ready = want.count { has(it.id) }
+            // o sinal voltou e talvez a viagem tenha acabado: garante só as [QUICK] seguintes, para não gastar o plano
+            // com o que vai ser apagado daqui a pouco
+            if (wentOffline && ready >= QUICK) return
             try {
                 download(next)
                 Log.write("Estrada: Adiantada ${ready + 1}/${want.size}: ${next.title}")

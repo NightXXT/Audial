@@ -67,6 +67,8 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         player.addListener(listener)
+        // ligou o modo estrada com a fila já tocando: adianta na hora, sem esperar a troca de música
+        scope.launch { Settings.changes.collect { roadQueueChanged() } }
         scope.launch { RoadMode.online.collect { online -> if (!online) skipToRoadReady() } }
         scope.launch {
             while (true) { kotlinx.coroutines.delay(15_000); if (player.isPlaying) saveForRoad() }
