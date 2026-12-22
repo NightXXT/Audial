@@ -34,8 +34,9 @@ import java.io.IOException
  * quando o sinal some. É invisível: não cria playlist, não mexe na fila nem na biblioteca e não aparece como baixada.
  *
  * - Fica em noBackupFilesDir/estrada (fora do backup). Só as próximas [Settings.roadCount] da fila; o que sai da fila,
- *   o que já tocou e tudo ao desligar o modo é apagado. Quando volta um Wi-Fi estável depois de um trecho sem sinal,
- *   a viagem acabou: apaga tudo (menos a que toca) e adianta de novo. Sobra de app morto vence em [EXPIRE_MS].
+ *   o que já tocou e tudo ao desligar o modo é apagado. Quando volta uma internet estável (Wi-Fi ou dados móveis)
+ *   depois de um trecho sem sinal, a viagem acabou: apaga tudo (menos a que toca) e descansa até a pessoa escolher
+ *   outra fila. Sobra de app morto vence em [EXPIRE_MS].
  * - Ritmo: as 10 primeiras logo, o resto uma por vez com pausa. Se o YouTube recusar tudo ("not a bot"), para e só
  *   tenta [BLOCKED_PAUSE_MS] depois: não tenta driblar.
  */
@@ -45,7 +46,9 @@ object RoadMode {
     private const val SLOW_GAP_MS = 30_000L
     private const val BLOCKED_PAUSE_MS = 2 * 60 * 60 * 1000L
     private const val EXPIRE_MS = 3 * 24 * 60 * 60 * 1000L
-    private const val STABLE_WIFI_MS = 5 * 60 * 1000L
+    private const val STABLE_WIFI_MS = 3 * 60 * 1000L
+    private const val STABLE_MOBILE_MS = 15 * 60 * 1000L
+    private const val REST_MS = 6 * 60 * 60 * 1000L
     private const val CHUNK = 2L * 1024 * 1024
     /** Espaço que fica sempre livre no aparelho. */
     private const val KEEP_FREE = 500L * 1024 * 1024
@@ -60,7 +63,7 @@ object RoadMode {
     @Volatile private var window: List<Track> = emptyList()
     @Volatile private var playingId: String? = null
     private var work: Job? = null
-    private var stableWifi: Job? = null
+    private var stable: Job? = null
     /** Até quando não adianta nada porque o YouTube recusou (sobrevive ao app fechado: não volta a insistir). */
     private var blockedUntil: Long
         get() = app.getSharedPreferences("audial", Context.MODE_PRIVATE).getLong("estrada_pausa", 0L)
@@ -69,7 +72,7 @@ object RoadMode {
     private val refused = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val failures = java.util.concurrent.ConcurrentHashMap<String, Int>()
     private const val SKIP_FOR_MS = 30 * 60 * 1000L
-    /** Já passou por um trecho sem sinal desde que adiantou: o próximo Wi-Fi estável é a chegada. */
+    /** Já passou por um trecho sem sinal desde que adiantou: a próxima internet estável é a chegada. */
     @Volatile private var wentOffline = false
 
     private val _online = MutableStateFlow(true)
@@ -102,24 +105,50 @@ object RoadMode {
 
     private fun network(isOnline: Boolean, isUnmetered: Boolean) {
         val was = _online.value
+        val wasUnmetered = unmetered
         _online.value = isOnline
         unmetered = isOnline && isUnmetered
         if (!isOnline) {
             if (files().isNotEmpty()) wentOffline = true
-            stableWifi?.cancel()
-        } else if (unmetered && wentOffline && stableWifi?.isActive != true) {
-            stableWifi = scope.launch {
-                delay(STABLE_WIFI_MS)
-                if (_online.value && unmetered) {
-                    Log.write("Estrada: Wi-Fi estável depois da viagem: apaguei o adiantado")
-                    wentOffline = false
-                    clearAll(playingId)
-                    kick()
-                }
+            stable?.cancel()
+        } else if (wentOffline && (stable?.isActive != true || wasUnmetered != unmetered)) {
+            // internet estável de novo depois de um trecho sem sinal: a viagem acabou. No Wi-Fi bastam 3 min; nos
+            // dados móveis 15 (na estrada o sinal vai e volta). Caiu no meio, a contagem zera.
+            stable?.cancel()
+            val wait = if (unmetered) stableWifiMs() else stableMobileMs()
+            stable = scope.launch {
+                delay(wait)
+                if (!_online.value) return@launch
+                Log.write("Estrada: internet estável há ${wait / 60_000} min depois da viagem: apaguei o adiantado")
+                wentOffline = false
+                restingSince = System.currentTimeMillis()
+                clearAll(playingId)
             }
-        } else if (!unmetered) stableWifi?.cancel()
+        }
         if (was != isOnline) Log.write("Estrada: " + if (isOnline) "Rede de volta${if (isUnmetered) " (Wi-Fi)" else " (dados móveis)"}" else "Sem rede")
         updateStatus()
+        kick()
+    }
+
+    /** Teste (só no debug): "estrada_teste_estavel_s" encurta as duas esperas. */
+    private fun testStableMs(): Long? = if (br.com.audial.BuildConfig.DEBUG)
+        app.getSharedPreferences("audial", Context.MODE_PRIVATE).getInt("estrada_teste_estavel_s", 0).takeIf { it > 0 }?.let { it * 1000L } else null
+    private fun stableWifiMs() = testStableMs() ?: STABLE_WIFI_MS
+    private fun stableMobileMs() = testStableMs() ?: STABLE_MOBILE_MS
+
+    /**
+     * Depois de apagar na chegada, não adianta de novo (senão baixaria e apagaria em círculo): volta quando a pessoa
+     * escolhe outra fila, liga o modo de novo ou depois de [REST_MS]. Sobrevive ao app fechado.
+     */
+    private var restingSince: Long
+        get() = app.getSharedPreferences("audial", Context.MODE_PRIVATE).getLong("estrada_descanso", 0L)
+        set(v) { app.getSharedPreferences("audial", Context.MODE_PRIVATE).edit().putLong("estrada_descanso", v).apply() }
+    private val resting: Boolean get() = restingSince != 0L && System.currentTimeMillis() - restingSince < REST_MS
+
+    /** A pessoa escolheu outra fila: volta a adiantar. */
+    fun userPickedQueue() {
+        if (!::app.isInitialized || restingSince == 0L) return
+        restingSince = 0L
         kick()
     }
 
@@ -171,6 +200,7 @@ object RoadMode {
     // ---- ajustes ----
 
     fun settingsChanged() {
+        if (enabled) restingSince = 0L // ligou de novo: adianta já
         if (!enabled) {
             work?.cancel()
             clearAll(null)
@@ -196,7 +226,7 @@ object RoadMode {
             if (!enabled) return
             prune()
             if (!_online.value || (!unmetered && !Settings.roadMobile)) return
-            if (System.currentTimeMillis() < blockedUntil) return
+            if (System.currentTimeMillis() < blockedUntil || resting) return
             val want = target()
             val now = System.currentTimeMillis()
             val next = want.firstOrNull { t -> !has(t.id) && refused[t.id]?.let { now - it < SKIP_FOR_MS } != true } ?: return

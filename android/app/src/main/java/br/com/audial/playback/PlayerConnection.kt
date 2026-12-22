@@ -134,6 +134,7 @@ object PlayerConnection {
 
     /** Toca a lista a partir de [index]. Um clipe na primeira posição dá lugar à versão de áudio (até 1,5 s). */
     fun playQueue(tracks: List<Track>, index: Int = 0, from: String? = null) {
+        RoadMode.userPickedQueue()
         if (tracks.isEmpty()) return
         if (PcRemote.isActive) return PcRemote.play(tracks, index)
         scope.launch {
