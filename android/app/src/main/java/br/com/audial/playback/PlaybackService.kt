@@ -150,15 +150,13 @@ class PlaybackService : MediaSessionService() {
                 Http.renewYouTube(Http.youtube)
                 val at = player.currentPosition
                 player.prepare()
-                player.seekTo(at)
-                player.play()
+                player.seekTo(at) // sem play(): quem estava pausado continua pausado
             } else if (unplayable && ++skipsInARow > MAX_SKIPS) {
                 Log.w("Audial", "$MAX_SKIPS músicas recusadas seguidas: parei")
                 skipsInARow = 0
             } else if (player.hasNextMediaItem()) {
                 player.seekToNextMediaItem()
                 player.prepare()
-                player.play()
             }
         }
     }
@@ -175,7 +173,6 @@ class PlaybackService : MediaSessionService() {
         blockedWait = scope.launch {
             kotlinx.coroutines.delay(wait)
             player.prepare()
-            player.play()
         }
     }
 

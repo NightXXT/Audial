@@ -6,6 +6,7 @@ import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
 import org.schabi.newpipe.extractor.exceptions.ParsingException
+import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
 import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
 import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
@@ -45,6 +46,14 @@ object StreamResolver {
     private var blockedUntil = 0L
     @Volatile
     private var probedAt = 0L
+
+    /**
+     * O YouTube pediu "confirme que não é um robô": vale para a internet toda, não para a música. Insistir só
+     * prolonga, então por [BOT_PAUSE_MS] nenhum pedido sai daqui (cada recusa nova conta de novo).
+     */
+    @Volatile
+    private var botUntil = 0L
+    private const val BOT_PAUSE_MS = 60_000L
 
     /** Há pouco a prova mostrou o YouTube recusando tudo: não adianta buscar a próxima. */
     val looksBlocked: Boolean get() = System.currentTimeMillis() < blockedUntil
@@ -100,6 +109,7 @@ object StreamResolver {
         val k = key(videoId)
         cache[k]?.let { if (System.currentTimeMillis() - it.at < KEEP_FOR_MS) return it.url }
         val now = System.currentTimeMillis()
+        if (now < botUntil) throw Blocked(IOException("o YouTube pediu confirmação há pouco"))
         refusedAt[videoId]?.let { if (now - it < REFUSED_FOR_MS) throw Unplayable(videoId, IOException("recusado há pouco")) }
         if (lastResolveAt != 0L && now - lastResolveAt > STALE_AFTER_MS) {
             Log.i(TAG, "Muito tempo parado: conexão e identidade novas com o YouTube")
@@ -139,6 +149,12 @@ object StreamResolver {
             try {
                 return StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$videoId")
             } catch (e: Exception) {
+                if (e is SignInConfirmNotBotException) {
+                    Log.w(TAG, "O YouTube pediu para confirmar que não é um robô: sem insistir")
+                    botUntil = System.currentTimeMillis() + BOT_PAUSE_MS
+                    blockedUntil = botUntil
+                    throw Blocked(e)
+                }
                 // "not available" de um vídeo só: uma tentativa com identidade nova basta para saber se é dele
                 if (e is ContentNotAvailableException && attempt >= 2) throw refused(videoId, e)
                 val retryable = e is ContentNotAvailableException || e is IOException || e is ParsingException
