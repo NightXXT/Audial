@@ -32,6 +32,7 @@ object LrcLib {
     /** A melhor letra: sincronizada quando uma versão tem a duração da música; senão, a simples. Null se não há. */
     suspend fun lyrics(track: Track, playerLengthSec: Double? = null): Lyrics? = withContext(Dispatchers.IO) {
         cache[track.id]?.let { return@withContext it }
+        br.com.audial.playback.RoadMode.lyricsOf(track.id)?.let { return@withContext it }
         if (track.id in none) return@withContext null
         val (title, artist) = names(track)
         if (title.isEmpty()) return@withContext null

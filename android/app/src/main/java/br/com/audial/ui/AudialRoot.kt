@@ -74,6 +74,7 @@ import br.com.audial.playback.PlayerConnection
 import br.com.audial.playback.PlayerUi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.material.icons.rounded.DirectionsCar
 
 /**
  * A casca: abas Início, Buscar e Biblioteca embaixo, mini player logo acima, telas empilhadas por cima das abas e,
@@ -129,6 +130,7 @@ fun AudialRoot() {
         ) {
             UpdateBar()
             PcOfferBar(haze)
+            RoadStatusBar(haze)
             MessageBar(player)
             AnimatedVisibility(player.track != null, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
                 MiniPlayer(player, haze)
@@ -205,6 +207,26 @@ private fun GlassTabs(haze: HazeState) {
                     )
                 }
             }
+    }
+}
+
+/** Modo estrada sem sinal: "Sem sinal · mais 32 min de música". */
+@Composable
+private fun RoadStatusBar(haze: HazeState) {
+    val status by br.com.audial.playback.RoadMode.status.collectAsState()
+    var shown by remember { mutableStateOf("") }
+    status?.let { shown = it }
+    AnimatedVisibility(status != null, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 10.dp)
+                .hazeGlass(HazeInput.Sources(haze), barGlass())
+                .padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(androidx.compose.material.icons.Icons.Rounded.DirectionsCar, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(12.dp))
+            Text(shown, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+        }
     }
 }
 

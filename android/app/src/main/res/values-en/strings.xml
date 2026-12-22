@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="road_title">Road mode</string>
+    <string name="road_subtitle">Saves the next songs in the queue ahead so the music keeps going when the signal drops. Hidden, and deleted afterwards.</string>
+    <string name="road_count">How many songs from the queue</string>
+    <string name="road_mobile">Use mobile data</string>
+    <string name="road_mobile_hint">Up to 30 on mobile data. 100 only on Wi-Fi.</string>
+    <string name="road_offline_left">No signal · %1$d more min of music</string>
+    <string name="road_offline_none">No signal · nothing saved ahead</string>
+</resources>

@@ -67,6 +67,7 @@ object PlayerConnection {
             val c = runCatching { MediaController.Builder(app, token).buildAsync().await() }.getOrNull() ?: return@launch
             controller = c
             c.addListener(listener)
+            restoreRoadQueue(c)
             refresh()
             startTicking()
         }
@@ -268,6 +269,16 @@ object PlayerConnection {
         if (play) c.play()
         keepAlive = !play
         refresh()
+    }
+
+    /** O app foi morto com o modo estrada ligado: a fila volta como estava, parada, para tocar sem sinal. */
+    private fun restoreRoadQueue(c: MediaController) {
+        if (c.mediaItemCount > 0 || PcRemote.isActive) return
+        val q = RoadMode.savedQueue() ?: return
+        val items = q.tracks.mapIndexed { i, t -> MediaItems.fromTrack(t, q.suggested.getOrElse(i) { false }) }
+        c.setMediaItems(items, q.index.coerceIn(0, items.size - 1), q.positionMs.coerceAtLeast(0))
+        c.prepare()
+        br.com.audial.Log.write("Estrada: Fila de volta depois do app fechado: ${items.size} músicas, na ${q.index + 1}")
     }
 
     /** Toca o que estiver carregado no celular (a fila que veio do PC). */

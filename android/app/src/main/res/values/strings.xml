@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Audial</string>
+    <string name="road_title">Modo estrada</string>
+    <string name="road_subtitle">Adianta as próximas da fila para a música não parar quando o sinal some. Não aparece em lugar nenhum e é apagado depois.</string>
+    <string name="road_count">Quantas músicas da fila</string>
+    <string name="road_mobile">Usar dados móveis</string>
+    <string name="road_mobile_hint">Nos dados móveis, até 30. As 100 só no Wi-Fi.</string>
+    <string name="road_offline_left">Sem sinal · mais %1$d min de música</string>
+    <string name="road_offline_none">Sem sinal · nada adiantado</string>
 </resources>

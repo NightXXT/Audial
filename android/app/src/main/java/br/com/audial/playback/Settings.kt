@@ -48,6 +48,21 @@ object Settings {
         get() = prefs.getBoolean("continuar_entre", true)
         set(value) { prefs.edit().putBoolean("continuar_entre", value).apply(); changed() }
 
+    /** Modo estrada ([RoadMode]): adianta as próximas da fila para tocar sem sinal. */
+    var roadMode: Boolean
+        get() = prefs.getBoolean("estrada", false)
+        set(value) { prefs.edit().putBoolean("estrada", value).apply(); changed(); RoadMode.settingsChanged() }
+
+    /** Quantas músicas da fila o modo estrada adianta: 10, 30 ou 100 (100 só no Wi-Fi). */
+    var roadCount: Int
+        get() = prefs.getInt("estrada_quantas", 30)
+        set(value) { prefs.edit().putInt("estrada_quantas", value).apply(); changed(); RoadMode.settingsChanged() }
+
+    /** O modo estrada pode adiantar pelos dados móveis (até 30). */
+    var roadMobile: Boolean
+        get() = prefs.getBoolean("estrada_dados", false)
+        set(value) { prefs.edit().putBoolean("estrada_dados", value).apply(); changed(); RoadMode.settingsChanged() }
+
     /** Quando procurou atualização pela última vez (no máximo a cada 6 h: o GitHub limita os pedidos). */
     var lastUpdateCheck: Long
         get() = prefs.getLong("atualizacao_olhada", 0L)

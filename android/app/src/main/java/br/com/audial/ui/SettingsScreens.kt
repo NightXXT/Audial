@@ -58,6 +58,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.com.audial.BuildConfig
+import br.com.audial.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.material.icons.rounded.DirectionsCar
 import br.com.audial.Log
 import br.com.audial.playback.Library
 import br.com.audial.playback.Settings
@@ -129,6 +132,7 @@ fun SettingsScreen() {
             SettingRow(Icons.Rounded.DataSaverOn, "Economia de dados", "Áudio mais leve (cerca de 50–70 kbps) para gastar menos internet.", { Settings.dataSaver = !saver }) {
                 Switch(saver, { Settings.dataSaver = it })
             }
+            RoadModeSetting(changes)
             SettingRow(Icons.Rounded.LibraryMusic, "Seus dados", "Curtidas, playlists e histórico ficam só neste aparelho.")
             SettingRow(Icons.AutoMirrored.Rounded.ReceiptLong, "Log do app", "Para mandar print quando algo falha.", { Nav.push(Screen.Log) })
             TextButton(onClick = { Library.clearHistory(); Nav.message = "Histórico apagado" }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
@@ -312,6 +316,44 @@ private fun BlackBackgroundSetting(changes: Int) {
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { Settings.blackBackground = id }, verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(mode == id, { Settings.blackBackground = id })
                     Text(name, style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+        }
+    }
+}
+
+/** Modo estrada: liga, quantas da fila (10, 30 ou 100) e se pode usar os dados móveis. */
+@Composable
+private fun RoadModeSetting(changes: Int) {
+    val on = changes.let { Settings.roadMode }
+    val count = changes.let { Settings.roadCount }
+    val mobile = changes.let { Settings.roadMobile }
+    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.padding(16.dp)) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { Settings.roadMode = !on }, verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(44.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.DirectionsCar, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+                Spacer(Modifier.width(16.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.road_title), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.road_subtitle), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Spacer(Modifier.width(12.dp))
+                Switch(on, { Settings.roadMode = it })
+            }
+            if (on) {
+                Spacer(Modifier.height(12.dp))
+                Text(stringResource(R.string.road_count), style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(10, 30, 100).forEach { n -> Chip(n.toString(), count == n, { Settings.roadCount = n }) }
+                }
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { Settings.roadMobile = !mobile }, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.road_mobile), style = MaterialTheme.typography.bodyLarge)
+                        Text(stringResource(R.string.road_mobile_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(mobile, { Settings.roadMobile = it })
                 }
             }
         }

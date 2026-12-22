@@ -50,8 +50,11 @@ class PlaybackService : MediaSessionService() {
         super.onCreate()
         // cada abertura usa o cliente do YouTube da vez (ele é trocado quando as conexões ficam presas)
         val http = DataSource.Factory { OkHttpDataSource.Factory(Http.youtube).createDataSource() }
-        val resolving = ResolvingDataSource.Factory(http) { spec ->
+        // o que o modo estrada adiantou toca do arquivo (com ou sem rede); o resto, do link do YouTube
+        val any = androidx.media3.datasource.DefaultDataSource.Factory(this, http)
+        val resolving = ResolvingDataSource.Factory(any) { spec ->
             val id = MediaItems.videoIdOf(spec.uri) ?: return@Factory spec
+            RoadMode.fileFor(id)?.let { return@Factory spec.withUri(android.net.Uri.fromFile(it)) }
             spec.withUri(android.net.Uri.parse(StreamResolver.resolve(id)))
         }
         player = ExoPlayer.Builder(this, Sound.renderersFactory(this))
@@ -64,6 +67,10 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         player.addListener(listener)
+        scope.launch { RoadMode.online.collect { online -> if (!online) skipToRoadReady() } }
+        scope.launch {
+            while (true) { kotlinx.coroutines.delay(15_000); if (player.isPlaying) saveForRoad() }
+        }
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -111,6 +118,8 @@ class PlaybackService : MediaSessionService() {
             retried.clear()
             blockedWait?.cancel()
             mediaItem?.let { Library.onPlayed(MediaItems.toTrack(it)) }
+            roadQueueChanged()
+            skipToRoadReady()
             if (player.currentMediaItemIndex >= player.mediaItemCount - 3) continuePlaying()
             swapNextForSongVersion()
         }
@@ -119,16 +128,19 @@ class PlaybackService : MediaSessionService() {
             if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED && player.mediaItemCount > 0 &&
                 player.currentMediaItemIndex >= player.mediaItemCount - 3
             ) continuePlaying()
+            if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) roadQueueChanged()
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            if (isPlaying) { blockedTries = 0; skipsInARow = 0 }
+            if (isPlaying) { blockedTries = 0; skipsInARow = 0 } else saveForRoad()
         }
 
         override fun onPlayerError(error: PlaybackException) {
             val item = player.currentMediaItem ?: return
             Log.w("Audial", "ExoPlayer: ${error.errorCodeName} ${error.message}")
             StreamResolver.forget(item.mediaId)
+            // sem sinal: pula para a próxima que o modo estrada adiantou (sem erro e sem mexer na fila)
+            if (!RoadMode.online.value && RoadMode.enabled) { skipToRoadReady(force = true); return }
             val causes = generateSequence<Throwable>(error) { it.cause }.toList()
             if (causes.any { it is StreamResolver.Blocked }) return waitForYouTube()
             val unplayable = causes.any { it is StreamResolver.Unplayable }
@@ -215,6 +227,8 @@ class PlaybackService : MediaSessionService() {
         val index = player.currentMediaItemIndex + 1
         if (index >= player.mediaItemCount) return
         val next = player.getMediaItemAt(index)
+        // já adiantada pelo modo estrada: fica como está (trocar jogaria fora o arquivo)
+        if (RoadMode.has(next.mediaId)) return prefetchNext(index)
         scope.launch {
             val track = MediaItems.toTrack(next)
             val song = withTimeoutOrNull(6_000) { runCatching { YouTubeMusic.songVersion(track) }.getOrNull() } ?: return@launch
@@ -224,10 +238,43 @@ class PlaybackService : MediaSessionService() {
         }.invokeOnCompletion { prefetchNext(index) }
     }
 
+    /** Avisa o modo estrada da fila (da que toca em diante) e salva a fila inteira para sobreviver ao app morto. */
+    private fun roadQueueChanged() {
+        if (!RoadMode.enabled) return
+        val from = player.currentMediaItemIndex.coerceAtLeast(0)
+        RoadMode.queueChanged((from until player.mediaItemCount).map { MediaItems.toTrack(player.getMediaItemAt(it)) })
+        saveForRoad()
+    }
+
+    private fun saveForRoad() {
+        if (!RoadMode.enabled || player.mediaItemCount == 0) return
+        val items = (0 until player.mediaItemCount).map(player::getMediaItemAt)
+        RoadMode.saveQueue(RoadMode.SavedQueue(items.map(MediaItems::toTrack), items.map(MediaItems::isSuggested), player.currentMediaItemIndex, player.currentPosition))
+    }
+
+    /**
+     * Sem sinal e a música da vez não foi adiantada: vai para a próxima que foi (a ordem da fila não muda). Sem
+     * [force], só se ela ainda não começou a tocar (o que já carregou toca até o fim).
+     */
+    private fun skipToRoadReady(force: Boolean = false) {
+        if (RoadMode.online.value || !RoadMode.enabled || player.mediaItemCount == 0) return
+        val cur = player.currentMediaItemIndex
+        if (RoadMode.has(player.getMediaItemAt(cur).mediaId)) return
+        if (!force && player.isPlaying && player.bufferedPosition > player.currentPosition + 5_000) return
+        val next = (cur + 1 until player.mediaItemCount).firstOrNull { RoadMode.has(player.getMediaItemAt(it).mediaId) }
+        if (next == null) { Log.i("Audial", "Sem sinal e nada adiantado depois desta"); return }
+        Log.i("Audial", "Sem sinal: pulei para a próxima adiantada (${next - cur} à frente)")
+        val play = player.playWhenReady
+        player.seekTo(next, 0)
+        player.prepare()
+        player.playWhenReady = play
+    }
+
     /** Busca já o link da próxima, para a troca de faixa ser instantânea (uma só, sem insistir). */
     private fun prefetchNext(index: Int) {
         if (index >= player.mediaItemCount || StreamResolver.looksBlocked) return
         val id = player.getMediaItemAt(index).mediaId
+        if (RoadMode.has(id) || !RoadMode.online.value) return
         scope.launch(Dispatchers.IO) { runCatching { StreamResolver.resolve(id) } }
     }
 
