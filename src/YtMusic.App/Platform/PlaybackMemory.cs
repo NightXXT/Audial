@@ -21,7 +21,8 @@ public sealed class PlaybackMemory : IDisposable
 
 	private static readonly TimeSpan PositionEvery = TimeSpan.FromSeconds(15.0);
 
-	private sealed record Saved(List<Track> Tracks, int Index, double Position);
+	/// <param name="Suggested">Ids of the tracks the app added by itself (null in files from before 1.0.31).</param>
+	private sealed record Saved(List<Track> Tracks, int Index, double Position, List<string>? Suggested = null);
 
 	private readonly PlaybackCoordinator _playback;
 
@@ -72,7 +73,7 @@ public sealed class PlaybackMemory : IDisposable
 				return;
 			}
 			double position = double.IsFinite(saved.Position) ? Math.Max(0.0, saved.Position) : 0.0;
-			_playback.RestoreQueue(tracks, saved.Index, TimeSpan.FromSeconds(position));
+			_playback.RestoreQueue(tracks, saved.Index, TimeSpan.FromSeconds(position), saved.Suggested);
 			_idlePosition = position;
 		}
 		catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is JsonException || ex is NotSupportedException)
@@ -121,7 +122,7 @@ public sealed class PlaybackMemory : IDisposable
 		List<Track> tracks = items.Skip(start).Take(MaxTracks).ToList();
 		PlayerState state = _playback.Player.State;
 		double position = state == PlayerState.Playing || state == PlayerState.Paused ? _playback.Player.Position.TotalSeconds : _idlePosition;
-		Saved saved = new Saved(tracks, index - start, position);
+		Saved saved = new Saved(tracks, index - start, position, tracks.Where(t => _playback.IsSuggested(t.Id)).Select(t => t.Id).Distinct().ToList());
 		lock (_gate)
 		{
 			try

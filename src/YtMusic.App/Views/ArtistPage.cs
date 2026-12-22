@@ -538,7 +538,7 @@ public sealed partial class ArtistPage : Page
 			}
 			else
 			{
-				await App.GetService<PlaybackCoordinator>().PlayQueueAsync(_artistTracks, Array.IndexOf(_artistTracks.ToArray(), track2), ArtistSource());
+				await App.GetService<PlaybackCoordinator>().PlayPickedAsync(_artistTracks, Array.IndexOf(_artistTracks.ToArray(), track2), ArtistSource());
 			}
 		};
 		_tracks.Children.Add(button);

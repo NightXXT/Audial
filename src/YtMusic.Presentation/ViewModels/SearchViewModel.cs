@@ -160,6 +160,13 @@ public sealed class SearchViewModel : LoadableViewModel
 		}
 	}
 
+	/// <summary>A pasted playlist link shows that playlist: it plays on like one. Search results are only results.</summary>
+	private Task PlayFound(Track t, PlaySource? source)
+	{
+		bool playlist = YouTubeLink.TryParse(_query, out _) && Playlists.Count > 0;
+		return playlist ? _playback.PlayQueueAsync(Tracks.ToList(), Tracks.IndexOf(t), source) : _playback.PlayPickedAsync(Tracks.ToList(), Tracks.IndexOf(t), source);
+	}
+
 	public SearchViewModel(IAuthProvider auth, ILibraryProvider library, PlaybackCoordinator playback)
 		: base(auth)
 	{
@@ -167,7 +174,7 @@ public sealed class SearchViewModel : LoadableViewModel
 		_playback = playback;
 		SearchCommand = new AsyncRelayCommand(ReloadAsync);
 		CancelCommand = new RelayCommand(base.CancelWork);
-		PlayTrackCommand = new AsyncRelayCommand<Track>((Track? t) => ((object)t != null) ? _playback.PlayQueueAsync(Tracks.ToList(), Tracks.IndexOf(t), string.IsNullOrWhiteSpace(Query) ? null : new PlaySource(PlaySourceKind.Search, Query.Trim())) : Task.CompletedTask);
+		PlayTrackCommand = new AsyncRelayCommand<Track>((Track? t) => ((object)t != null) ? PlayFound(t, string.IsNullOrWhiteSpace(Query) ? null : new PlaySource(PlaySourceKind.Search, Query.Trim())) : Task.CompletedTask);
 		EnqueueCommand = new RelayCommand<Track>(delegate(Track? t)
 		{
 			if ((object)t != null)

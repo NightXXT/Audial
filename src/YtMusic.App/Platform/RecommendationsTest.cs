@@ -331,6 +331,38 @@ internal static class RecommendationsTest
 			{
 				throw new InvalidOperationException("o fim da fila ganhou sugestões");
 			}
+
+			// clicar numa música da busca: desligado, só ela entra na fila; ligado, os resultados continuam vindo
+			var search = App.GetService<YtMusic.Presentation.ViewModels.SearchViewModel>();
+			search.Query = query;
+			await search.SearchCommand.ExecuteAsync(null);
+			await UntilAsync(() => search.Tracks.Count > 5, 40);
+			Track picked = search.Tracks[2];
+			await search.PlayTrackCommand.ExecuteAsync(picked);
+			int offCount = pc.Queue.Items.Count;
+			bool offRight = pc.CurrentTrack?.Id == picked.Id;
+			vm.ContinuePlaying = true;
+			await search.PlayTrackCommand.ExecuteAsync(picked);
+			int onCount = pc.Queue.Items.Count;
+			vm.ContinuePlaying = false;
+			App.Diagnose($"RECS OFF: clique na busca → {offCount} na fila desligado, {onCount} ligado (resultados: {search.Tracks.Count})");
+			if (offCount != 1 || !offRight || onCount < 5)
+			{
+				throw new InvalidOperationException("clicar na busca encheu a fila");
+			}
+
+			// reabrir o app: o que era sugestão volta marcado (ligado) ou não volta (desligado)
+			foreach (bool on in new[] { true, false })
+			{
+				var again = new PlaybackCoordinator(new YtMusic.Services.Demo.DemoPlayer(), new PlaybackQueue()) { KeepsGoing = () => on };
+				again.RestoreQueue(found.Take(6).ToArray(), 1, TimeSpan.Zero, new[] { found[3].Id, found[5].Id });
+				int marked = again.Queue.Items.Count(t => again.IsSuggested(t.Id));
+				App.Diagnose($"RECS OFF: reabrir com a chave {(on ? "ligada" : "desligada")} → {again.Queue.Items.Count} na fila, {marked} sugeridas");
+				if (again.Queue.Items.Count != (on ? 6 : 4) || marked != (on ? 2 : 0))
+				{
+					throw new InvalidOperationException("reabrir trouxe as sugestões erradas");
+				}
+			}
 			App.Diagnose("RECS OFF TEST OK");
 		}
 		catch (Exception ex)
