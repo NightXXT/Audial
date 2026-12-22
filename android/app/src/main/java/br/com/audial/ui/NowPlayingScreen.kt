@@ -306,6 +306,9 @@ private fun ThinSeekBar(p: PlayerUi, format: String?) {
 /** Trilho fino que dá para tocar e arrastar (seek e volume). */
 @Composable
 private fun ThinBar(fraction: Float, onChange: (Float) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier) {
+    // o toque fica vivo entre as músicas: sem isto a barra usaria a duração da anterior
+    val change by androidx.compose.runtime.rememberUpdatedState(onChange)
+    val done by androidx.compose.runtime.rememberUpdatedState(onDone)
     var active by remember { mutableStateOf(false) }
     val thick by animateDpAsState(if (active) 12.dp else 7.dp, spring(stiffness = 600f), label = "thick")
     val glow by animateFloatAsState(if (active) 1f else 0.8f, label = "glow")
@@ -313,15 +316,15 @@ private fun ThinBar(fraction: Float, onChange: (Float) -> Unit, onDone: () -> Un
         modifier.fillMaxWidth().height(28.dp)
             .pointerInput(Unit) {
                 detectTapGestures(
-                    onPress = { o -> active = true; onChange((o.x / size.width).coerceIn(0f, 1f)); tryAwaitRelease(); active = false; onDone() },
+                    onPress = { o -> active = true; change((o.x / size.width).coerceIn(0f, 1f)); tryAwaitRelease(); active = false; done() },
                 )
             }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
-                    onDragStart = { o -> active = true; onChange((o.x / size.width).coerceIn(0f, 1f)) },
-                    onDragEnd = { active = false; onDone() },
-                    onDragCancel = { active = false; onDone() },
-                    onHorizontalDrag = { change, _ -> onChange((change.position.x / size.width).coerceIn(0f, 1f)) },
+                    onDragStart = { o -> active = true; change((o.x / size.width).coerceIn(0f, 1f)) },
+                    onDragEnd = { active = false; done() },
+                    onDragCancel = { active = false; done() },
+                    onHorizontalDrag = { pointer, _ -> change((pointer.position.x / size.width).coerceIn(0f, 1f)) },
                 )
             },
         contentAlignment = Alignment.CenterStart,
