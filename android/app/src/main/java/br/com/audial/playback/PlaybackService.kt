@@ -51,6 +51,10 @@ class PlaybackService : MediaSessionService() {
     private var continueNotBefore = 0L
     private var continueRefused = false
     private var endedAt = 0L
+
+    /** As que vieram das curtidas e do histórico enquanto o YouTube recusava: o estilo continua sendo o de antes delas. */
+    private val fromLibrary = HashSet<String>()
+    private var libraryJob: Job? = null
     private var blockedWait: Job? = null
     private var blockedTries = 0
     /** Músicas recusadas puladas em seguida: depois de [MAX_SKIPS], para (uma rádio inteira pode vir recusada). */
@@ -235,11 +239,13 @@ class PlaybackService : MediaSessionService() {
         continueRetry?.cancel()
         continueSeed = last.mediaId
         continueJob = scope.launch {
-            val seed = MediaItems.toTrack(last)
+            val from = styleItem()
+            val seed = MediaItems.toTrack(from)
             var added = 0
             try {
                 // a última da fila foi escolhida pela pessoa: o estilo recomeça dela
-                val auto = autoplay.takeIf { MediaItems.isSuggested(last) } ?: br.com.audial.data.Autoplay.forSeed(seed)
+                if (!MediaItems.isSuggested(from)) autoplay = null
+                val auto = autoplay ?: br.com.audial.data.Autoplay.forSeed(seed)
                 ensureActive()
                 autoplay = auto
                 val skip = ((0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId } +
@@ -267,6 +273,7 @@ class PlaybackService : MediaSessionService() {
                         playIfWaiting()
                     }
                 }
+                libraryJob?.cancel()
                 continueTries = 0
                 continueRefused = false
                 Log.i("Audial", "Continuar tocando: $added no jeito do YouTube depois de ${seed.title}")
@@ -274,6 +281,38 @@ class PlaybackService : MediaSessionService() {
                 ensureActive()
                 Log.w("Audial", "Continuar tocando: $added antes de falhar (${e.message})")
                 continueLater(e.refused)
+            }
+        }
+    }
+
+    /** A última da fila que não veio da biblioteca ([fromLibrary]): é ela que dá o estilo. */
+    private fun styleItem(): MediaItem {
+        val items = (player.mediaItemCount - 1 downTo 0).map { player.getMediaItemAt(it) }
+        return items.firstOrNull { !MediaItems.isSuggested(it) || it.mediaId !in fromLibrary } ?: items.first()
+    }
+
+    /**
+     * Enquanto o YouTube não responde, a música não para: quando a última está acabando, entra uma das curtidas ou do
+     * histórico, uma por vez (assim que o YouTube voltar, as próximas são dele de novo).
+     */
+    private fun playLibraryMeanwhile() {
+        if (libraryJob?.isActive == true) return
+        libraryJob = scope.launch {
+            while (true) {
+                delay(1_000)
+                if (player.mediaItemCount == 0) return@launch
+                if (player.hasNextMediaItem() || !player.playWhenReady || !Settings.continuePlaying || !RoadMode.online.value) continue
+                if (continueJob?.isActive == true) continue // a resposta ainda pode vir
+                val ended = player.playbackState == Player.STATE_ENDED
+                if (ended && SystemClock.elapsedRealtime() - endedAt > 5 * 60_000) return@launch
+                if (!ended && (player.playbackState != Player.STATE_READY || player.duration == C.TIME_UNSET || player.duration - player.currentPosition > 20_000)) continue
+                val queue = (0 until player.mediaItemCount).map { MediaItems.toTrack(player.getMediaItemAt(it)) }
+                val next = br.com.audial.data.Autoplay.fromLibrary(MediaItems.toTrack(styleItem()), autoplay, queue, Library.liked.value, Library.history.value)
+                    ?: return@launch
+                Log.i("Audial", "Continuar tocando: das suas músicas, ${next.title}")
+                fromLibrary += next.id
+                player.addMediaItem(MediaItems.fromTrack(next, suggested = true))
+                if (ended) playIfWaiting() else prefetchNext(player.mediaItemCount - 1)
             }
         }
     }
@@ -292,11 +331,12 @@ class PlaybackService : MediaSessionService() {
      */
     private fun continueLater(refused: Boolean) {
         if (!RoadMode.online.value) return
+        playLibraryMeanwhile()
         continueRefused = refused
         val waits = if (refused) longArrayOf(60_000, 180_000, 300_000) else longArrayOf(20_000, 60_000, 180_000)
         val wait = waits.getOrNull(continueTries)
         continueNotBefore = SystemClock.elapsedRealtime() + (wait ?: 600_000)
-        if (wait == null) { continueTries = 0; Log.w("Audial", "Continuar tocando: segue sem resposta, parei"); return }
+        if (wait == null) { continueTries = 0; Log.w("Audial", "Continuar tocando: segue sem resposta, volto a tentar em 10 min"); return }
         continueTries++
         Log.i("Audial", "Continuar tocando: nova tentativa em ${wait / 1000} s")
         continueRetry = scope.launch {

@@ -54,6 +54,37 @@ class Autoplay(seedArtists: Collection<String>) {
                 emptyList()
             }
 
+        /**
+         * O YouTube está recusando há tempo demais: a próxima sai das curtidas e do histórico da pessoa, sem pedir nada a
+         * ninguém. Primeiro o mesmo artista de [seed] ou do estilo de [auto]; depois o que ela ouviu ou curtiu perto deles
+         * (quem ouve house, gospel e música infantil não quer uma atrás da outra); por fim, o mais recente. Sem repetir o que
+         * está na fila ([queue], na ordem) nem o artista das duas últimas. Null se ela ainda não tem músicas.
+         */
+        fun fromLibrary(seed: Track, auto: Autoplay?, queue: List<Track>, liked: List<Track>, history: List<Track>): Track? {
+            // curtida é escolha da pessoa e vale sempre; o histórico guarda também o que o app sugeriu
+            val heard = history.filter { !notASong.containsMatchIn(it.title) && !isAi(it.title, it.artist) }
+            val own = (heard + liked).distinctBy { it.id }
+            val inQueue = queue.map { it.id }.toSet()
+            val cores = queue.map { core(it.title) }.toSet()
+            val justPlayed = history.take(15).map { it.id }.toSet()
+            val tail = queue.takeLast(10).map { it.id }.toSet()
+            val fresh = own.filter { it.id !in inQueue && core(it.title) !in cores }
+            // biblioteca pequena: melhor repetir algo de mais cedo do que parar
+            val pool = fresh.filter { it.id !in justPlayed }.ifEmpty { fresh }.ifEmpty { own.filter { it.id !in tail } }
+
+            fun by(t: Track, artists: Set<String>) = names(t.artist).any { it in artists }
+            val style = names(seed.artist).toSet() + auto?.style.orEmpty()
+            val around = style + queue.takeLast(3).flatMap { names(it.artist) }
+            val neighbours = listOf(heard, liked).flatMap { list ->
+                list.indices.filter { by(list[it], around) }.flatMap { i -> list.subList(maxOf(0, i - 3), minOf(list.size, i + 4)) }
+            }.map { it.id }.toSet()
+            val near = queue.takeLast(2).flatMap { names(it.artist) }.toSet()
+            val varied = pool.filterNot { by(it, near) }.ifEmpty { pool }
+            return varied.filter { by(it, style) }.randomOrNull()
+                ?: varied.filter { it.id in neighbours }.randomOrNull()
+                ?: varied.take(10).randomOrNull()
+        }
+
         private val JSON_TYPE = "application/json".toMediaType()
 
         private val notASong = Regex(
