@@ -2,6 +2,7 @@ package br.com.audial.playback
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.os.SystemClock
 import android.util.Log
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -26,6 +27,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -38,6 +41,16 @@ class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
     private lateinit var player: ExoPlayer
     private var continueJob: Job? = null
+
+    /** A música que o [continueJob] está continuando, e as novas tentativas quando o YouTube recusa. */
+    private var continueSeed: String? = null
+    private var continueRetry: Job? = null
+    private var continueTries = 0
+
+    /** Até quando não pedir mais nada para o "continuar tocando" (relógio do aparelho desde que ligou). */
+    private var continueNotBefore = 0L
+    private var continueRefused = false
+    private var endedAt = 0L
     private var blockedWait: Job? = null
     private var blockedTries = 0
     /** Músicas recusadas puladas em seguida: depois de [MAX_SKIPS], para (uma rádio inteira pode vir recusada). */
@@ -69,7 +82,14 @@ class PlaybackService : MediaSessionService() {
         player.addListener(listener)
         // ligou o modo estrada com a fila já tocando: adianta na hora, sem esperar a troca de música
         scope.launch { Settings.changes.collect { roadQueueChanged() } }
-        scope.launch { RoadMode.online.collect { online -> if (!online) skipToRoadReady() } }
+        scope.launch { RoadMode.online.collect { online ->
+            if (!online) skipToRoadReady()
+            else if (player.mediaItemCount > 0 && player.currentMediaItemIndex == player.mediaItemCount - 1) {
+                // a espera era só da rede que caiu; se foi o YouTube que recusou, ela continua valendo
+                if (!continueRefused) { continueNotBefore = 0; continueTries = 0 }
+                continuePlaying()
+            }
+        } }
         scope.launch {
             while (true) { kotlinx.coroutines.delay(15_000); if (player.isPlaying) saveForRoad() }
         }
@@ -91,7 +111,12 @@ class PlaybackService : MediaSessionService() {
      * O ExoPlayer tenta o mesmo carregamento de novo sozinho (com o mesmo link). Para link recusado (403/410) ou
      * vídeo recusado isso só gasta tempo e pedidos: o erro sobe na hora e o [listener] decide (link novo, pular, esperar).
      */
-    private companion object { const val MAX_SKIPS = 5 }
+    private companion object {
+        const val MAX_SKIPS = 5
+
+        /** Intervalo, em segundos, entre os pedidos do "continuar tocando" depois das 2 primeiras. */
+        const val CONTINUE_PACE_S = 8
+    }
 
     private val noBlindRetries = object : androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy() {
         override fun getRetryDelayMsFor(info: androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo): Long {
@@ -135,6 +160,15 @@ class PlaybackService : MediaSessionService() {
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (isPlaying) { blockedTries = 0; skipsInARow = 0 } else saveForRoad()
+        }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            // a fila que voltou pausada só pede as próximas quando a pessoa dá play
+            if (playWhenReady && player.mediaItemCount > 0 && player.currentMediaItemIndex >= player.mediaItemCount - 3) continuePlaying()
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_ENDED) endedAt = SystemClock.elapsedRealtime()
         }
 
         override fun onPlayerError(error: PlaybackException) {
@@ -187,34 +221,89 @@ class PlaybackService : MediaSessionService() {
      * rádio do YouTube Music.
      */
     private fun continuePlaying() {
-        if (!Settings.continuePlaying || continueJob?.isActive == true) return
-        if (player.mediaItemCount == 0 || player.repeatMode != Player.REPEAT_MODE_OFF) return
+        if (!Settings.continuePlaying || player.mediaItemCount == 0 || player.repeatMode != Player.REPEAT_MODE_OFF) return
+        if (!player.playWhenReady) return
         // continua do fim da fila (faltando 3, a fila ganha mais 8: sempre tem o que vem a seguir)
         val last = player.getMediaItemAt(player.mediaItemCount - 1)
+        if (continueJob?.isActive == true) {
+            // outra música foi escolhida enquanto procurava: o que viria era para a fila antiga
+            if (MediaItems.isSuggested(last) || last.mediaId == continueSeed) return
+            continueJob?.cancel()
+        }
+        // ainda na espera de uma recusa: a tentativa marcada cuida disso, seja qual for a música
+        if (SystemClock.elapsedRealtime() < continueNotBefore) return
+        continueRetry?.cancel()
+        continueSeed = last.mediaId
         continueJob = scope.launch {
             val seed = MediaItems.toTrack(last)
-            // a última da fila foi escolhida pela pessoa: o estilo recomeça dela
-            val auto = autoplay.takeIf { MediaItems.isSuggested(last) } ?: br.com.audial.data.Autoplay.forSeed(seed).also { autoplay = it }
-            val skip = ((0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId } +
-                Library.history.value.take(30).map { it.id }).toMutableSet()
-            var current = seed
             var added = 0
-            while (added < 8 && player.currentMediaItem != null) {
-                val next = kotlinx.coroutines.withTimeoutOrNull(12_000) { auto.next(current, skip) } ?: break
-                skip += next.id
-                player.addMediaItem(MediaItems.fromTrack(next, suggested = true))
-                if (player.currentMediaItemIndex + 1 == player.mediaItemCount - 1) swapNextForSongVersion()
-                current = next
-                added++
-            }
-            Log.i("Audial", "Continuar tocando: $added no jeito do YouTube depois de ${seed.title}")
-            if (added == 0) {
-                val radio = runCatching { YouTubeMusic.radio(seed.id) }.getOrDefault(emptyList()).filter { it.id !in skip }.take(20)
-                if (radio.isNotEmpty() && player.mediaItemCount > 0 && player.getMediaItemAt(player.mediaItemCount - 1).mediaId == seed.id) {
-                    player.addMediaItems(radio.map { MediaItems.fromTrack(it, suggested = true) })
-                    swapNextForSongVersion()
+            try {
+                // a última da fila foi escolhida pela pessoa: o estilo recomeça dela
+                val auto = autoplay.takeIf { MediaItems.isSuggested(last) } ?: br.com.audial.data.Autoplay.forSeed(seed)
+                ensureActive()
+                autoplay = auto
+                val skip = ((0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId } +
+                    Library.history.value.take(30).map { it.id }).toMutableSet()
+                var current = seed
+                while (added < 8 && player.currentMediaItem != null) {
+                    val next = withTimeoutOrNull(12_000) { auto.next(current, skip) } ?: break
+                    ensureActive()
+                    skip += next.id
+                    player.addMediaItem(MediaItems.fromTrack(next, suggested = true))
+                    if (player.currentMediaItemIndex + 1 == player.mediaItemCount - 1) swapNextForSongVersion()
+                    playIfWaiting()
+                    current = next
+                    added++
+                    // com 2 à frente não há pressa: pedir as 8 de uma vez fazia o Google recusar ("consultas automatizadas")
+                    // (quem pula rápido até o fim não espera)
+                    if (added in 2..7) repeat(CONTINUE_PACE_S) { if (player.currentMediaItemIndex < player.mediaItemCount - 2) delay(1_000) }
                 }
+                if (added == 0) {
+                    val radio = YouTubeMusic.radio(seed.id).filter { it.id !in skip }.take(20)
+                    ensureActive()
+                    if (radio.isNotEmpty() && player.mediaItemCount > 0 && player.getMediaItemAt(player.mediaItemCount - 1).mediaId == continueSeed) {
+                        player.addMediaItems(radio.map { MediaItems.fromTrack(it, suggested = true) })
+                        swapNextForSongVersion()
+                        playIfWaiting()
+                    }
+                }
+                continueTries = 0
+                continueRefused = false
+                Log.i("Audial", "Continuar tocando: $added no jeito do YouTube depois de ${seed.title}")
+            } catch (e: br.com.audial.data.MusicException) {
+                ensureActive()
+                Log.w("Audial", "Continuar tocando: $added antes de falhar (${e.message})")
+                continueLater(e.refused)
             }
+        }
+    }
+
+    /** A fila acabou esperando a resposta: segue tocando, se faz pouco tempo (seekToNext não tira ninguém da pausa). */
+    private fun playIfWaiting() {
+        if (player.playbackState == Player.STATE_ENDED && player.hasNextMediaItem() &&
+            SystemClock.elapsedRealtime() - endedAt < 5 * 60_000
+        ) player.seekToNextMediaItem()
+    }
+
+    /**
+     * O YouTube recusou ou a rede falhou: sem isto a música parava no fim da fila. Tenta de novo com espera crescente e um
+     * pedido só por vez, mais longa quando é recusa (1, 3 e 5 min); depois para, e só uma música nova tenta outra vez,
+     * passados 10 min. Sem internet não gasta tentativa: a volta da rede chama de novo.
+     */
+    private fun continueLater(refused: Boolean) {
+        if (!RoadMode.online.value) return
+        continueRefused = refused
+        val waits = if (refused) longArrayOf(60_000, 180_000, 300_000) else longArrayOf(20_000, 60_000, 180_000)
+        val wait = waits.getOrNull(continueTries)
+        continueNotBefore = SystemClock.elapsedRealtime() + (wait ?: 600_000)
+        if (wait == null) { continueTries = 0; Log.w("Audial", "Continuar tocando: segue sem resposta, parei"); return }
+        continueTries++
+        Log.i("Audial", "Continuar tocando: nova tentativa em ${wait / 1000} s")
+        continueRetry = scope.launch {
+            delay(wait)
+            continueRetry = null // senão continuePlaying cancelaria este próprio trabalho
+            continueNotBefore = 0
+            if (player.mediaItemCount > 0 && player.currentMediaItemIndex >= player.mediaItemCount - 3) continuePlaying()
         }
     }
 
@@ -232,6 +321,7 @@ class PlaybackService : MediaSessionService() {
             val track = MediaItems.toTrack(next)
             val song = withTimeoutOrNull(6_000) { runCatching { YouTubeMusic.songVersion(track) }.getOrNull() } ?: return@launch
             if (index < player.mediaItemCount && player.getMediaItemAt(index).mediaId == next.mediaId) {
+                if (continueSeed == next.mediaId) continueSeed = song.id // é a mesma música: a procura em andamento vale
                 player.replaceMediaItem(index, MediaItems.fromTrack(song.copy(album = song.album ?: track.album), MediaItems.isSuggested(next)))
             }
         }.invokeOnCompletion { prefetchNext(index) }

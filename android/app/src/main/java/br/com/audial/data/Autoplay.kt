@@ -30,15 +30,29 @@ class Autoplay(seedArtists: Collection<String>) {
     private val playedCores = mutableSetOf<String>()
     private var lastChannel: String? = null
 
+    /** O que sobrou da última "Em alta": serve às próximas reservas sem pedir de novo. */
+    private var hot: List<Track> = emptyList()
+
     /** Os artistas das duas últimas: nada do mesmo artista tão perto (três Tim Maia seguidos parecia playlist dele). */
     private val recentArtists = ArrayDeque<String>()
 
     /** Artistas de uma rádio do YouTube Music: o "bairro" do estilo da música de partida. */
     companion object {
         suspend fun forSeed(seed: Track): Autoplay {
-            val radio = runCatching { YouTubeMusic.radio(seed.id) }.getOrDefault(emptyList())
+            val radio = orEmpty { YouTubeMusic.radio(seed.id) }
             return Autoplay(radio.map { it.artist } + seed.artist)
         }
+
+        /** Falha comum vira lista vazia; recusa por pedidos demais sobe: pedir outra coisa em seguida só piora. */
+        private suspend fun <T> orEmpty(ask: suspend () -> List<T>): List<T> =
+            try {
+                ask()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if ((e as? MusicException)?.refused == true) throw e
+                emptyList()
+            }
 
         private val JSON_TYPE = "application/json".toMediaType()
 
@@ -83,7 +97,7 @@ class Autoplay(seedArtists: Collection<String>) {
      */
     suspend fun next(current: Track, skip: Set<String>): Track? {
         playedCores += core(current.title)
-        val pick = runCatching { related(current.id) }.getOrDefault(emptyList())
+        val pick = orEmpty { related(current.id) }
             .take(15)
             .filter { c ->
                 c.id !in skip && core(c.title) !in playedCores && c.seconds != null && c.seconds in 90..480 &&
@@ -94,8 +108,10 @@ class Autoplay(seedArtists: Collection<String>) {
             accept(pick.channel, pick.title)
             return Track(pick.id, pick.title, cleanChannel(pick.channel), null, pick.seconds, "https://i.ytimg.com/vi/${pick.id}/hqdefault.jpg")
         }
-        val fallback = runCatching { YouTubeMusic.hotRadio(current.id) }.getOrDefault(emptyList())
-            .firstOrNull { it.id !in skip && core(it.title) !in playedCores && !notASong.containsMatchIn(it.title) && !isAi(it.title, it.artist) && !recent(it.artist + " " + it.title) }
+        fun fits(t: Track) = t.id !in skip && core(t.title) !in playedCores && !notASong.containsMatchIn(t.title) &&
+            !isAi(t.title, t.artist) && !recent(t.artist + " " + t.title)
+        val fallback = hot.firstOrNull(::fits)
+            ?: orEmpty { YouTubeMusic.hotRadio(current.id) }.also { hot = it }.firstOrNull(::fits)
             ?: return null
         accept(fallback.artist, fallback.title)
         return fallback
@@ -147,7 +163,7 @@ class Autoplay(seedArtists: Collection<String>) {
             .post(payload.toString().toRequestBody(JSON_TYPE))
             .build()
         val root: JsonElement = Http.client.newCall(request).execute().use { r ->
-            if (!r.isSuccessful) throw IOException("YouTube respondeu ${r.code}")
+            if (!r.isSuccessful) throw MusicException("YouTube respondeu ${r.code}", code = r.code)
             Json.parseToJsonElement(r.body.string())
         }
         val autoplay = root.find("autoplayVideo").firstOrNull()?.get("watchEndpoint")?.get("videoId")?.str

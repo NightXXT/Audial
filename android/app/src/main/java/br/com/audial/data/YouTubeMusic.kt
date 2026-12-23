@@ -25,7 +25,10 @@ import java.time.format.DateTimeFormatter
 import java.util.concurrent.ConcurrentHashMap
 
 /** Erro que pode ir para a tela como está. */
-class MusicException(message: String, cause: Throwable? = null) : IOException(message, cause)
+class MusicException(message: String, cause: Throwable? = null, val code: Int = 0) : IOException(message, cause) {
+    /** O Google recusou por pedidos demais ("consultas automatizadas"): é para esperar, não para insistir. */
+    val refused get() = code == 403 || code == 429
+}
 
 enum class SearchKind(val params: String) {
     Tracks("EgWKAQIIAWoMEA4QChADEAQQCRAF"),
@@ -336,7 +339,7 @@ object YouTubeMusic {
             try {
                 Http.client.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) {
-                        throw MusicException("O YouTube Music não respondeu (HTTP ${response.code}). Tente novamente.")
+                        throw MusicException("O YouTube Music não respondeu (HTTP ${response.code}). Tente novamente.", code = response.code)
                     }
                     json.parseToJsonElement(response.body.string())
                 }
