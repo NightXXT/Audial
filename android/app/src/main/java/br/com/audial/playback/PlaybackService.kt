@@ -55,6 +55,11 @@ class PlaybackService : MediaSessionService() {
     /** As que vieram das curtidas e do histórico enquanto o YouTube recusava: o estilo continua sendo o de antes delas. */
     private val fromLibrary = HashSet<String>()
     private var libraryJob: Job? = null
+
+    /** Quando a música parou por falta de internet (0: não parou), e as novas tentativas com a rede ruim. */
+    private var netStopAt = 0L
+    private var netTries = 0
+    private var netWait: Job? = null
     private var blockedWait: Job? = null
     private var blockedTries = 0
     /** Músicas recusadas puladas em seguida: depois de [MAX_SKIPS], para (uma rádio inteira pode vir recusada). */
@@ -87,6 +92,7 @@ class PlaybackService : MediaSessionService() {
         // ligou o modo estrada com a fila já tocando: adianta na hora, sem esperar a troca de música
         scope.launch { Settings.changes.collect { roadQueueChanged() } }
         scope.launch { RoadMode.online.collect { online ->
+            if (online) resumeAfterNet()
             if (!online) skipToRoadReady()
             else if (player.mediaItemCount > 0 && player.currentMediaItemIndex == player.mediaItemCount - 1) {
                 // a espera era só da rede que caiu; se foi o YouTube que recusou, ela continua valendo
@@ -148,6 +154,7 @@ class PlaybackService : MediaSessionService() {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             retried.clear()
             blockedWait?.cancel()
+            netWait?.cancel()
             mediaItem?.let { Library.onPlayed(MediaItems.toTrack(it)) }
             roadQueueChanged()
             skipToRoadReady()
@@ -163,7 +170,7 @@ class PlaybackService : MediaSessionService() {
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            if (isPlaying) { blockedTries = 0; skipsInARow = 0 } else saveForRoad()
+            if (isPlaying) { blockedTries = 0; skipsInARow = 0; netStopAt = 0; netTries = 0; netWait?.cancel() } else saveForRoad()
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -180,7 +187,13 @@ class PlaybackService : MediaSessionService() {
             Log.w("Audial", "ExoPlayer: ${error.errorCodeName} ${error.message}")
             StreamResolver.forget(item.mediaId)
             // sem sinal: pula para a próxima que o modo estrada adiantou (sem erro e sem mexer na fila)
-            if (!RoadMode.online.value && RoadMode.enabled) { skipToRoadReady(force = true); return }
+            // ou fica nesta, no mesmo ponto, até a internet voltar (pular a fila sem rede só perdia o lugar)
+            if (!RoadMode.online.value) {
+                if (netStopAt == 0L) netStopAt = SystemClock.elapsedRealtime()
+                Log.i("Audial", "Sem internet: parei nesta e espero ela voltar")
+                skipToRoadReady(force = true)
+                return
+            }
             val causes = generateSequence<Throwable>(error) { it.cause }.toList()
             if (causes.any { it is StreamResolver.Blocked }) return waitForYouTube()
             val unplayable = causes.any { it is StreamResolver.Unplayable }
@@ -191,6 +204,8 @@ class PlaybackService : MediaSessionService() {
                 val at = player.currentPosition
                 player.prepare()
                 player.seekTo(at) // sem play(): quem estava pausado continua pausado
+            } else if (causes.any { it is java.net.SocketException || it is java.net.UnknownHostException || it is java.net.SocketTimeoutException } && waitForNet()) {
+                // a rede diz que está ligada mas não passa nada: espera nesta música em vez de pular
             } else if (unplayable && ++skipsInARow > MAX_SKIPS) {
                 Log.w("Audial", "$MAX_SKIPS músicas recusadas seguidas: parei")
                 skipsInARow = 0
@@ -199,6 +214,36 @@ class PlaybackService : MediaSessionService() {
                 player.prepare()
             }
         }
+    }
+
+    /** Rede ruim, sem o Android avisar que caiu: tenta esta mesma em 5, 15, 30 e 60 s. False quando já tentou tudo. */
+    private fun waitForNet(): Boolean {
+        val wait = longArrayOf(5_000, 15_000, 30_000, 60_000).getOrNull(netTries) ?: return false.also { netTries = 0 }
+        netTries++
+        if (netStopAt == 0L) netStopAt = SystemClock.elapsedRealtime()
+        Log.i("Audial", "Rede ruim: nova tentativa em ${wait / 1000} s")
+        netWait?.cancel()
+        netWait = scope.launch {
+            delay(wait)
+            player.prepare()
+        }
+        return true
+    }
+
+    /**
+     * A internet voltou: a música que parou por causa dela segue do mesmo ponto. Depois de 10 min parada, só no play da
+     * pessoa (ninguém quer música começando sozinha muito depois). prepare() não tira ninguém da pausa.
+     */
+    private fun resumeAfterNet() {
+        if (netStopAt == 0L || player.playbackState != Player.STATE_IDLE || player.playerError == null) return
+        val stopped = SystemClock.elapsedRealtime() - netStopAt
+        if (player.playWhenReady && stopped > 10 * 60_000) return
+        Log.i("Audial", "Internet de volta: a música segue de onde parou")
+        netWait?.cancel()
+        netTries = 0
+        retried.clear()
+        Http.renewYouTube(Http.youtube)
+        player.prepare()
     }
 
     /**
