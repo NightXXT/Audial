@@ -60,30 +60,54 @@ object YouTubeMusic {
     @JvmInline
     private value class Optional<T>(val value: T?)
 
+    private val searchCache = ConcurrentHashMap<String, Pair<Long, SearchResults>>()
+    private val suggestionCache = ConcurrentHashMap<String, List<String>>()
+
+    /** Buscas e sugestões: nenhum pedido enquanto a recusa descansa ([SearchPause]). */
+    private suspend fun <T> asking(ask: suspend () -> T): T {
+        if (SearchPause.secondsLeft() > 0) throw MusicException("O YouTube está recusando buscas da sua internet por enquanto. Tente mais tarde.", code = 429)
+        return try {
+            ask().also { SearchPause.answered() }
+        } catch (e: MusicException) {
+            if (e.refused) SearchPause.refused()
+            throw e
+        }
+    }
+
     // ---- chamadas ----
 
     suspend fun search(query: String, kind: SearchKind): SearchResults {
         if (query.isBlank()) return SearchResults()
-        val root = send("search") {
-            put("query", query.trim())
-            put("params", kind.params)
+        // a mesma busca de novo (voltar um filtro, uma busca recente) não pede outra vez
+        val key = kind.name + " " + query.trim().lowercase()
+        searchCache[key]?.let { (at, found) -> if (System.currentTimeMillis() - at < 1_800_000 || SearchPause.secondsLeft() > 0) return found }
+        val root = asking {
+            send("search") {
+                put("query", query.trim())
+                put("params", kind.params)
+            }
         }
-        return when (kind) {
+        val found = when (kind) {
             SearchKind.Tracks -> SearchResults(tracks = parseTracks(root))
             SearchKind.Artists -> SearchResults(artists = parseArtists(root))
             else -> SearchResults(playlists = parseCollections(root))
         }
+        if (found != SearchResults()) searchCache.remember(key, System.currentTimeMillis() to found)
+        return found
     }
 
     suspend fun suggestions(input: String): List<String> {
-        if (input.isBlank()) return emptyList()
-        val root = send("music/get_search_suggestions") { put("input", input.trim()) }
+        if (input.trim().length < 2) return emptyList()
+        val key = input.trim().lowercase()
+        suggestionCache[key]?.let { return it }
+        val root = asking { send("music/get_search_suggestions") { put("input", input.trim()) } }
         val found = mutableListOf<String>()
         for (renderer in root.find("searchSuggestionRenderer")) {
             val text = renderer["suggestion"]["runs"].items.joinToString("") { it["text"].str ?: "" }
             if (text.isNotBlank() && found.none { it.equals(text, ignoreCase = true) }) found += text
             if (found.size >= 8) break
         }
+        suggestionCache.remember(key, found)
         return found
     }
 
@@ -246,6 +270,27 @@ object YouTubeMusic {
     }
 
     /** Para um clipe, a versão de áudio oficial da mesma música (null para uma música, ou quando nenhuma bate). */
+    /**
+     * Outro lançamento da mesma música: mesmo título, mesmo artista, quase a mesma duração. As gravadoras publicam um
+     * por grupo de países, e a busca responde com o do país da pessoa: ele toca onde o outro não é liberado.
+     */
+    suspend fun otherUpload(track: Track): Track? {
+        val title = sameTitle(track.title)
+        val artists = artistNames(track.artist)
+        if (title.isEmpty()) return null
+        return search(track.artist + " " + cleanTitle(track.title), SearchKind.Tracks).tracks.firstOrNull { x ->
+            x.id != track.id && sameTitle(x.title) == title && artistNames(x.artist).any { it in artists } &&
+                (track.durationSec == null || x.durationSec == null || kotlin.math.abs(track.durationSec - x.durationSec) <= 8)
+        }
+    }
+
+    /** O título sem "(feat. X)" ou "(part. X)". "(Ao Vivo)" e "(Remix)" ficam: são outra gravação. */
+    private fun sameTitle(title: String) =
+        normalize(title.replace(Regex("[(\\[]\\s*(feat|ft|part|with|com)\\b[^)\\]]*[)\\]]", RegexOption.IGNORE_CASE), ""))
+
+    private fun artistNames(artist: String): Set<String> =
+        (artist.split(Regex(",| & | e | x | feat\\.? | ft\\.? ", RegexOption.IGNORE_CASE)) + artist).map(::normalize).filter { it.isNotEmpty() }.toSet()
+
     suspend fun songVersion(track: Track): Track? {
         if (playerArtworkOf(track.id) != null) return null
         return findSong(track)?.takeIf { it.id != track.id }
@@ -338,6 +383,9 @@ object YouTubeMusic {
                 .build()
             try {
                 Http.client.newCall(request).execute().use { response ->
+                    if (response.code == 403 || response.code == 429) {
+                        throw MusicException("O YouTube está recusando pedidos da sua internet por enquanto. Tente mais tarde.", code = response.code)
+                    }
                     if (!response.isSuccessful) {
                         throw MusicException("O YouTube Music não respondeu (HTTP ${response.code}). Tente novamente.", code = response.code)
                     }

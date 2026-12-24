@@ -41,6 +41,27 @@ object Library {
 
     // ---- curtidas ----
 
+    /**
+     * As músicas da pessoa (curtidas, playlists e histórico) que combinam com a busca, sem pedir nada à internet: todas
+     * as palavras no título, no artista ou no álbum, sem ligar para acento. As que batem no título vêm primeiro.
+     */
+    fun search(query: String, max: Int = 50): List<Track> {
+        val words = plain(query).split(' ').filter { it.isNotBlank() }
+        if (words.isEmpty()) return emptyList()
+        val own = (_liked.value + _playlists.value.flatMap { it.tracks } + _history.value).distinctBy { it.id }
+        return own.mapNotNull { t ->
+            val title = plain(t.title)
+            val all = title + " " + plain(t.artist) + " " + plain(t.album.orEmpty())
+            if (words.all { it in all }) t to words.all { it in title } else null
+        }.sortedByDescending { it.second }.take(max).map { it.first }
+    }
+
+    private fun plain(s: String): String =
+        java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD).replace(marks, "").replace(symbols, " ").trim()
+
+    private val marks = Regex("\\p{M}+")
+    private val symbols = Regex("[^\\p{L}\\p{N}]+")
+
     fun isLiked(id: String?) = id != null && _liked.value.any { it.id == id }
 
     /** Curte ou descurte; devolve se ficou curtida. */

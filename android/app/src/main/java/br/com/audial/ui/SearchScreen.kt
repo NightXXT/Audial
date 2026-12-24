@@ -40,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -55,16 +56,20 @@ import androidx.compose.ui.unit.dp
 import br.com.audial.Log
 import br.com.audial.data.Artist
 import br.com.audial.data.LinkKind
+import br.com.audial.data.MusicException
 import br.com.audial.data.PlaylistSummary
 import br.com.audial.data.SearchKind
+import br.com.audial.data.SearchPause
+import br.com.audial.data.formatTime
 import br.com.audial.data.Track
 import br.com.audial.data.YouTubeLink
 import br.com.audial.data.YouTubeMusic
+import br.com.audial.playback.Library
 import br.com.audial.playback.PlayerConnection
 import br.com.audial.playback.Settings
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 /** O resultado da busca na tela. */
@@ -72,13 +77,16 @@ private data class Results(
     val tracks: List<Track> = emptyList(),
     val playlists: List<PlaylistSummary> = emptyList(),
     val artists: List<Artist> = emptyList(),
+    /** "Tudo" pede só as músicas; álbuns, playlists e artistas, quando a pessoa chega ao fim delas. */
+    val restAsked: Boolean = true,
 )
 
 private sealed interface SearchState {
     data object Idle : SearchState
     data object Loading : SearchState
     data class Done(val results: Results) : SearchState
-    data class Failed(val message: String) : SearchState
+    /** Sem o catálogo: por que, e as músicas da própria pessoa que combinam com a busca. */
+    data class Failed(val message: String, val refused: Boolean, val own: List<Track>) : SearchState
 }
 
 /** Guarda a busca entre trocas de aba. */
@@ -128,7 +136,10 @@ fun SearchScreen() {
                 throw e
             } catch (e: Exception) {
                 Log.write("Busca falhou: $e")
-                SearchState.Failed(e.message ?: "Tente de novo quando a internet voltar.")
+                SearchState.Failed(
+                    e.message ?: "Tente de novo quando a internet voltar.", (e as? MusicException)?.refused == true,
+                    if (YouTubeLink.parse(q) != null || chip !in listOf("all", "tracks")) emptyList() else Library.search(q),
+                )
             }
         }
     }
@@ -146,7 +157,7 @@ fun SearchScreen() {
                 if (text.isEmpty()) { m.searched = ""; m.state = SearchState.Idle }
                 job?.takeIf { m.state !is SearchState.Loading }?.cancel()
                 scope.launch {
-                    delay(250)
+                    delay(400)
                     if (m.query == text && text.isNotBlank() && YouTubeLink.parse(text) == null && text != m.searched) {
                         suggestions = runCatching { YouTubeMusic.suggestions(text) }.getOrDefault(emptyList())
                     } else if (text.isBlank()) suggestions = emptyList()
@@ -200,27 +211,57 @@ fun SearchScreen() {
         when (val s = m.state) {
             SearchState.Idle -> Unit
             SearchState.Loading -> Box(Modifier.padding(16.dp)) { SkeletonRows(6) }
-            is SearchState.Failed -> Box(Modifier.padding(16.dp)) {
-                Notice(Icons.Rounded.Search, "Sem conexão", s.message, "Tentar de novo") { run(m.searched) }
+            is SearchState.Failed -> FailedResults(s, m.searched, player.track?.id) { run(m.searched) }
+            is SearchState.Done -> ResultsList(s.results, m.chip, m.searched, player.track?.id, ::run) {
+                // os que faltam do "Tudo", um pedido por vez; falhou, a lista fica só com as músicas
+                val query = m.searched
+                val more = runCatching { YouTubeMusic.search(query, SearchKind.Playlists).playlists }
+                val artists = if (more.isSuccess) runCatching { YouTubeMusic.search(query, SearchKind.Artists).artists }.getOrNull() else null
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                if (m.state === s) m.state = SearchState.Done(s.results.copy(playlists = more.getOrDefault(emptyList()), artists = artists.orEmpty(), restAsked = true))
             }
-            is SearchState.Done -> ResultsList(s.results, m.chip, m.searched, player.track?.id, ::run)
         }
     }
 }
 
 private suspend fun search(query: String, chip: String): Results {
     YouTubeLink.parse(query)?.let { return openLink(it) }
-    return kotlinx.coroutines.coroutineScope {
-        when (chip) {
-            "tracks" -> Results(tracks = YouTubeMusic.search(query, SearchKind.Tracks).tracks)
-            "albums" -> Results(playlists = YouTubeMusic.search(query, SearchKind.Albums).playlists)
-            "artists" -> Results(artists = YouTubeMusic.search(query, SearchKind.Artists).artists)
-            "playlists" -> Results(playlists = YouTubeMusic.search(query, SearchKind.Playlists).playlists)
-            else -> {
-                val t = async { YouTubeMusic.search(query, SearchKind.Tracks) }
-                val p = async { runCatching { YouTubeMusic.search(query, SearchKind.Playlists) }.getOrNull() }
-                val a = async { runCatching { YouTubeMusic.search(query, SearchKind.Artists) }.getOrNull() }
-                Results(t.await().tracks, p.await()?.playlists.orEmpty(), a.await()?.artists.orEmpty())
+    return when (chip) {
+        "tracks" -> Results(tracks = YouTubeMusic.search(query, SearchKind.Tracks).tracks)
+        "albums" -> Results(playlists = YouTubeMusic.search(query, SearchKind.Albums).playlists)
+        "artists" -> Results(artists = YouTubeMusic.search(query, SearchKind.Artists).artists)
+        "playlists" -> Results(playlists = YouTubeMusic.search(query, SearchKind.Playlists).playlists)
+        else -> Results(YouTubeMusic.search(query, SearchKind.Tracks).tracks, restAsked = false)
+    }
+}
+
+/** A busca falhou: o aviso certo e, embaixo, o que a pessoa já tem que combina. */
+@Composable
+private fun FailedResults(failed: SearchState.Failed, query: String, playingId: String?, retry: () -> Unit) {
+    // a espera conta na tela; o botão só aparece quando já dá para pedir
+    val left by produceState(if (failed.refused) SearchPause.secondsLeft() else 0, failed) {
+        while (failed.refused) {
+            value = SearchPause.secondsLeft()
+            if (value == 0) break
+            delay(500)
+        }
+    }
+    LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp + LocalBottomBar.current), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        item {
+            Notice(
+                Icons.Rounded.Search, if (failed.refused) "O YouTube não está aceitando buscas" else "A busca não funcionou",
+                when {
+                    !failed.refused -> failed.message
+                    left > 0 -> "Ele está recusando buscas da sua internet. Não é o seu aparelho. Dá para tentar de novo em ${formatTime(left * 1000L)}."
+                    else -> "Ele estava recusando buscas da sua internet. Já dá para tentar de novo."
+                },
+                if (left > 0) null else "Tentar de novo", retry,
+            )
+        }
+        if (failed.own.isNotEmpty()) {
+            item { SectionTitle("Do que você já tem", Modifier.padding(top = 16.dp, bottom = 8.dp)) }
+            items(failed.own, key = { it.id }) { t ->
+                TrackRow(t, { PlayerConnection.playQueue(listOf(t), 0, "da busca \"$query\"") }, { Nav.sheet = Sheet.TrackMenu(t) }, t.id == playingId)
             }
         }
     }
@@ -249,38 +290,43 @@ private suspend fun openLink(link: YouTubeLink): Results {
 }
 
 @Composable
-private fun ResultsList(r: Results, chip: String, query: String, playingId: String?, search: (String, String) -> Unit) {
+private fun ResultsList(r: Results, chip: String, query: String, playingId: String?, search: (String, String) -> Unit, loadRest: suspend () -> Unit) {
     val from = if (YouTubeLink.parse(query) != null) "do link compartilhado" else "da busca \"$query\""
     val empty = r.tracks.isEmpty() && r.playlists.isEmpty() && r.artists.isEmpty()
     LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp + LocalBottomBar.current), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (empty && !r.restAsked) {
+            item(key = "resto") { LaunchedEffect(query) { loadRest() }; SkeletonRows(4) }
+            return@LazyColumn
+        }
         if (empty) {
             item { Notice(Icons.Rounded.Search, "Nada encontrado", "Tente outro nome ou confira a escrita.") }
             return@LazyColumn
         }
         if (chip == "all") {
-            r.playlists.firstOrNull()?.let { best ->
-                item { SectionTitle("Melhor resultado", Modifier.padding(vertical = 8.dp)) }
-                item { BestCard(best) }
-            }
-            if (r.tracks.isNotEmpty()) item { SectionTitle("Músicas", Modifier.padding(top = 16.dp, bottom = 8.dp)) }
+            if (r.tracks.isNotEmpty()) item { SectionTitle("Músicas", Modifier.padding(vertical = 8.dp)) }
             itemsIndexed(r.tracks, key = { _, t -> "t" + t.id }) { i, t ->
                 TrackRow(t, { PlayerConnection.playQueue(listOf(t), 0, from) }, { Nav.sheet = Sheet.TrackMenu(t) }, t.id == playingId)
+            }
+            // chegou ao fim das músicas: agora sim pede o resto
+            if (!r.restAsked) item(key = "resto") { LaunchedEffect(query) { loadRest() }; Box(Modifier.padding(top = 16.dp)) { SkeletonRows(2) } }
+            r.playlists.firstOrNull()?.let { best ->
+                item { SectionTitle("Álbuns e playlists", Modifier.padding(top = 16.dp, bottom = 8.dp)) }
+                item { BestCard(best) }
+            }
+            if (r.playlists.size > 1) {
+                item {
+                    LazyRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(r.playlists.drop(1).take(10)) { p ->
+                            SquareCard(p.title, p.subtitle ?: "Álbum ou playlist", p.artworkUrl, { Nav.push(Screen.Playlist(p)) })
+                        }
+                    }
+                }
             }
             if (r.artists.isNotEmpty()) {
                 item { SectionTitle("Artistas", Modifier.padding(top = 16.dp, bottom = 8.dp)) }
                 item {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(r.artists.take(10)) { a -> SquareCard(a.name, "Artista", a.artworkUrl, { search(a.name, "all") }, 120.dp) }
-                    }
-                }
-            }
-            if (r.playlists.size > 1) {
-                item { SectionTitle("Álbuns e playlists", Modifier.padding(top = 16.dp, bottom = 8.dp)) }
-                item {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        items(r.playlists.drop(1).take(10)) { p ->
-                            SquareCard(p.title, p.subtitle ?: "Álbum ou playlist", p.artworkUrl, { Nav.push(Screen.Playlist(p)) })
-                        }
                     }
                 }
             }

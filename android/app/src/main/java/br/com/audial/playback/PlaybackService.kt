@@ -68,6 +68,10 @@ class PlaybackService : MediaSessionService() {
     /** Uma nova tentativa por música quando o link falha (403, link vencido). */
     private val retried = HashSet<String>()
 
+    /** Músicas que já tiveram outro lançamento procurado, e os que entraram no lugar (não se procura de novo). */
+    private val twinAsked = HashSet<String>()
+    private var twinJob: Job? = null
+
     override fun onCreate() {
         super.onCreate()
         // cada abertura usa o cliente do YouTube da vez (ele é trocado quando as conexões ficam presas)
@@ -197,6 +201,7 @@ class PlaybackService : MediaSessionService() {
             val causes = generateSequence<Throwable>(error) { it.cause }.toList()
             if (causes.any { it is StreamResolver.Blocked }) return waitForYouTube()
             val unplayable = causes.any { it is StreamResolver.Unplayable }
+            if (unplayable && playOtherUpload(item)) return
             // o link pode ter vencido ou a conexão ficou presa: uma tentativa com link e conexão novos
             // (vídeo recusado de vez pula direto: o resolvedor já tentou com identidade nova)
             if (!unplayable && retried.add(item.mediaId)) {
@@ -214,6 +219,34 @@ class PlaybackService : MediaSessionService() {
                 player.prepare()
             }
         }
+    }
+
+    /**
+     * Esta versão não é liberada aqui (cada gravadora escolhe os países): procura outro lançamento da mesma música, do
+     * mesmo artista, e toca no lugar. Não achou: segue para a próxima, como antes. False se já procurou.
+     */
+    private fun playOtherUpload(item: MediaItem): Boolean {
+        if (twinAsked.size > 500) twinAsked.clear()
+        if (!twinAsked.add(item.mediaId)) return false
+        twinJob?.cancel()
+        twinJob = scope.launch {
+            val track = MediaItems.toTrack(item)
+            val twin = withTimeoutOrNull(6_000) { runCatching { YouTubeMusic.otherUpload(track) }.getOrNull() }
+            ensureActive()
+            val index = player.currentMediaItemIndex
+            if (player.currentMediaItem?.mediaId != item.mediaId || player.playerError == null) return@launch
+            if (twin != null) {
+                Log.i("Audial", "Versão não liberada: ${item.mediaId} deu lugar a ${twin.id} (${twin.title})")
+                twinAsked += twin.id
+                if (continueSeed == item.mediaId) continueSeed = twin.id
+                player.replaceMediaItem(index, MediaItems.fromTrack(twin.copy(album = twin.album ?: track.album), MediaItems.isSuggested(item)))
+                player.prepare()
+            } else if (++skipsInARow <= MAX_SKIPS && player.hasNextMediaItem()) {
+                player.seekToNextMediaItem()
+                player.prepare()
+            }
+        }
+        return true
     }
 
     /** Rede ruim, sem o Android avisar que caiu: tenta esta mesma em 5, 15, 30 e 60 s. False quando já tentou tudo. */
