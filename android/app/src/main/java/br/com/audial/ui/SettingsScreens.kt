@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import br.com.audial.BuildConfig
 import br.com.audial.R
 import androidx.compose.ui.res.stringResource
+import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.DirectionsCar
 import br.com.audial.Log
 import br.com.audial.playback.Library
@@ -124,6 +125,10 @@ fun SettingsScreen() {
                 }
             }
             BlackBackgroundSetting(changes)
+            val snow = changes.let { Settings.searchSnow }
+            SettingRow(Icons.Rounded.AcUnit, "Neve na busca", "Flocos caindo dentro da caixa de pesquisa.", { Settings.searchSnow = !snow }) {
+                Switch(snow, { Settings.searchSnow = it })
+            }
             val cont = changes.let { Settings.continuePlaying }
             SettingRow(Icons.Rounded.Radio, "Continuar tocando", "Quando a fila acaba, entram músicas parecidas.", { Settings.continuePlaying = !cont }) {
                 Switch(cont, { Settings.continuePlaying = it })

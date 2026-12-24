@@ -106,6 +106,8 @@ fun SearchScreen() {
     var suggestions by remember { mutableStateOf(emptyList<String>()) }
     var job by remember { mutableStateOf<Job?>(null) }
     val m = SearchMemory
+    val changes by Settings.changes.collectAsState()
+    val snow = changes.let { Settings.searchSnow }
 
     fun run(query: String, chip: String = m.chip) {
         val q = query.trim()
@@ -161,12 +163,13 @@ fun SearchScreen() {
             shape = RoundedCornerShape(28.dp),
             colors = TextFieldDefaults.colors(
                 focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
             ),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { run(m.query) }),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp)
+                .clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .then(if (snow) Modifier.searchSnow() else Modifier),
         )
         if (suggestions.isNotEmpty() && m.query != m.searched) {
             LazyColumn(contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = LocalBottomBar.current)) {

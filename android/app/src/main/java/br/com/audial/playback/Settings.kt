@@ -73,6 +73,11 @@ object Settings {
         get() = prefs.getString("preto_puro", null) ?: "auto"
         set(value) { prefs.edit().putString("preto_puro", value).apply(); changed() }
 
+    /** Neve caindo dentro da caixa de pesquisa. */
+    var searchSnow: Boolean
+        get() = prefs.getBoolean("neve_busca", true)
+        set(value) { prefs.edit().putBoolean("neve_busca", value).apply(); changed() }
+
     /** Buscas recentes (até 8, a mais nova primeiro). */
     val recentSearches: List<String>
         get() = prefs.getString("buscas_recentes", "").orEmpty().split('\n').filter { it.isNotBlank() }
