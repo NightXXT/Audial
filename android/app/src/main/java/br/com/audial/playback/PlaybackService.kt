@@ -17,6 +17,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import br.com.audial.MainActivity
+import br.com.audial.data.Track
 import br.com.audial.data.YouTubeMusic
 import br.com.audial.net.Http
 import com.google.common.util.concurrent.Futures
@@ -68,8 +69,8 @@ class PlaybackService : MediaSessionService() {
     /** Uma nova tentativa por música quando o link falha (403, link vencido). */
     private val retried = HashSet<String>()
 
-    /** Músicas que já tiveram outro lançamento procurado, e os que entraram no lugar (não se procura de novo). */
-    private val twinAsked = HashSet<String>()
+    /** O outro lançamento de cada música não liberada aqui; nulo quando não há, ou quando ela mesma já entrou no lugar. */
+    private val twins = HashMap<String, Track?>()
     private var twinJob: Job? = null
 
     override fun onCreate() {
@@ -223,21 +224,27 @@ class PlaybackService : MediaSessionService() {
 
     /**
      * Esta versão não é liberada aqui (cada gravadora escolhe os países): procura outro lançamento da mesma música, do
-     * mesmo artista, e toca no lugar. Não achou: segue para a próxima, como antes. False se já procurou.
+     * mesmo artista, e toca no lugar. A resposta fica guardada: escolher a mesma música de novo troca na hora. Não
+     * achou: segue para a próxima, como antes. False se já se sabe que não há outro.
      */
     private fun playOtherUpload(item: MediaItem): Boolean {
-        if (twinAsked.size > 500) twinAsked.clear()
-        if (!twinAsked.add(item.mediaId)) return false
+        if (twins.size > 500) twins.clear()
+        val known = twins[item.mediaId]
+        if (known == null && item.mediaId in twins) return false
         twinJob?.cancel()
         twinJob = scope.launch {
             val track = MediaItems.toTrack(item)
-            val twin = withTimeoutOrNull(6_000) { runCatching { YouTubeMusic.otherUpload(track) }.getOrNull() }
+            val answer = if (known != null) Result.success(known) else withTimeoutOrNull(10_000) { runCatching { YouTubeMusic.otherUpload(track) } }
             ensureActive()
+            // busca que falhou ou demorou não conta como "não existe": na próxima vez procura de novo
+            val twin = answer?.getOrNull()
+            if (answer?.isSuccess == true) twins[item.mediaId] = twin
+            else Log.w("Audial", "Procura de outra versão de ${item.mediaId} falhou: ${answer?.exceptionOrNull() ?: "demorou"}")
             val index = player.currentMediaItemIndex
             if (player.currentMediaItem?.mediaId != item.mediaId || player.playerError == null) return@launch
             if (twin != null) {
                 Log.i("Audial", "Versão não liberada: ${item.mediaId} deu lugar a ${twin.id} (${twin.title})")
-                twinAsked += twin.id
+                twins[twin.id] = null // se ela também não tocar, não fica trocando uma pela outra
                 if (continueSeed == item.mediaId) continueSeed = twin.id
                 player.replaceMediaItem(index, MediaItems.fromTrack(twin.copy(album = twin.album ?: track.album), MediaItems.isSuggested(item)))
                 player.prepare()

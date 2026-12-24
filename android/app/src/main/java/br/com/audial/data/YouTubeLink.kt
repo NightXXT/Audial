@@ -19,7 +19,7 @@ data class YouTubeLink(val kind: LinkKind, val id: String, val playlistId: Strin
             if (value.isEmpty() || value.length > 2000 || value.contains(' ')) return null
             if (!value.contains("://")) value = "https://$value"
             val uri = runCatching { Uri.parse(value) }.getOrNull() ?: return null
-            if (uri.scheme != "https" && uri.scheme != "http") return null
+            if (uri.scheme?.lowercase() !in setOf("https", "http")) return null // o teclado às vezes começa com maiúscula
             var host = uri.host?.lowercase() ?: return null
             for (prefix in listOf("www.", "m.", "music.")) if (host.startsWith(prefix)) host = host.removePrefix(prefix)
             val path = uri.pathSegments ?: emptyList()

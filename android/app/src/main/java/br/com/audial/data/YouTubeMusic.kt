@@ -278,10 +278,14 @@ object YouTubeMusic {
         val title = sameTitle(track.title)
         val artists = artistNames(track.artist)
         if (title.isEmpty()) return null
-        return search(track.artist + " " + cleanTitle(track.title), SearchKind.Tracks).tracks.firstOrNull { x ->
+        val found = search(track.artist + " " + cleanTitle(track.title), SearchKind.Tracks).tracks
+        val twin = found.firstOrNull { x ->
             x.id != track.id && sameTitle(x.title) == title && artistNames(x.artist).any { it in artists } &&
                 (track.durationSec == null || x.durationSec == null || kotlin.math.abs(track.durationSec - x.durationSec) <= 8)
         }
+        if (twin == null) br.com.audial.Log.write("Outra versão de ${track.id} (${track.title}, ${track.artist}, ${track.durationSec} s): nenhuma em ${found.size}: " +
+            found.take(5).joinToString { "${it.id} ${it.title}/${it.artist}/${it.durationSec}" })
+        return twin
     }
 
     /** O título sem "(feat. X)" ou "(part. X)". "(Ao Vivo)" e "(Remix)" ficam: são outra gravação. */
