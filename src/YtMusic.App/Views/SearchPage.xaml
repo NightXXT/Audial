@@ -121,8 +121,28 @@
                 </ItemsRepeater>
             </StackPanel>
         </ScrollViewer>
-        <Grid Visibility="{x:Bind ViewModel.IsContent, Mode=OneWay}" Grid.Row="3">
-            <ScrollViewer Visibility="{x:Bind ViewModel.ShowAll, Mode=OneWay}" VerticalScrollBarVisibility="Hidden">
+        <Grid Visibility="{x:Bind ViewModel.IsContent, Mode=OneWay}" Grid.Row="3" RowSpacing="14">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <!-- o YouTube não respondeu: por que, e quando dá para tentar de novo; embaixo, o que a pessoa já tem -->
+            <Border Visibility="{x:Bind ViewModel.HasNotice, Mode=OneWay}" Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" CornerRadius="16" Padding="20,16">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Glyph="&#xE721;" FontSize="20" Foreground="{StaticResource Brush.Rose}" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="{x:Bind ViewModel.NoticeTitle, Mode=OneWay}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Text="{x:Bind ViewModel.Notice, Mode=OneWay}" FontSize="13" Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Button Grid.Column="2" Command="{x:Bind ViewModel.ReloadCommand}" Visibility="{x:Bind ViewModel.CanRetry, Mode=OneWay}" Content="{l:Tx T='Tentar de novo'}" Style="{StaticResource Button.Glass}" Height="40" Padding="18,0" CornerRadius="20" VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+            <ScrollViewer x:Name="AllScroll" Grid.Row="1" ViewChanged="OnAllViewChanged" Visibility="{x:Bind ViewModel.ShowAll, Mode=OneWay}" VerticalScrollBarVisibility="Hidden">
                 <StackPanel Spacing="48" Padding="0,8,0,16">
                     <Grid ColumnSpacing="24">
                         <Grid.ColumnDefinitions>
@@ -146,8 +166,8 @@
                                 </StackPanel>
                             </Button>
                         </StackPanel>
-                        <StackPanel Grid.Column="1" Spacing="16" Visibility="{x:Bind ViewModel.HasTopTracks, Mode=OneWay}">
-                            <TextBlock Text="{l:Tx T='Músicas'}" FontSize="24" LineHeight="32" FontWeight="SemiBold" CharacterSpacing="-10" />
+                        <StackPanel Grid.Column="{x:Bind SongsColumn(ViewModel.HasBest), Mode=OneWay}" Grid.ColumnSpan="{x:Bind SongsSpan(ViewModel.HasBest), Mode=OneWay}" Spacing="16" Visibility="{x:Bind ViewModel.HasTopTracks, Mode=OneWay}">
+                            <TextBlock Text="{x:Bind ViewModel.TracksTitle, Mode=OneWay}" FontSize="24" LineHeight="32" FontWeight="SemiBold" CharacterSpacing="-10" />
                             <Border Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" CornerRadius="16" Padding="12">
                                 <ItemsRepeater ItemsSource="{x:Bind ViewModel.TopTracks}">
                                     <ItemsRepeater.Layout>
@@ -221,7 +241,7 @@
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>
-            <ListView ItemClick="OnTrackClick" Visibility="{x:Bind ViewModel.ShowTracks, Mode=OneWay}" ItemsSource="{x:Bind ViewModel.Tracks}" SelectionMode="None" IsItemClickEnabled="True">
+            <ListView Grid.Row="1" ItemClick="OnTrackClick" Visibility="{x:Bind ViewModel.ShowTracks, Mode=OneWay}" ItemsSource="{x:Bind ViewModel.Tracks}" SelectionMode="None" IsItemClickEnabled="True">
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="dt0:Track">
                         <Grid ColumnSpacing="12" Height="56" ContextRequested="OnTrackContext" Background="Transparent">
@@ -250,7 +270,7 @@
                     </DataTemplate>
                 </ListView.ItemTemplate>
             </ListView>
-            <GridView ItemClick="OnPlaylistClick" Visibility="{x:Bind ViewModel.ShowPlaylists, Mode=OneWay}" ItemsSource="{x:Bind ViewModel.Playlists}" SelectionMode="None" IsItemClickEnabled="True">
+            <GridView Grid.Row="1" ItemClick="OnPlaylistClick" Visibility="{x:Bind ViewModel.ShowPlaylists, Mode=OneWay}" ItemsSource="{x:Bind ViewModel.Playlists}" SelectionMode="None" IsItemClickEnabled="True">
                 <GridView.ItemTemplate>
                     <DataTemplate x:DataType="dt0:PlaylistSummary">
                         <StackPanel Width="{StaticResource Size.Artwork.Card}" Spacing="8" Margin="4">
@@ -262,7 +282,7 @@
                     </DataTemplate>
                 </GridView.ItemTemplate>
             </GridView>
-            <GridView ItemClick="OnChannelClick" Visibility="{x:Bind ViewModel.ShowChannels, Mode=OneWay}" ItemsSource="{x:Bind ViewModel.Channels}" SelectionMode="None" IsItemClickEnabled="True">
+            <GridView Grid.Row="1" ItemClick="OnChannelClick" Visibility="{x:Bind ViewModel.ShowChannels, Mode=OneWay}" ItemsSource="{x:Bind ViewModel.Channels}" SelectionMode="None" IsItemClickEnabled="True">
                 <GridView.ItemTemplate>
                     <DataTemplate x:DataType="dt0:ChannelSummary">
                         <StackPanel Width="160" Spacing="8" Margin="4">

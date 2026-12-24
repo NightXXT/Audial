@@ -343,7 +343,9 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 				int? status = ex is HttpRequestException { StatusCode: { } code } ? (int)code : null;
 				App.Diagnose($"Audio resolution failed for {track.Id}: {ex.GetType().Name}{(status.HasValue ? $" HTTP {status}" : "")}");
 				_streams.Forget(track.Id);
-				Fail(track.IsLocal ? L.T("O arquivo desta música não está mais no PC (foi movido ou apagado).") : status == 400 ? L.T("O YouTube recusou a solicitação desta faixa (HTTP 400). Tente outra versão da música ou tente novamente mais tarde.") : L.T("Não foi possível abrir o áudio desta faixa. Tente outra música ou tente novamente."));
+				Fail(track.IsLocal ? L.T("O arquivo desta música não está mais no PC (foi movido ou apagado).") : status == 400 ? L.T("O YouTube recusou a solicitação desta faixa (HTTP 400). Tente outra versão da música ou tente novamente mais tarde.") : L.T("Não foi possível abrir o áudio desta faixa. Tente outra música ou tente novamente."),
+					// YouTube answered, but this upload has nothing to play here (a region, a removed video): another one of the same song may
+					notAvailable: !track.IsLocal && ex is YoutubeExplode.Exceptions.YoutubeExplodeException and not YoutubeExplode.Exceptions.RequestLimitExceededException);
 			}
 		}
 	}
@@ -785,10 +787,10 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 		}
 	}
 
-	private void Fail(string message)
+	private void Fail(string message, bool notAvailable = false)
 	{
 		SetState(PlayerState.Error);
-		this.Failed?.Invoke(this, new PlaybackFailure(message, IsNotEmbeddable: false));
+		this.Failed?.Invoke(this, new PlaybackFailure(message, IsNotEmbeddable: false, IsNotAvailable: notAvailable));
 	}
 
 	public void Dispose()
