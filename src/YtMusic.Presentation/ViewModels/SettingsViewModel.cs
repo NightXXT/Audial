@@ -444,6 +444,23 @@ public sealed class SettingsViewModel : ObservableObject
 		}
 	}
 
+	public bool SearchSnow
+	{
+		get
+		{
+			return _settings.SearchSnow;
+		}
+		set
+		{
+			if (_settings.SearchSnow != value)
+			{
+				_settings.SearchSnow = value;
+				Save();
+				OnPropertyChanged(nameof(SearchSnow));
+			}
+		}
+	}
+
 	public bool PreferDataSaver
 	{
 		get

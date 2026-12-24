@@ -175,6 +175,7 @@ public sealed partial class MainWindow : Window
 		base.Activated += OnFirstActivated;
 		base.Activated += delegate(object _, WindowActivatedEventArgs e)
 		{
+			Controls.SearchSnow.SetWindowActive(e.WindowActivationState != WindowActivationState.Deactivated);
 			if (e.WindowActivationState != WindowActivationState.Deactivated)
 			{
 				Controls.FriendsPanel.CatchUpCurrent();

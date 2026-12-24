@@ -358,6 +358,7 @@
         </Button>
     </StackPanel>
     <Grid Grid.ColumnSpan="3" MaxWidth="460" Margin="84,0" HorizontalAlignment="Stretch" VerticalAlignment="Center">
+        <controls:SearchSnow Height="34" Radius="17" VerticalAlignment="Center" />
         <TextBox KeyDown="OnGlobalSearchKeyDown" x:Name="GlobalSearch" PlaceholderText="{l:Tx T='Buscar músicas, álbuns, artistas ou colar um link...'}" Height="34" MinHeight="34" CornerRadius="17" Background="{StaticResource Brush.SearchGlass}" BorderBrush="{StaticResource Brush.GlassEdge}" BorderThickness="1" Padding="38,7,70,7" FontSize="12" VerticalAlignment="Center" AutomationProperties.Name="{l:Tx T='Busca global'}">
             <TextBox.KeyboardAccelerators>
                 <KeyboardAccelerator Invoked="OnFocusSearch" Key="K" Modifiers="Control" />
