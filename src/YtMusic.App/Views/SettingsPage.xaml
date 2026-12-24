@@ -93,6 +93,7 @@
                     <Rectangle Height="1" Fill="{StaticResource Brush.Border}" />
                     <ToggleSwitch OnContent="{l:Tx T='Ativado'}" OffContent="{l:Tx T='Desativado'}" IsOn="{x:Bind ViewModel.UseTransparency, Mode=TwoWay}" Header="{l:Tx T='Transparência (efeito Mica do Windows 11)'}" />
                     <ToggleSwitch OnContent="{l:Tx T='Ativado'}" OffContent="{l:Tx T='Desativado'}" IsOn="{x:Bind ViewModel.ReduceMotion, Mode=TwoWay}" Header="{l:Tx T='Reduzir animações'}" />
+                    <ToggleSwitch OnContent="{l:Tx T='Ativado'}" OffContent="{l:Tx T='Desativado'}" IsOn="{x:Bind ViewModel.SearchSnow, Mode=TwoWay}" Header="{l:Tx T='Neve na busca'}" />
                     <Rectangle Height="1" Fill="{StaticResource Brush.Border}" />
                     <ComboBox Header="{l:Tx T='Idioma / Language'}" ItemsSource="{x:Bind ViewModel.LanguageNames}" SelectedIndex="{x:Bind ViewModel.LanguageIndex, Mode=TwoWay}" MinWidth="240" />
                     <TextBlock Text="{l:Tx T='O idioma muda quando o Audial abre de novo.'}" Style="{StaticResource Text.Secondary}" FontSize="13" TextWrapping="Wrap" TextTrimming="None" />

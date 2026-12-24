@@ -10,6 +10,9 @@ public sealed class AppSettings
 
 	public bool ReduceMotion { get; set; }
 
+	/// <summary>"Neve na busca": snow falling inside the search boxes.</summary>
+	public bool SearchSnow { get; set; } = true;
+
 	public bool PreferDataSaver { get; set; }
 
 	/// <summary>"Mostrar versões explícitas": where a song has an explicit and a clean version, the explicit one is shown and played.</summary>
