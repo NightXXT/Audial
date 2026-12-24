@@ -12,6 +12,7 @@ using Microsoft.UI.Xaml.Markup;
 using WinRT;
 using YtMusic.App.Platform;
 using YtMusic.Core.Abstractions;
+using YtMusic.Core.Models;
 using YtMusic.Core.Playback;
 using YtMusic.Services.Together;
 using YtMusic.Presentation.ViewModels;
@@ -538,7 +539,8 @@ public partial class App : Application
 		services.AddSingleton((IServiceProvider sp) => new PlaybackCoordinator(sp.GetRequiredService<IPlayer>(), sp.GetRequiredService<PlaybackQueue>())
 		{
 			ArtworkResolver = demo ? null : sp.GetRequiredService<YouTubeMusicLibraryProvider>().GetSongArtworkAsync,
-			SongResolver = demo ? null : sp.GetRequiredService<YouTubeMusicLibraryProvider>().GetSongVersionAsync
+			SongResolver = demo ? null : sp.GetRequiredService<YouTubeMusicLibraryProvider>().GetSongVersionAsync,
+			AlternativesResolver = demo ? null : sp.GetRequiredService<YouTubeMusicLibraryProvider>().GetOtherUploadsAsync
 		});
 		services.AddSingleton<ListeningHistory>();
 		services.AddSingleton((IServiceProvider sp) => new Platform.Recommendations.Recommender(sp.GetRequiredService<PlaybackCoordinator>(), sp.GetRequiredService<ListeningHistory>(), sp.GetRequiredService<ILocalPlaylists>(), sp.GetRequiredService<AppSettings>(), demo ? null : sp.GetRequiredService<YouTubeMusicLibraryProvider>()));
@@ -572,7 +574,9 @@ public partial class App : Application
 			// YouTube links pasted into the search box open that song, playlist or album (public catalog)
 			TrackResolver = demo ? null : sp.GetRequiredService<YouTubeMusicLibraryProvider>().GetTrackAsync,
 			PlaylistResolver = demo ? null : sp.GetRequiredService<YouTubeMusicLibraryProvider>().GetPlaylistAsync,
-			Computer = demo ? null : sp.GetRequiredService<ILocalMusicLibrary>()
+			Computer = demo ? null : sp.GetRequiredService<ILocalMusicLibrary>(),
+			Own = demo ? null : () => sp.GetRequiredService<ILocalPlaylists>().All.SelectMany((LocalPlaylist p) => p.Tracks).Concat(sp.GetRequiredService<ListeningHistory>().Items),
+			LazyRest = true
 		});
 		services.AddSingleton<QueueViewModel>();
 		return services.BuildServiceProvider();

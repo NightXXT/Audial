@@ -955,5 +955,12 @@
  "Nenhum problema conhecido": "No known problems",
  "O YouTube Music parece fora do ar agora": "YouTube Music looks down right now",
  "Tem muita gente com problema no YouTube Music agora, provavelmente não é o seu PC. Mais em audial.com.br/status.": "Many people are having trouble with YouTube Music right now, it is probably not your PC. More at audial.com.br/status.",
- "Desligado, nada entra na fila sem você escolher: clicar numa música da busca toca só ela, e no fim a música para. Playlists e álbuns continuam tocando inteiros.": "Off, nothing gets into the queue without you choosing it: clicking a song in the search plays only that song, and at the end the music stops. Playlists and albums still play in full."
+ "Desligado, nada entra na fila sem você escolher: clicar numa música da busca toca só ela, e no fim a música para. Playlists e álbuns continuam tocando inteiros.": "Off, nothing gets into the queue without you choosing it: clicking a song in the search plays only that song, and at the end the music stops. Playlists and albums still play in full.",
+ "O YouTube não libera esta versão da música para a sua internet, e não encontrei outra igual.": "YouTube doesn't offer this version of the song on your connection, and I couldn't find another one like it.",
+ "O YouTube está recusando pedidos da sua internet por enquanto. Tente mais tarde.": "YouTube is refusing requests from your internet connection for now. Try again later.",
+ "O YouTube não está aceitando buscas": "YouTube isn't accepting searches",
+ "A busca não funcionou": "The search didn't work",
+ "Do que você já tem": "From what you already have",
+ "Ele está recusando buscas da sua internet. Não é o seu PC. Dá para tentar de novo em {0}.": "It is refusing searches from your internet connection. It's not your PC. You can try again in {0}.",
+ "Ele estava recusando buscas da sua internet. Já dá para tentar de novo.": "It was refusing searches from your internet connection. You can try again now."
 }

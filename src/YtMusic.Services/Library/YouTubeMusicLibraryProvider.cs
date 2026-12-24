@@ -44,6 +44,11 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 
 	private readonly ConcurrentDictionary<string, Track?> _songVersion = new ConcurrentDictionary<string, Track?>();
 
+	/// <summary>Searches answered in the last half hour: a filter picked again or a repeated search asks nothing.</summary>
+	private readonly ConcurrentDictionary<string, (DateTime At, SearchResults Found)> _searches = new ConcurrentDictionary<string, (DateTime, SearchResults)>();
+
+	private readonly ConcurrentDictionary<string, IReadOnlyList<string>> _suggestions = new ConcurrentDictionary<string, IReadOnlyList<string>>();
+
 	public LibraryCapabilities Capabilities => LibraryCapabilities.Playlists | LibraryCapabilities.LikedTracks | LibraryCapabilities.SearchTracks | LibraryCapabilities.SearchPlaylists | LibraryCapabilities.SearchArtists | LibraryCapabilities.SearchAlbums;
 
 	public YouTubeMusicLibraryProvider(HttpClient http, IAuthProvider auth, bool authenticate = true)
@@ -117,6 +122,15 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 		{
 			return System.Array.Empty<string>();
 		}
+		string typed = input.Trim().ToLowerInvariant();
+		if (_suggestions.TryGetValue(typed, out IReadOnlyList<string>? known))
+		{
+			return known;
+		}
+		if (SearchPause.SecondsLeft > 0)
+		{
+			return System.Array.Empty<string>();
+		}
 		using JsonDocument document = await SendAsync("music/get_search_suggestions", new Dictionary<string, object>
 		{
 			["input"] = input.Trim()
@@ -155,6 +169,7 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 			}
 		}
 		Walk(document.RootElement);
+		Remember(_suggestions, typed, found);
 		return found;
 	}
 
@@ -175,6 +190,11 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 		{
 			return SearchResults.Empty;
 		}
+		string key = kind + (ExplicitVersions.Prefer() ? " e " : " l ") + query.Trim().ToLowerInvariant();
+		if (_searches.TryGetValue(key, out var kept) && (DateTime.UtcNow - kept.At < TimeSpan.FromMinutes(30) || SearchPause.SecondsLeft > 0))
+		{
+			return kept.Found;
+		}
 		string value = kind switch
 		{
 			SearchKind.Tracks => "EgWKAQIIAWoMEA4QChADEAQQCRAF", 
@@ -188,7 +208,7 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 			["query"] = query.Trim(),
 			["params"] = value
 		}, null, ct, useGoogleAuthorization: false);
-		return kind switch
+		SearchResults results = kind switch
 		{
 			SearchKind.Tracks => SearchResults.Empty with
 			{
@@ -204,6 +224,11 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 				Playlists = ParseCollections(jsonDocument.RootElement)
 			}, 
 		};
+		if (results.Tracks.Count + results.Playlists.Count + results.Channels.Count > 0)
+		{
+			Remember(_searches, key, (DateTime.UtcNow, results));
+		}
+		return results;
 	}
 
 	/// <summary>
@@ -319,8 +344,43 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 		return song;
 	}
 
+	/// <summary>
+	/// Other uploads of the same song: same title, same artist, about the same length. The search answers with the ones
+	/// for this country, so the first usually plays where the given one doesn't. At most two are worth trying.
+	/// </summary>
+	public async Task<IReadOnlyList<Track>> GetOtherUploadsAsync(Track track, CancellationToken ct)
+	{
+		if (SearchPause.SecondsLeft > 0)
+		{
+			return System.Array.Empty<Track>();
+		}
+		string title = SameTitle(track.Title);
+		string[] artists = ArtistNames(track.Artist);
+		SearchResults results = await SearchAsync(track.Artist + " " + CleanTitle(track.Title), SearchKind.Tracks, ct);
+		return results.Tracks.Where((Track x) => x.Id != track.Id && title.Length > 0 && SameTitle(x.Title) == title
+			&& ArtistNames(x.Artist).Intersect(artists).Any()
+			&& (track.Duration == null || x.Duration == null || Math.Abs((track.Duration.Value - x.Duration.Value).TotalSeconds) <= 8)).Take(2).ToArray();
+	}
+
+	/// <summary>The title without who takes part in it ("(feat. X)", "(part. X)"), to compare two uploads of a song.
+	/// "(Ao Vivo)" or "(Remix)" stays: that is another recording.</summary>
+	private static string SameTitle(string title)
+	{
+		return Normalize(Regex.Replace(title, "[\\(\\[]\\s*(feat|ft|part|with|com)\\b[^\\)\\]]*[\\)\\]]", "", RegexOptions.IgnoreCase));
+	}
+
+	private static string[] ArtistNames(string artist)
+	{
+		return Regex.Split(artist, ",| & | e | x | feat\\.? | ft\\.? ", RegexOptions.IgnoreCase).Append(artist).Select(Normalize).Where((string n) => n.Length > 0).Distinct().ToArray();
+	}
+
 	private async Task<Track?> FindSongAsync(Track track, CancellationToken ct)
 	{
+		if (SearchPause.SecondsLeft > 0)
+		{
+			// an extra (the cover or the audio version of a video) never asks while searches are being refused
+			throw Refused();
+		}
 		string title = CleanTitle(track.Title);
 		string channel = Regex.Replace(track.Artist, "(VEVO|Official)$", "", RegexOptions.IgnoreCase).Trim();
 		string artist = channel;
@@ -821,6 +881,11 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 		throw new ProviderConfigurationException("A busca pública funciona, mas o YouTube Music rejeita OAuth de aplicativo desktop para acessar a biblioteca pessoal. Abra suas coleções no YouTube Music oficial.");
 	}
 
+	private static RefusedException Refused()
+	{
+		return new RefusedException(L.T("O YouTube está recusando pedidos da sua internet por enquanto. Tente mais tarde."));
+	}
+
 	private async Task<JsonDocument> SendAsync(string endpoint, Dictionary<string, object> body, string? continuation, CancellationToken ct, bool useGoogleAuthorization = true)
 	{
 		body["context"] = new
@@ -857,6 +922,15 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 			{
 				throw new SessionExpiredException("A sessão do YouTube Music expirou. Conecte novamente sua conta.");
 			}
+			bool searching = endpoint == "search" || endpoint == "music/get_search_suggestions";
+			if (response.StatusCode == HttpStatusCode.TooManyRequests || (response.StatusCode == HttpStatusCode.Forbidden && request.Headers.Authorization == null))
+			{
+				if (searching)
+				{
+					SearchPause.Refused();
+				}
+				throw Refused();
+			}
 			if (response.StatusCode == HttpStatusCode.Forbidden)
 			{
 				throw new ProviderException("O YouTube Music recusou esta autorização. Use a nova conexão do Music; a sessão antiga do YouTube comum não tem a permissão necessária.");
@@ -865,7 +939,12 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 			{
 				throw new ServiceUnavailableException($"O YouTube Music não respondeu à solicitação (HTTP {response.StatusCode}). Tente novamente.");
 			}
-			return JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+			JsonDocument answer = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+			if (searching)
+			{
+				SearchPause.Answered();
+			}
+			return answer;
 		}
 		catch (HttpRequestException)
 		{

@@ -20,7 +20,7 @@ namespace YtMusic.App.Platform;
 /// </summary>
 public static class SearchSuggestionsPopup
 {
-	private static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(220.0);
+	private static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(400.0);
 
 	/// <param name="submit">Runs the search for the chosen text (the box already shows it).</param>
 	public static void Attach(TextBox box, Action<string> submit)

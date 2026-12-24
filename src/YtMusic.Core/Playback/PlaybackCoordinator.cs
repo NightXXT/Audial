@@ -36,6 +36,11 @@ public sealed class PlaybackCoordinator
 
 	private readonly HashSet<string> _keepVideo = new HashSet<string>();
 
+	/// <summary>The other uploads still to try for the song that YouTube doesn't offer here, and the one being tried.</summary>
+	private readonly Queue<Track> _alternatives = new Queue<Track>();
+
+	private string? _tryingAlternative;
+
 	/// <summary>Set while something else drives the queue (phone control, a listening room as guest): the player
 	/// then never moves on by itself.</summary>
 	public Func<Task>? RemoteNext
@@ -74,6 +79,12 @@ public sealed class PlaybackCoordinator
 	/// is played instead, so timed lyrics line up and there is no intro or skit.
 	/// </summary>
 	public Func<Track, CancellationToken, Task<Track?>>? SongResolver { get; set; }
+
+	/// <summary>
+	/// Other uploads of the same song by the same artist. Labels publish one per group of countries, so the one in a
+	/// playlist or shared by a friend may not play here while its twin does.
+	/// </summary>
+	public Func<Track, CancellationToken, Task<IReadOnlyList<Track>>>? AlternativesResolver { get; set; }
 
 	/// <summary>
 	/// "Continuar tocando": tracks like the ones that played, for when the queue runs out (null or an empty list to
@@ -875,8 +886,46 @@ public sealed class PlaybackCoordinator
 			await LoadCurrentAsync();
 			return;
 		}
+		string message = failure.Message;
+		if (failure.IsNotAvailable && AlternativesResolver != null && (object?)failed != null && !failed.IsDemo && !failed.IsLocal)
+		{
+			if (_tryingAlternative != failed.Id)
+			{
+				_alternatives.Clear();
+				CancellationToken token = _loadCts?.Token ?? CancellationToken.None;
+				try
+				{
+					foreach (Track other in await AlternativesResolver(failed, token))
+					{
+						_alternatives.Enqueue(other);
+					}
+				}
+				catch (Exception ex) when (!(ex is OutOfMemoryException))
+				{
+					// no search right now: the error below is shown
+				}
+				if (token.IsCancellationRequested || (object?)_queue.Current != failed)
+				{
+					return; // another song was picked meanwhile
+				}
+			}
+			if (_alternatives.TryDequeue(out Track? twin))
+			{
+				_tryingAlternative = twin.Id;
+				if (IsSuggested(failed.Id))
+				{
+					MarkSuggested(twin.Id);
+				}
+				_keepVideo.Add(twin.Id);
+				_queue.Update(_queue.CurrentIndex, twin);
+				await LoadCurrentAsync();
+				return;
+			}
+			_tryingAlternative = null;
+			message = L.T("O YouTube não libera esta versão da música para a sua internet, e não encontrei outra igual.");
+		}
 		_consecutiveFailures++;
-		this.PlaybackError?.Invoke(this, failure.Message);
+		this.PlaybackError?.Invoke(this, message);
 		if (failure.IsNotEmbeddable && _queue.HasNext && _consecutiveFailures < _queue.Items.Count)
 		{
 			await NextAsync();

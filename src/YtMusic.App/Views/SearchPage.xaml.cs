@@ -77,12 +77,76 @@ public sealed partial class SearchPage : Page, IReloadablePage
 			{
 				ShowTrendsIfIdle();
 			}
+			if (e.PropertyName is "State" or "RestPending")
+			{
+				AskRestIfAtEnd();
+			}
+			if (e.PropertyName == "HasNotice")
+			{
+				if (ViewModel.HasNotice)
+				{
+					_noticeTimer.Start();
+				}
+				else
+				{
+					_noticeTimer.Stop();
+				}
+			}
 		};
 		Loaded += async (_, _) =>
 		{
 			ShowTrendsIfIdle();
 			await LoadTrendsAsync();
 		};
+		_noticeTimer.Tick += (_, _) =>
+		{
+			ViewModel.RefreshNotice();
+			if (ViewModel.CanRetry)
+			{
+				_noticeTimer.Stop();
+			}
+		};
+		Unloaded += (_, _) => _noticeTimer.Stop();
+		AllScroll.SizeChanged += (_, _) => AskRestIfAtEnd();
+	}
+
+	/// <summary>Counts the wait of a refused search down on screen.</summary>
+	private readonly DispatcherTimer _noticeTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.0) };
+
+	private int SongsColumn(bool besideBest)
+	{
+		return besideBest ? 1 : 0;
+	}
+
+	private int SongsSpan(bool besideBest)
+	{
+		return besideBest ? 1 : 2;
+	}
+
+	private void OnAllViewChanged(object sender, ScrollViewerViewChangedEventArgs e)
+	{
+		AskRestIfAtEnd();
+	}
+
+	/// <summary>Playlists and artists cost two more requests to YouTube: only when the end of the songs is on screen.</summary>
+	private void AskRestIfAtEnd()
+	{
+		if (!ViewModel.RestPending)
+		{
+			return;
+		}
+		// after the new songs were measured, or the empty page would always look like its own end
+		DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, async () =>
+		{
+			if (ViewModel.RestPending && ViewModel.ShowAll && ViewModel.IsContent && AllScroll.ActualHeight > 0)
+			{
+				AllScroll.UpdateLayout();
+				if (AllScroll.VerticalOffset >= AllScroll.ScrollableHeight - 60)
+				{
+					await ViewModel.LoadRestAsync();
+				}
+			}
+		});
 	}
 
 	private void ShowTrendsIfIdle()
