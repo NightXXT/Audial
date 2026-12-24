@@ -364,6 +364,7 @@
                 <KeyboardAccelerator Invoked="OnFocusSearch" Key="K" Modifiers="Control" />
             </TextBox.KeyboardAccelerators>
         </TextBox>
+        <controls:SearchSnow Bank="True" Height="34" Radius="17" VerticalAlignment="Center" />
         <FontIcon Glyph="&#xE721;" FontSize="14" HorizontalAlignment="Left" Margin="14,0,0,0" Foreground="{StaticResource Brush.TextSecondary}" IsHitTestVisible="False" />
         <Border HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" Padding="6,1,6,2" CornerRadius="5" BorderBrush="#30FFFFFF" BorderThickness="1" IsHitTestVisible="False">
             <TextBlock Text="{l:Tx T='Ctrl+K'}" FontSize="10" Foreground="{StaticResource Brush.TextSecondary}" />

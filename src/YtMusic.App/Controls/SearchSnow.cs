@@ -14,8 +14,9 @@ using YtMusic.Presentation.ViewModels;
 namespace YtMusic.App.Controls;
 
 /// <summary>
-/// Snow inside a search box: flakes falling and a small bank at the bottom. It goes behind the TextBox, in the same
-/// cell. The compositor moves the flakes (nothing runs on the UI thread), all of them from one clock, which stops
+/// Snow inside a search box: flakes falling and a small bank at the bottom. It takes two of these in the TextBox's
+/// cell: the flakes before it (behind the text) and, with <see cref="Bank"/>, the bank after it, so the accent line
+/// of the focused box stays behind the snow. The compositor moves the flakes (nothing runs on the UI thread), all of them from one clock, which stops
 /// while the Audial window isn't the active one: no graphics card work during a game. "Reduzir animações" leaves
 /// the flakes still; "Neve na busca" turns it off.
 /// </summary>
@@ -45,6 +46,9 @@ public sealed partial class SearchSnow : Grid
 
 	/// <summary>The search box's corner radius, so nothing shows outside it.</summary>
 	public double Radius { get; set; } = 17;
+
+	/// <summary>True: only the bank (goes over the TextBox). False: only the flakes.</summary>
+	public bool Bank { get; set; }
 
 	public SearchSnow()
 	{
@@ -127,6 +131,11 @@ public sealed partial class SearchSnow : Grid
 		Vector2 corner = new Vector2((float)Radius);
 		self.Clip = compositor.CreateRectangleClip(0f, 0f, width, height, corner, corner, corner, corner);
 
+		if (Bank)
+		{
+			BuildBank(width, height);
+			return;
+		}
 		_clock = compositor.CreatePropertySet();
 		_clock.InsertScalar("T", 0f);
 		_flakes = compositor.CreateShapeVisual();
@@ -157,14 +166,6 @@ public sealed partial class SearchSnow : Grid
 		}
 		ElementCompositionPreview.SetElementChildVisual(_sky, _flakes);
 
-		_bank.Points.Add(new Windows.Foundation.Point(0, height));
-		for (float x = 0f; x <= width + 4f; x += 4f)
-		{
-			double top = 3.6 + 1.2 * Math.Sin(x / 23.0) + 0.8 * Math.Sin(x / 9.5 + 1.3);
-			_bank.Points.Add(new Windows.Foundation.Point(x, height - top));
-		}
-		_bank.Points.Add(new Windows.Foundation.Point(width + 4f, height));
-
 		if (!_settings.ReduceMotion && new UISettings().AnimationsEnabled)
 		{
 			ScalarKeyFrameAnimation time = compositor.CreateScalarKeyFrameAnimation();
@@ -176,5 +177,16 @@ public sealed partial class SearchSnow : Grid
 			_controller = _clock.TryGetAnimationController("T");
 			UpdateClock();
 		}
+	}
+
+	private void BuildBank(float width, float height)
+	{
+		_bank.Points.Add(new Windows.Foundation.Point(0, height));
+		for (float x = 0f; x <= width + 4f; x += 4f)
+		{
+			double top = 4.4 + 1.2 * Math.Sin(x / 23.0) + 0.8 * Math.Sin(x / 9.5 + 1.3);
+			_bank.Points.Add(new Windows.Foundation.Point(x, height - top));
+		}
+		_bank.Points.Add(new Windows.Foundation.Point(width + 4f, height));
 	}
 }

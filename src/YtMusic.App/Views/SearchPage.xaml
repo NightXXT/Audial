@@ -20,6 +20,7 @@
             </Grid.ColumnDefinitions>
             <controls:SearchSnow Height="44" Radius="22" />
             <TextBox KeyDown="OnQueryKeyDown" Text="{x:Bind ViewModel.Query, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" x:Name="QueryBox" PlaceholderText="{l:Tx T='O que você quer ouvir agora?'}" Height="44" MinHeight="44" Padding="44,11,16,10" FontSize="14" CornerRadius="22" Background="{StaticResource Brush.SearchGlass}" BorderBrush="{StaticResource Brush.GlassEdge}" AutomationProperties.Name="{l:Tx T='Buscar'}" />
+            <controls:SearchSnow Bank="True" Height="44" Radius="22" />
             <FontIcon Glyph="&#xE721;" FontSize="16" HorizontalAlignment="Left" Margin="17,0,0,0" Foreground="{StaticResource Brush.TextSecondary}" IsHitTestVisible="False" />
             <Button Command="{x:Bind ViewModel.SearchCommand}" Grid.Column="1" Content="{l:Tx T='Buscar'}" Style="{StaticResource Button.Accent}" Background="{StaticResource Brush.PlayGradient}" Height="44" Padding="22,0" CornerRadius="22" FontSize="13" FontWeight="SemiBold" />
             <Button Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}" Command="{x:Bind ViewModel.CancelCommand}" Grid.Column="2" Content="{l:Tx T='Cancelar'}" Style="{StaticResource Button.Glass}" Height="44" Padding="18,0" CornerRadius="22" />
