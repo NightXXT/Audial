@@ -527,6 +527,7 @@ public partial class App : Application
 				return publicMusic ? music : new HybridLibraryProvider(music, new YouTubeDataApiLibraryProvider(sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<IAuthProvider>()));
 			});
 			services.AddSingleton<IPlayer, NativeAudioPlayer>();
+			services.AddSingleton<StyleShelf>();
 		}
 		services.AddSingleton<PlaybackQueue>();
 		// "Músicas do PC": files in the folders the person picked; they play from the disk and never leave the PC

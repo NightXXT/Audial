@@ -5,6 +5,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.Input;
@@ -19,6 +20,7 @@ using WinRT;
 using Windows.System;
 using YtMusic.App.Controls;
 using YtMusic.App.Platform;
+using YtMusic.Core.Abstractions;
 using YtMusic.Core.Localization;
 using YtMusic.Core.Models;
 using YtMusic.Presentation.ViewModels;
@@ -183,12 +185,46 @@ public sealed partial class SearchPage : Page, IReloadablePage
 			Fill(Trends, _trendCache);
 			Fill(BrazilTrends, _brazilCache);
 			BrazilHeader.Visibility = BrazilTrends.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+			_ = FindTrendCoversAsync(Trends, _trendCache);
+			_ = FindTrendCoversAsync(BrazilTrends, _brazilCache);
 		}
 		catch (Exception ex) when (!(ex is OutOfMemoryException))
 		{
 			App.Diagnose("Em alta na busca: " + ex.Message);
 		}
 		ShowTrendsIfIdle();
+	}
+
+	private readonly CancellationTokenSource _left = new CancellationTokenSource();
+
+	/// <summary>As paradas são clipes, que não têm capa de álbum: ela entra quando é achada, com a página aberta.</summary>
+	private async Task FindTrendCoversAsync(ObservableCollection<TrendRow> rows, IReadOnlyList<Track>? tracks)
+	{
+		if (!(tracks is Track[] list) || !(App.GetService<ILibraryProvider>() is ICoverFinder finder))
+		{
+			return;
+		}
+		try
+		{
+			await foreach ((string id, string cover) in finder.FindCoversAsync(list.ToArray(), list.Length, _left.Token))
+			{
+				int at = Array.FindIndex(list, (Track t) => t.Id == id);
+				list[at] = list[at] with { ArtworkUrl = cover };
+				if (at < rows.Count)
+				{
+					rows[at] = new TrendRow(rows[at].Rank, list[at], list);
+				}
+			}
+		}
+		catch (OperationCanceledException)
+		{
+		}
+	}
+
+	protected override void OnNavigatedFrom(NavigationEventArgs e)
+	{
+		_left.Cancel();
+		base.OnNavigatedFrom(e);
 	}
 
 	/// <summary>As 8 primeiras do Top 100 de um país ("ZZ" é o mundo).</summary>

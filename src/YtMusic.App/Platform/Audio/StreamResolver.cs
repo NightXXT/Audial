@@ -92,6 +92,8 @@ internal sealed class StreamResolver
 	/// pair goes bad: from then on every track says "Video '…' is not available" (or its stream answers 403) until the
 	/// app is closed, which on Android (the process stays alive) looked like music had stopped playing for good. A new
 	/// client on a new HttpClient gets a new identity and new connections, and plays again in one or two tries.
+	/// Since late 2026 a part of the addresses only opens the first minute of the song and answers 403 past it, which
+	/// YoutubeExplode notices here; it changes from one lookup to the next, so that one gets two tries more.
 	/// </summary>
 	private async Task<StreamManifest> ManifestAsync(string videoId, CancellationToken ct)
 	{
@@ -102,7 +104,7 @@ internal sealed class StreamResolver
 			{
 				return await youtube.Videos.Streams.GetManifestAsync(videoId, ct);
 			}
-			catch (Exception ex) when (attempt < 3 && !ct.IsCancellationRequested
+			catch (Exception ex) when (attempt < (ex is System.Net.Http.HttpRequestException { StatusCode: System.Net.HttpStatusCode.Forbidden } ? 5 : 3) && !ct.IsCancellationRequested
 				&& ex is YoutubeExplode.Exceptions.VideoUnavailableException or YoutubeExplode.Exceptions.VideoUnplayableException or System.Net.Http.HttpRequestException)
 			{
 				App.Diagnose($"Stream for {videoId}, try {attempt}: {ex.GetType().Name}: {ex.Message} (new YouTube connection)");

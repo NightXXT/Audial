@@ -51,6 +51,9 @@ public sealed class SpotifyImportJob
 
 	public bool Cancelled => _cts.IsCancellationRequested;
 
+	/// <summary>YouTube stopped answering searches before the end.</summary>
+	public bool Refused { get; private set; }
+
 	public List<SpotifyImportPage.PlaylistResult> Results { get; } = new List<SpotifyImportPage.PlaylistResult>();
 
 	public Task Completion => _done.Task;
@@ -117,6 +120,7 @@ public sealed class SpotifyImportJob
 					Raise();
 				});
 				IReadOnlyList<TrackMatch> matches = await importer.MatchAsync(p.Tracks, progress, _cts.Token);
+				Refused = importer.Refused;
 				SpotifyImportPage.PlaylistResult r = new SpotifyImportPage.PlaylistResult
 				{
 					Source = p,

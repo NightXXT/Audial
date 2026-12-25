@@ -6,6 +6,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Windows.Graphics.Imaging;
@@ -224,6 +225,63 @@ internal static class MosaicCovers
 			bare = bare.Substring(0, eq);
 		}
 		return bare + "=w256-h256-l90-rj";
+	}
+
+	private sealed record KeptCover(long At, string Cover);
+
+	private static readonly Lazy<Dictionary<string, KeptCover>> Lists = new Lazy<Dictionary<string, KeptCover>>(LoadLists);
+
+	private static string ListsPath => Path.Combine(Folder, "lists.json");
+
+	/// <summary>The cover made for a catalogue list in the last three days (null: none). Making it again means opening the
+	/// list, and the home has fifteen of them.</summary>
+	public static string? Kept(string listId)
+	{
+		lock (Lists)
+		{
+			return Lists.Value.TryGetValue(listId, out KeptCover? kept) && Fresh(kept)
+				&& (!kept.Cover.StartsWith("file:", StringComparison.Ordinal) || File.Exists(new Uri(kept.Cover).LocalPath)) ? kept.Cover : null;
+		}
+	}
+
+	public static void Keep(string listId, string cover)
+	{
+		lock (Lists)
+		{
+			foreach (string old in Lists.Value.Where((KeyValuePair<string, KeptCover> x) => !Fresh(x.Value)).Select((KeyValuePair<string, KeptCover> x) => x.Key).ToArray())
+			{
+				Lists.Value.Remove(old);
+			}
+			Lists.Value[listId] = new KeptCover(DateTimeOffset.UtcNow.ToUnixTimeSeconds(), cover);
+			try
+			{
+				Directory.CreateDirectory(Folder);
+				File.WriteAllText(ListsPath, JsonSerializer.Serialize(Lists.Value));
+			}
+			catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+			{
+			}
+		}
+	}
+
+	private static bool Fresh(KeptCover kept)
+	{
+		return Math.Abs(DateTimeOffset.UtcNow.ToUnixTimeSeconds() - kept.At) < TimeSpan.FromDays(3).TotalSeconds;
+	}
+
+	private static Dictionary<string, KeptCover> LoadLists()
+	{
+		try
+		{
+			if (File.Exists(ListsPath))
+			{
+				return JsonSerializer.Deserialize<Dictionary<string, KeptCover>>(File.ReadAllText(ListsPath)) ?? new Dictionary<string, KeptCover>();
+			}
+		}
+		catch (Exception ex) when (ex is IOException || ex is JsonException || ex is UnauthorizedAccessException)
+		{
+		}
+		return new Dictionary<string, KeptCover>();
 	}
 
 	private static string PathFor(string listId, IReadOnlyList<string> urls)
