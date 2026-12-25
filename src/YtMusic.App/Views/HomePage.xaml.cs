@@ -323,8 +323,9 @@ public sealed partial class HomePage : Page, IReloadablePage
 				}
 			}
 			IReadOnlyList<string> covers = MosaicCovers.Pick(tracks);
-			// a chart is all music videos, which have no album cover: only the few the mosaic needs are looked for
-			bool videos = !generated && covers.Count < 4 && tracks.Take(8).Any((Track t) => ArtworkHosts.IsVideoFrame(t.ArtworkUrl));
+			// a chart is all music videos, which have no album cover: only the few the mosaic needs are looked for. The
+			// lists of a style ("RDCLAK…") make do with the covers they have: there are up to twelve of them on the page
+			bool videos = !generated && !card.Id.StartsWith("RDCLAK", StringComparison.Ordinal) && covers.Count < 4 && tracks.Take(8).Any((Track t) => ArtworkHosts.IsVideoFrame(t.ArtworkUrl));
 			if (videos && library is ICoverFinder finder)
 			{
 				Track[] first = tracks.Take(8).ToArray();
