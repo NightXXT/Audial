@@ -88,6 +88,10 @@ fun PlaylistScreen(screen: Screen.Playlist) {
                 loaded = all.toList()
                 token = more.continuation
             }
+            // as capas de álbum dos primeiros clipes entram uma a uma, com a lista aberta
+            YouTubeMusic.findCovers(all, 12).collect { (id, cover) ->
+                loaded = loaded?.map { if (it.id == id) it.copy(artworkUrl = cover) else it }
+            }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {

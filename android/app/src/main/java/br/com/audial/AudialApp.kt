@@ -20,6 +20,8 @@ class AudialApp : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         Settings.init(this)
         Library.init(this)
+        br.com.audial.data.KnownSongs.init(filesDir)
+        br.com.audial.data.SearchTurns.init(filesDir)
         Sound.init(this)
         br.com.audial.playback.OutputDevices.init(this)
         br.com.audial.playback.PcRemote.init(this)

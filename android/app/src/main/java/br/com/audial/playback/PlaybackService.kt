@@ -3,12 +3,12 @@ package br.com.audial.playback
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.SystemClock
-import android.util.Log
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.StuckPlayerException
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
@@ -16,6 +16,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import br.com.audial.Log
 import br.com.audial.MainActivity
 import br.com.audial.data.Track
 import br.com.audial.data.YouTubeMusic
@@ -63,6 +64,12 @@ class PlaybackService : MediaSessionService() {
     private var netWait: Job? = null
     private var blockedWait: Job? = null
     private var blockedTries = 0
+
+    /** Novas tentativas quando quem falha é a saída de som (a caixa, o fone), e se a música está parada por causa dela. */
+    private var outputTries = 0
+    private var outputWait: Job? = null
+    private var outputStopped = false
+
     /** Músicas recusadas puladas em seguida: depois de [MAX_SKIPS], para (uma rádio inteira pode vir recusada). */
     private var skipsInARow = 0
 
@@ -76,13 +83,11 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         // cada abertura usa o cliente do YouTube da vez (ele é trocado quando as conexões ficam presas)
-        val http = DataSource.Factory { OkHttpDataSource.Factory(Http.youtube).createDataSource() }
+        val http = DataSource.Factory { YouTubeDataSource(OkHttpDataSource.Factory(Http.youtube).createDataSource()) }
         // o que o modo estrada adiantou toca do arquivo (com ou sem rede); o resto, do link do YouTube
         val any = androidx.media3.datasource.DefaultDataSource.Factory(this, http)
         val resolving = ResolvingDataSource.Factory(any) { spec ->
-            val id = MediaItems.videoIdOf(spec.uri) ?: return@Factory spec
-            RoadMode.fileFor(id)?.let { return@Factory spec.withUri(android.net.Uri.fromFile(it)) }
-            spec.withUri(android.net.Uri.parse(StreamResolver.resolve(id)))
+            MediaItems.videoIdOf(spec.uri)?.let(RoadMode::fileFor)?.let { spec.withUri(android.net.Uri.fromFile(it)) } ?: spec
         }
         player = ExoPlayer.Builder(this, Sound.renderersFactory(this))
             .setMediaSourceFactory(DefaultMediaSourceFactory(resolving).setLoadErrorHandlingPolicy(noBlindRetries))
@@ -92,6 +97,8 @@ class PlaybackService : MediaSessionService() {
             )
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
+            // a caixa Bluetooth pode aceitar o som e ficar parada: percebe em 10 s (o padrão são 30 s de silêncio)
+            .setStuckPlayingDetectionTimeoutMs(10_000)
             .build()
         player.addListener(listener)
         // ligou o modo estrada com a fila já tocando: adianta na hora, sem esperar a troca de música
@@ -108,6 +115,8 @@ class PlaybackService : MediaSessionService() {
         scope.launch {
             while (true) { kotlinx.coroutines.delay(15_000); if (player.isPlaying) saveForRoad() }
         }
+        // trocou de saída (a caixa voltou, ou o som foi para o celular): a música que parou por causa dela segue
+        scope.launch { OutputDevices.current.collect { retryOutput() } }
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -128,6 +137,11 @@ class PlaybackService : MediaSessionService() {
      */
     private companion object {
         const val MAX_SKIPS = 5
+
+        val OUTPUT_ERRORS = setOf(
+            PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED, PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED,
+            PlaybackException.ERROR_CODE_AUDIO_TRACK_OFFLOAD_INIT_FAILED, PlaybackException.ERROR_CODE_AUDIO_TRACK_OFFLOAD_WRITE_FAILED,
+        )
 
         /** Intervalo, em segundos, entre os pedidos do "continuar tocando" depois das 2 primeiras. */
         const val CONTINUE_PACE_S = 8
@@ -176,9 +190,23 @@ class PlaybackService : MediaSessionService() {
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (isPlaying) { blockedTries = 0; skipsInARow = 0; netStopAt = 0; netTries = 0; netWait?.cancel() } else saveForRoad()
+            // "tocando" não prova que a caixa voltou (ela pode aceitar o som e ficar parada): só vale se o tempo andar
+            if (isPlaying && outputStopped) scope.launch {
+                val at = player.currentPosition
+                delay(3_000)
+                if (player.isPlaying && player.currentPosition > at + 1_000) {
+                    Log.write("Som: voltou em ${OutputDevices.describeNow()}")
+                    outputOk()
+                }
+            }
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            when (reason) {
+                Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS -> Log.write("Som: pausou, o Android deu o som a outro app (ou não liberou)")
+                Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY -> Log.write("Som: pausou, a caixa ou o fone desconectou")
+            }
+            if (!playWhenReady && outputStopped) outputOk() // a pessoa pausou: não tenta mais sozinho
             // a fila que voltou pausada só pede as próximas quando a pessoa dá play
             if (playWhenReady && player.mediaItemCount > 0 && player.currentMediaItemIndex >= player.mediaItemCount - 3) continuePlaying()
         }
@@ -189,18 +217,26 @@ class PlaybackService : MediaSessionService() {
 
         override fun onPlayerError(error: PlaybackException) {
             val item = player.currentMediaItem ?: return
-            Log.w("Audial", "ExoPlayer: ${error.errorCodeName} ${error.message}")
+            val causes = generateSequence<Throwable>(error) { it.cause }.toList()
+            Log.write(
+                "Player: ${error.errorCodeName} em ${item.mediaId} (${item.mediaMetadata.title}), ${player.currentPosition / 1000} s, saída ${OutputDevices.describeNow()}, " +
+                    "${RoadMode.networkNow()}: " + causes.joinToString(" < ") { "${it.javaClass.simpleName}: ${it.message}" },
+            )
+            // a caixa ou o fone não aceitou o som: a música está boa, então nem link novo nem pular a fila
+            if (outputFailed(error, causes)) return waitForOutput()
             StreamResolver.forget(item.mediaId)
             // sem sinal: pula para a próxima que o modo estrada adiantou (sem erro e sem mexer na fila)
             // ou fica nesta, no mesmo ponto, até a internet voltar (pular a fila sem rede só perdia o lugar)
             if (!RoadMode.online.value) {
                 if (netStopAt == 0L) netStopAt = SystemClock.elapsedRealtime()
-                Log.i("Audial", "Sem internet: parei nesta e espero ela voltar")
+                Log.write("Sem internet: parei nesta e espero ela voltar")
+                PlaybackProblem.set("Sem internet. A música volta sozinha quando ela voltar.")
                 skipToRoadReady(force = true)
                 return
             }
-            val causes = generateSequence<Throwable>(error) { it.cause }.toList()
             if (causes.any { it is StreamResolver.Blocked }) return waitForYouTube()
+            if (causes.any { it is YouTubeDataSource.LinkRefused }) return linkRefused()
+            PlaybackProblem.set(null)
             val unplayable = causes.any { it is StreamResolver.Unplayable }
             if (unplayable && playOtherUpload(item)) return
             // o link pode ter vencido ou a conexão ficou presa: uma tentativa com link e conexão novos
@@ -213,7 +249,7 @@ class PlaybackService : MediaSessionService() {
             } else if (causes.any { it is java.net.SocketException || it is java.net.UnknownHostException || it is java.net.SocketTimeoutException } && waitForNet()) {
                 // a rede diz que está ligada mas não passa nada: espera nesta música em vez de pular
             } else if (unplayable && ++skipsInARow > MAX_SKIPS) {
-                Log.w("Audial", "$MAX_SKIPS músicas recusadas seguidas: parei")
+                Log.write("$MAX_SKIPS músicas recusadas seguidas: parei")
                 skipsInARow = 0
             } else if (player.hasNextMediaItem()) {
                 player.seekToNextMediaItem()
@@ -239,11 +275,11 @@ class PlaybackService : MediaSessionService() {
             // busca que falhou ou demorou não conta como "não existe": na próxima vez procura de novo
             val twin = answer?.getOrNull()
             if (answer?.isSuccess == true) twins[item.mediaId] = twin
-            else Log.w("Audial", "Procura de outra versão de ${item.mediaId} falhou: ${answer?.exceptionOrNull() ?: "demorou"}")
+            else Log.write("Procura de outra versão de ${item.mediaId} falhou: ${answer?.exceptionOrNull() ?: "demorou"}")
             val index = player.currentMediaItemIndex
             if (player.currentMediaItem?.mediaId != item.mediaId || player.playerError == null) return@launch
             if (twin != null) {
-                Log.i("Audial", "Versão não liberada: ${item.mediaId} deu lugar a ${twin.id} (${twin.title})")
+                Log.write("Versão não liberada: ${item.mediaId} deu lugar a ${twin.id} (${twin.title})")
                 twins[twin.id] = null // se ela também não tocar, não fica trocando uma pela outra
                 if (continueSeed == item.mediaId) continueSeed = twin.id
                 player.replaceMediaItem(index, MediaItems.fromTrack(twin.copy(album = twin.album ?: track.album), MediaItems.isSuggested(item)))
@@ -256,12 +292,80 @@ class PlaybackService : MediaSessionService() {
         return true
     }
 
+    /**
+     * O YouTube não liberou esta música nem com outros links: passa para a próxima. Se ele está assim com todas, para aqui
+     * (seguir tocaria só o começo de cada uma até esvaziar a fila).
+     */
+    private fun linkRefused() {
+        if (StreamResolver.onlyBeginnings) {
+            Log.write("O YouTube só libera o começo das músicas: parei")
+            PlaybackProblem.set("O YouTube está liberando só o começo das músicas agora. Tente de novo daqui a uns minutos.")
+            return
+        }
+        if (!player.hasNextMediaItem()) {
+            PlaybackProblem.set("O YouTube não liberou esta música agora. Tente de novo ou toque outra.")
+            return
+        }
+        // a próxima já toca, mas sem o aviso parecia que o app pulou a música à toa
+        val text = "O YouTube não liberou a música inteira. Passei para a próxima."
+        PlaybackProblem.set(text, now = true)
+        scope.launch {
+            delay(6_000)
+            if (PlaybackProblem.now.value == text) PlaybackProblem.set(null)
+        }
+        player.seekToNextMediaItem()
+        player.prepare()
+    }
+
+    /** A saída de som falhou: não abriu, recusou o áudio, ou aceitou e ficou parada (o player desiste depois de 10 s). */
+    private fun outputFailed(error: PlaybackException, causes: List<Throwable>): Boolean =
+        error.errorCode in OUTPUT_ERRORS ||
+            causes.any { it is StuckPlayerException && it.stuckType == StuckPlayerException.STUCK_PLAYING_NO_PROGRESS }
+
+    /**
+     * Fica na mesma música, no mesmo ponto, e abre a saída de som de novo: já, em 2 s e em 5 s. Não voltou: para e diz
+     * que é a caixa. Reconectar a caixa ou mudar a saída ([retryOutput]) continua sozinho; o play também.
+     */
+    private fun waitForOutput() {
+        outputStopped = true
+        PlaybackProblem.set(OutputDevices.problemText(), now = true)
+        val wait = longArrayOf(0, 2_000, 5_000).getOrNull(outputTries)
+        if (wait == null) {
+            outputTries = 0
+            Log.write("Som: a saída segue sem responder, parei nesta música")
+            return
+        }
+        outputTries++
+        Log.write("Som: a saída não respondeu, abro de novo em ${wait / 1000} s ($outputTries de 3)")
+        outputWait?.cancel()
+        outputWait = scope.launch {
+            delay(wait)
+            player.prepare()
+        }
+    }
+
+    private fun outputOk() {
+        outputWait?.cancel()
+        outputStopped = false
+        outputTries = 0
+        PlaybackProblem.set(null)
+    }
+
+    /** A saída mudou com a música parada por causa dela: tenta na nova. */
+    private fun retryOutput() {
+        if (!outputStopped || player.playerError == null || !player.playWhenReady) return
+        Log.write("Som: saída agora é ${OutputDevices.describeNow()}, tento de novo")
+        outputTries = 0
+        outputWait?.cancel()
+        player.prepare()
+    }
+
     /** Rede ruim, sem o Android avisar que caiu: tenta esta mesma em 5, 15, 30 e 60 s. False quando já tentou tudo. */
     private fun waitForNet(): Boolean {
         val wait = longArrayOf(5_000, 15_000, 30_000, 60_000).getOrNull(netTries) ?: return false.also { netTries = 0 }
         netTries++
         if (netStopAt == 0L) netStopAt = SystemClock.elapsedRealtime()
-        Log.i("Audial", "Rede ruim: nova tentativa em ${wait / 1000} s")
+        Log.write("Rede ruim: nova tentativa em ${wait / 1000} s")
         netWait?.cancel()
         netWait = scope.launch {
             delay(wait)
@@ -278,7 +382,7 @@ class PlaybackService : MediaSessionService() {
         if (netStopAt == 0L || player.playbackState != Player.STATE_IDLE || player.playerError == null) return
         val stopped = SystemClock.elapsedRealtime() - netStopAt
         if (player.playWhenReady && stopped > 10 * 60_000) return
-        Log.i("Audial", "Internet de volta: a música segue de onde parou")
+        Log.write("Internet de volta: a música segue de onde parou")
         netWait?.cancel()
         netTries = 0
         retried.clear()
@@ -292,9 +396,15 @@ class PlaybackService : MediaSessionService() {
      */
     private fun waitForYouTube() {
         if (blockedWait?.isActive == true) return
-        if (blockedTries >= 4) { blockedTries = 0; Log.w("Audial", "YouTube segue recusando: parei"); return }
+        if (blockedTries >= 4) {
+            blockedTries = 0
+            Log.write("YouTube segue recusando: parei")
+            PlaybackProblem.set("O YouTube segue recusando as músicas. Toque em play para tentar de novo.")
+            return
+        }
         val wait = 15_000L shl blockedTries++
-        Log.w("Audial", "YouTube recusando tudo: nova tentativa em ${wait / 1000} s")
+        Log.write("YouTube recusando tudo: nova tentativa em ${wait / 1000} s")
+        PlaybackProblem.set("O YouTube está recusando as músicas agora. Tento de novo em ${wait / 1000} s.")
         blockedWait = scope.launch {
             kotlinx.coroutines.delay(wait)
             player.prepare()
@@ -361,10 +471,10 @@ class PlaybackService : MediaSessionService() {
                 libraryJob?.cancel()
                 continueTries = 0
                 continueRefused = false
-                Log.i("Audial", "Continuar tocando: $added no jeito do YouTube depois de ${seed.title}")
+                Log.write("Continuar tocando: $added no jeito do YouTube depois de ${seed.title}")
             } catch (e: br.com.audial.data.MusicException) {
                 ensureActive()
-                Log.w("Audial", "Continuar tocando: $added antes de falhar (${e.message})")
+                Log.write("Continuar tocando: $added antes de falhar (${e.message})")
                 continueLater(e.refused)
             }
         }
@@ -394,7 +504,7 @@ class PlaybackService : MediaSessionService() {
                 val queue = (0 until player.mediaItemCount).map { MediaItems.toTrack(player.getMediaItemAt(it)) }
                 val next = br.com.audial.data.Autoplay.fromLibrary(MediaItems.toTrack(styleItem()), autoplay, queue, Library.liked.value, Library.history.value)
                     ?: return@launch
-                Log.i("Audial", "Continuar tocando: das suas músicas, ${next.title}")
+                Log.write("Continuar tocando: das suas músicas, ${next.title}")
                 fromLibrary += next.id
                 player.addMediaItem(MediaItems.fromTrack(next, suggested = true))
                 if (ended) playIfWaiting() else prefetchNext(player.mediaItemCount - 1)
@@ -421,9 +531,9 @@ class PlaybackService : MediaSessionService() {
         val waits = if (refused) longArrayOf(60_000, 180_000, 300_000) else longArrayOf(20_000, 60_000, 180_000)
         val wait = waits.getOrNull(continueTries)
         continueNotBefore = SystemClock.elapsedRealtime() + (wait ?: 600_000)
-        if (wait == null) { continueTries = 0; Log.w("Audial", "Continuar tocando: segue sem resposta, volto a tentar em 10 min"); return }
+        if (wait == null) { continueTries = 0; Log.write("Continuar tocando: segue sem resposta, volto a tentar em 10 min"); return }
         continueTries++
-        Log.i("Audial", "Continuar tocando: nova tentativa em ${wait / 1000} s")
+        Log.write("Continuar tocando: nova tentativa em ${wait / 1000} s")
         continueRetry = scope.launch {
             delay(wait)
             continueRetry = null // senão continuePlaying cancelaria este próprio trabalho
@@ -476,8 +586,8 @@ class PlaybackService : MediaSessionService() {
         if (RoadMode.has(player.getMediaItemAt(cur).mediaId)) return
         if (!force && player.isPlaying && player.bufferedPosition > player.currentPosition + 5_000) return
         val next = (cur + 1 until player.mediaItemCount).firstOrNull { RoadMode.has(player.getMediaItemAt(it).mediaId) }
-        if (next == null) { Log.i("Audial", "Sem sinal e nada adiantado depois desta"); return }
-        Log.i("Audial", "Sem sinal: pulei para a próxima adiantada (${next - cur} à frente)")
+        if (next == null) { Log.write("Sem sinal e nada adiantado depois desta"); return }
+        Log.write("Sem sinal: pulei para a próxima adiantada (${next - cur} à frente)")
         val play = player.playWhenReady
         player.seekTo(next, 0)
         player.prepare()

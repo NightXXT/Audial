@@ -1,6 +1,6 @@
 package br.com.audial.playback
 
-import android.util.Log
+import br.com.audial.Log
 import br.com.audial.net.Http
 import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.ServiceList
@@ -19,7 +19,6 @@ import java.util.concurrent.ConcurrentHashMap
  * horas). O melhor é Opus (WebM, ~160 kbps); AAC (M4A) fica de reserva. Com economia de dados, o Opus mais leve.
  */
 object StreamResolver {
-    private const val TAG = "Audial"
     private const val KEEP_FOR_MS = 90 * 60 * 1000L
 
     private class Entry(val url: String, val format: String, val at: Long)
@@ -72,7 +71,7 @@ object StreamResolver {
             else -> {
                 probedAt = now
                 val ok = runCatching { StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$probe") }.isSuccess
-                Log.i(TAG, "Prova com $probe: ${if (ok) "o YouTube responde, a recusa é só de $videoId" else "recusa geral"}")
+                Log.write("Prova com $probe: ${if (ok) "o YouTube responde, a recusa é só de $videoId" else "recusa geral"}")
                 !ok
             }
         }
@@ -83,6 +82,19 @@ object StreamResolver {
         refusedAt[videoId] = now
         return Unplayable(videoId, e)
     }
+
+    /** Links seguidos que o YouTube soltou pela metade (ver [YouTubeDataSource]), sem nenhum inteiro no meio. */
+    private val halfInARow = java.util.concurrent.atomic.AtomicInteger()
+    @Volatile
+    private var halfAt = 0L
+    private const val HALF_LIMIT = 8
+    private const val HALF_PAUSE_MS = 10 * 60 * 1000L
+
+    fun linkRefused() { halfAt = System.currentTimeMillis(); halfInARow.incrementAndGet() }
+    fun linkWhole() = halfInARow.set(0)
+
+    /** Só vem o começo de qualquer música: pedir mais links não adianta (vale por [HALF_PAUSE_MS]). */
+    val onlyBeginnings: Boolean get() = halfInARow.get() >= HALF_LIMIT && System.currentTimeMillis() - halfAt < HALF_PAUSE_MS
 
     /** Fora do ar por um tempo, a identidade de visitante vence e o primeiro link volta 403: renova antes. */
     private const val STALE_AFTER_MS = 20 * 60 * 1000L
@@ -112,7 +124,7 @@ object StreamResolver {
         if (now < botUntil) throw Blocked(IOException("o YouTube pediu confirmação há pouco"))
         refusedAt[videoId]?.let { if (now - it < REFUSED_FOR_MS) throw Unplayable(videoId, IOException("recusado há pouco")) }
         if (lastResolveAt != 0L && now - lastResolveAt > STALE_AFTER_MS) {
-            Log.i(TAG, "Muito tempo parado: conexão e identidade novas com o YouTube")
+            Log.write("Muito tempo parado: conexão e identidade novas com o YouTube")
             Http.renewYouTube(Http.youtube)
             runCatching { YoutubeParsingHelper.resetClientVersion() }
         }
@@ -128,7 +140,7 @@ object StreamResolver {
             ?: throw IOException("Áudio indisponível")
         val codec = if (pick.format == MediaFormat.M4A) "AAC" else "Opus"
         val format = "$codec · ${bitrate(pick) / 1000} kbps"
-        Log.i(TAG, "Stream de $videoId: $format (opus ${opus.size}, aac ${aac.size}${if (light) ", economia" else ""})")
+        Log.write("Stream de $videoId: $format (opus ${opus.size}, aac ${aac.size}${if (light) ", economia" else ""})")
         cache[k] = Entry(pick.content, format, System.currentTimeMillis())
         lastGoodId = videoId
         blockedUntil = 0L
@@ -150,7 +162,7 @@ object StreamResolver {
                 return StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$videoId")
             } catch (e: Exception) {
                 if (e is SignInConfirmNotBotException) {
-                    Log.w(TAG, "O YouTube pediu para confirmar que não é um robô: sem insistir")
+                    Log.write("O YouTube pediu para confirmar que não é um robô: sem insistir")
                     botUntil = System.currentTimeMillis() + BOT_PAUSE_MS
                     blockedUntil = botUntil
                     throw Blocked(e)
@@ -159,7 +171,7 @@ object StreamResolver {
                 if (e is ContentNotAvailableException && attempt >= 2) throw refused(videoId, e)
                 val retryable = e is ContentNotAvailableException || e is IOException || e is ParsingException
                 if (attempt >= 3 || !retryable) throw e
-                Log.w(TAG, "Stream de $videoId, tentativa $attempt: ${e.javaClass.simpleName}: ${e.message} (conexão nova com o YouTube)")
+                Log.write("Stream de $videoId, tentativa $attempt: ${e.javaClass.simpleName}: ${e.message} (conexão nova com o YouTube)")
                 Http.renewYouTube(client)
                 runCatching { YoutubeParsingHelper.resetClientVersion() }
                 Thread.sleep(attempt * 400L)

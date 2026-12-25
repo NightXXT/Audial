@@ -139,7 +139,7 @@ fun SettingsScreen() {
             }
             RoadModeSetting(changes)
             SettingRow(Icons.Rounded.LibraryMusic, "Seus dados", "Curtidas, playlists e histórico ficam só neste aparelho.")
-            SettingRow(Icons.AutoMirrored.Rounded.ReceiptLong, "Log do app", "Para mandar print quando algo falha.", { Nav.push(Screen.Log) })
+            SettingRow(Icons.AutoMirrored.Rounded.ReceiptLong, "Log do app", "Para enviar quando algo falha.", { Nav.push(Screen.Log) })
             TextButton(onClick = { Library.clearHistory(); Nav.message = "Histórico apagado" }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                 Text("Apagar histórico de músicas tocadas")
             }
@@ -155,7 +155,16 @@ fun SettingsScreen() {
 fun LogScreen() {
     var text by remember { mutableStateOf(Log.read()) }
     Column(Modifier.fillMaxSize()) {
-        BackBar("Log do app") { TextButton(onClick = { text = Log.read() }) { Text("Atualizar") } }
+        val context = androidx.compose.ui.platform.LocalContext.current
+        BackBar("Log do app") {
+            TextButton(onClick = { text = Log.read() }) { Text("Atualizar") }
+            // as últimas linhas: um texto grande demais o Android não deixa passar para o outro app
+            TextButton(onClick = {
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(android.content.Intent.EXTRA_TEXT, Log.read().takeLast(60_000))
+                context.startActivity(android.content.Intent.createChooser(send, "Enviar o log"))
+            }) { Text("Enviar") }
+        }
         SelectionContainer(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp + LocalBottomBar.current)) {
             Text(text.lines().reversed().joinToString("\n"), fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

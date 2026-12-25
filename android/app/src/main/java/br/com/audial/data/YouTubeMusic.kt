@@ -2,13 +2,9 @@ package br.com.audial.data
 
 import br.com.audial.net.Http
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -52,7 +48,6 @@ object YouTubeMusic {
     }
 
     private val playerArtwork = ConcurrentHashMap<String, Optional<String>>()
-    private val songArtwork = ConcurrentHashMap<String, Optional<String>>()
     private val lyricsCache = ConcurrentHashMap<String, Optional<Lyrics>>()
     private val radioCache = ConcurrentHashMap<String, Pair<Long, List<Track>>>()
 
@@ -69,7 +64,10 @@ object YouTubeMusic {
         return try {
             ask().also { SearchPause.answered() }
         } catch (e: MusicException) {
-            if (e.refused) SearchPause.refused()
+            if (e.refused) {
+                SearchPause.refused()
+                SearchTurns.refused()
+            }
             throw e
         }
     }
@@ -151,8 +149,7 @@ object YouTubeMusic {
         val header = (root.find("musicResponsiveHeaderRenderer") + root.find("musicDetailHeaderRenderer")).firstOrNull()
         val title = header["title"].text
         val isAlbum = browseId.startsWith("MP")
-        var tracks = parseTracks(root, isAlbum)
-        if (!isAlbum) tracks = withSongArtwork(tracks)
+        val tracks = withKnownArtwork(parseTracks(root, isAlbum))
         if (title.isBlank() && tracks.isEmpty()) return null
         val subtitle = listOf(header["subtitle"].text, header["straplineTextOne"].text, header["secondSubtitle"].text)
             .filter { it.isNotBlank() }.joinToString(" • ").ifBlank { null }
@@ -257,19 +254,20 @@ object YouTubeMusic {
         return art
     }
 
-    /** A capa quadrada do álbum para a música (o clipe só tem quadros do vídeo). Null quando não há nada melhor. */
-    suspend fun songArtwork(track: Track): String? {
-        if (isSquareArtwork(track.artworkUrl)) {
-            val large = largeArtwork(track.artworkUrl!!)
-            return if (large == track.artworkUrl) null else large
-        }
-        songArtwork[track.id]?.let { return it.value }
-        val art = playerArtworkOf(track.id) ?: findSong(track)?.artworkUrl?.let(::largeArtwork)
-        songArtwork.remember(track.id, Optional(art))
-        return art
+    /**
+     * O que há para saber da música que vai tocar: a capa do álbum dela, ou a música de que ela é o clipe. Procura uma vez
+     * e guarda. Null quando não dá para perguntar agora ([SearchTurns]).
+     */
+    private suspend fun lookUp(track: Track): KnownSongs.Entry? {
+        KnownSongs[track.id]?.let { return it }
+        // a música traz a capa do álbum no "player"; o clipe só tem quadros do vídeo
+        playerArtworkOf(track.id)?.let { return KnownSongs.keep(track.id, it, null) }
+        return if (SearchTurns.take(playing = true)) keep(track, findSong(track)) else null
     }
 
-    /** Para um clipe, a versão de áudio oficial da mesma música (null para uma música, ou quando nenhuma bate). */
+    private fun keep(video: Track, song: Track?) =
+        KnownSongs.keep(video.id, song?.artworkUrl?.let(::largeArtwork), song?.takeIf { it.id != video.id })
+
     /**
      * Outro lançamento da mesma música: mesmo título, mesmo artista, quase a mesma duração. As gravadoras publicam um
      * por grupo de países, e a busca responde com o do país da pessoa: ele toca onde o outro não é liberado.
@@ -295,10 +293,8 @@ object YouTubeMusic {
     private fun artistNames(artist: String): Set<String> =
         (artist.split(Regex(",| & | e | x | feat\\.? | ft\\.? ", RegexOption.IGNORE_CASE)) + artist).map(::normalize).filter { it.isNotEmpty() }.toSet()
 
-    suspend fun songVersion(track: Track): Track? {
-        if (playerArtworkOf(track.id) != null) return null
-        return findSong(track)?.takeIf { it.id != track.id }
-    }
+    /** Para um clipe, a versão de áudio oficial da mesma música (null para uma música, ou quando nenhuma bate). */
+    suspend fun songVersion(track: Track): Track? = lookUp(track)?.song
 
     private val otherTake = Regex("remix|live|ao vivo|acoustic|ac[uú]stic|cover|karaok|instrumental|sped|slowed|reverb|8d", RegexOption.IGNORE_CASE)
 
@@ -325,23 +321,29 @@ object YouTubeMusic {
         return matches.firstOrNull { normalize(it.title.replace(Regex("\\s*[(\\[].*$"), "")) == want } ?: matches.firstOrNull()
     }
 
-    /** Troca quadros de vídeo pela capa do álbum onde der (até 8 s no total; as que falham ficam como estão). */
-    suspend fun withSongArtwork(tracks: List<Track>): List<Track> = coroutineScope {
-        val gate = Semaphore(8)
-        val deadline = System.currentTimeMillis() + 8_000
-        tracks.mapIndexed { index, track ->
-            async {
-                if (isSquareArtwork(track.artworkUrl)) return@async track
-                withTimeoutOrNull((deadline - System.currentTimeMillis()).coerceAtLeast(1)) {
-                    runCatching {
-                        gate.withPermit {
-                            val art = if (index < 30) songArtwork(track) else playerArtworkOf(track.id)
-                            if (art == null) track else track.copy(artworkUrl = art)
-                        }
-                    }.getOrNull()
-                } ?: track
+    /** Quadros de vídeo dão lugar às capas já achadas. Não pede nada: uma capa nova custa uma busca, e uma parada tem cem
+     *  clipes ([findCovers]). */
+    private fun withKnownArtwork(tracks: List<Track>): List<Track> = tracks.map { track ->
+        if (isSquareArtwork(track.artworkUrl)) track else KnownSongs[track.id]?.cover?.let { track.copy(artworkUrl = it) } ?: track
+    }
+
+    /**
+     * As capas que faltam nos primeiros clipes de uma lista (id e capa), uma a uma conforme são achadas. Vêm devagar e só
+     * algumas por hora ([SearchTurns]); ficam guardadas, e as próximas vêm quando a lista abrir de novo.
+     */
+    fun findCovers(tracks: List<Track>, want: Int): Flow<Pair<String, String>> = flow {
+        var left = want
+        for (track in tracks) {
+            if (left <= 0) return@flow
+            if (isSquareArtwork(track.artworkUrl)) continue
+            val known = KnownSongs[track.id] ?: run {
+                if (!SearchTurns.take(playing = false)) return@flow
+                keep(track, try { findSong(track) } catch (_: MusicException) { return@flow })
             }
-        }.awaitAll()
+            val cover = known.cover ?: continue
+            left--
+            emit(track.id to cover)
+        }
     }
 
     fun isSquareArtwork(url: String?): Boolean =
@@ -413,9 +415,7 @@ object YouTubeMusic {
     /** Mais músicas de uma playlist longa (a partir do token da página anterior). */
     suspend fun playlistMore(continuation: String, isAlbum: Boolean): Page<Track> {
         val root = send("browse", continuation) {}
-        var tracks = parseTracks(root, isAlbum)
-        if (!isAlbum) tracks = withSongArtwork(tracks)
-        return Page(tracks, continuationOf(root))
+        return Page(withKnownArtwork(parseTracks(root, isAlbum)), continuationOf(root))
     }
 
     // ---- leitura das respostas ----

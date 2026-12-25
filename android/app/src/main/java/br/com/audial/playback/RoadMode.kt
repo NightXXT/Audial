@@ -79,6 +79,9 @@ object RoadMode {
     val online: StateFlow<Boolean> = _online
     @Volatile private var unmetered = false
 
+    /** Para o log: a rede de agora. */
+    fun networkNow(): String = if (!_online.value) "sem internet" else if (unmetered) "Wi-Fi" else "dados móveis"
+
     private val _status = MutableStateFlow<String?>(null)
     /** "Sem sinal · mais 32 min de música", só sem rede e com o modo ligado. */
     val status: StateFlow<String?> = _status

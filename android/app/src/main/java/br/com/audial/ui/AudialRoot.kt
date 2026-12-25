@@ -140,6 +140,8 @@ fun AudialRoot() {
         AnimatedVisibility(Nav.nowPlaying && player.track != null, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
             NowPlayingScreen()
         }
+        // na tela cheia as barras ficam escondidas: o aviso de erro aparece por cima dela
+        if (Nav.nowPlaying) Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) { MessageBar(player) }
         LaunchedEffect(player.track == null) { if (player.track == null) Nav.nowPlaying = false }
         AnimatedVisibility(Nav.welcome, enter = fadeIn(), exit = fadeOut()) { WelcomeScreen() }
         Sheets()
@@ -355,7 +357,8 @@ private fun UpdateBar() {
 /** Erro de reprodução ou aviso curto, acima do mini player (tocar fecha). */
 @Composable
 private fun MessageBar(p: PlayerUi) {
-    val text = Nav.message ?: p.error
+    val problem by br.com.audial.playback.PlaybackProblem.now.collectAsState()
+    val text = Nav.message ?: problem ?: p.error
     LaunchedEffect(Nav.message) { if (Nav.message != null) { delay(4000); Nav.message = null } }
     AnimatedVisibility(text != null, enter = slideInVertically { it } + fadeIn(), exit = fadeOut()) {
         Surface(

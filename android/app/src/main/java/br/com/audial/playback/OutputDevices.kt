@@ -9,6 +9,7 @@ import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import br.com.audial.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -40,6 +41,7 @@ object OutputDevices {
         val before = _current.value
         val now = mediaDevice()?.let(::describe) ?: Output("Este celular", Kind.Phone)
         _current.value = now
+        if (now != before) Log.write("Som: saindo em ${describeNow()}")
         // conectou um fone, uma caixa ou o carro: o vidro pisca verde
         if (now != before && now.kind != Kind.Phone) ConnectionFlash.ok()
     }
@@ -74,6 +76,29 @@ object OutputDevices {
                 Output(product.takeIf { it.isNotBlank() && it != model } ?: "Fone USB", Kind.Usb)
             AudioDeviceInfo.TYPE_HDMI, AudioDeviceInfo.TYPE_HDMI_ARC, AudioDeviceInfo.TYPE_HDMI_EARC -> Output(product.ifBlank { "TV (HDMI)" }, Kind.Hdmi)
             else -> Output(product.ifBlank { "Saída de áudio" }, Kind.Other)
+        }
+    }
+
+    /** Para o log: "JBL Go 3 (Bluetooth), volume 7/15". Volume 0 na caixa é o silêncio mais comum. */
+    fun describeNow(): String = runCatching {
+        val type = when (val t = mediaDevice()?.type) {
+            null -> "sem saída"
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "Bluetooth"
+            AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER, AudioDeviceInfo.TYPE_BLE_BROADCAST -> "Bluetooth LE"
+            AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "Bluetooth só de chamada"
+            AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "alto-falante"
+            else -> "tipo $t"
+        }
+        "${current.value.name} ($type), volume ${audio.getStreamVolume(AudioManager.STREAM_MUSIC)}/${audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)}"
+    }.getOrDefault(current.value.name)
+
+    /** A saída não aceitou o som: o que dizer à pessoa (a música continua sozinha quando a saída volta). */
+    fun problemText(): String {
+        val out = current.value
+        return when (out.kind) {
+            Kind.Phone -> "O celular não abriu a saída de som. Feche os outros apps de som e toque em play."
+            Kind.Bluetooth, Kind.Car -> "${out.name} não respondeu. Desligue e ligue o Bluetooth do celular: a música continua daqui."
+            else -> "${out.name} não respondeu. Desconecte e conecte de novo: a música continua daqui."
         }
     }
 
