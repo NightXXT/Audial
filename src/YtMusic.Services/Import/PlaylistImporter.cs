@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using YtMusic.Core.Abstractions;
 using YtMusic.Core.Models;
 
 namespace YtMusic.Services.Import;
@@ -210,16 +211,24 @@ public static class TrackMatcher
 }
 
 /// <summary>
-/// Looks every song of an imported playlist up in the catalog, at most 4 searches at a time with a short pause
-/// after each so the service does not throttle us. The search function is the app's usual catalog search.
+/// Looks every song of an imported playlist up in the catalog, one search at a time with a pause after each: a burst
+/// of them makes YouTube refuse every search from this network for hours. Once it refuses, nothing else is asked.
+/// The search function is the app's usual catalog search.
 /// </summary>
 public sealed class PlaylistImporter
 {
 	private readonly Func<string, CancellationToken, Task<IReadOnlyList<Track>>> _search;
 
+	/// <summary>Between two searches.</summary>
+	public TimeSpan SearchGap { get; init; } = TimeSpan.FromSeconds(2.5);
+
+	/// <summary>Songs looked up by their id (not a search) at a time, and the pause after each.</summary>
 	public int Parallel { get; init; } = 4;
 
 	public TimeSpan Pause { get; init; } = TimeSpan.FromMilliseconds(250);
+
+	/// <summary>YouTube stopped answering: the songs after that came back empty without being looked for.</summary>
+	public bool Refused { get; private set; }
 
 	private readonly Func<string, CancellationToken, Task<Track?>>? _lookup;
 
@@ -236,26 +245,36 @@ public sealed class PlaylistImporter
 		TrackMatch[] results = new TrackMatch[tracks.Count];
 		int done = 0, found = 0, maybe = 0, missing = 0;
 		Dictionary<string, Task<IReadOnlyList<Track>>> cache = new Dictionary<string, Task<IReadOnlyList<Track>>>(StringComparer.OrdinalIgnoreCase);
-		using SemaphoreSlim gate = new SemaphoreSlim(Math.Max(1, Parallel));
+		using SemaphoreSlim lookups = new SemaphoreSlim(Math.Max(1, Parallel));
+		using SemaphoreSlim searches = new SemaphoreSlim(1);
 		Task<IReadOnlyList<Track>> Search(string query)
 		{
-			return Gated(() => _search(query, ct));
+			return Gated(searches, SearchGap, () => _search(query, ct));
 		}
 		async Task<IReadOnlyList<Track>> Lookup(string videoId)
 		{
 			Track? track = await _lookup!(videoId, ct).ConfigureAwait(false);
 			return track == null ? Array.Empty<Track>() : new[] { track };
 		}
-		async Task<IReadOnlyList<Track>> Gated(Func<Task<IReadOnlyList<Track>>> call)
+		async Task<IReadOnlyList<Track>> Gated(SemaphoreSlim gate, TimeSpan pause, Func<Task<IReadOnlyList<Track>>> call)
 		{
 			await gate.WaitAsync(ct).ConfigureAwait(false);
 			try
 			{
 				for (int attempt = 0; ; attempt++)
 				{
+					if (Refused)
+					{
+						pause = TimeSpan.Zero;
+						return Array.Empty<Track>();
+					}
 					try
 					{
 						return await call().ConfigureAwait(false);
+					}
+					catch (RefusedException)
+					{
+						Refused = true;
 					}
 					catch (Exception) when (!ct.IsCancellationRequested && attempt < 2)
 					{
@@ -271,7 +290,7 @@ public sealed class PlaylistImporter
 			{
 				try
 				{
-					await Task.Delay(Pause, ct).ConfigureAwait(false);
+					await Task.Delay(pause, ct).ConfigureAwait(false);
 				}
 				catch (OperationCanceledException)
 				{
@@ -288,7 +307,7 @@ public sealed class PlaylistImporter
 			{
 				if (!cache.TryGetValue(query, out search!))
 				{
-					search = byId ? Gated(() => Lookup(track.VideoId!)) : Search(query);
+					search = byId ? Gated(lookups, Pause, () => Lookup(track.VideoId!)) : Search(query);
 					cache[query] = search;
 				}
 			}

@@ -209,37 +209,33 @@ public sealed partial class HomePage : Page, IReloadablePage
 		try
 		{
 			ILibraryProvider library = App.GetService<ILibraryProvider>();
-			List<PlaylistSummary> source = await LoadPoolAsync(library, ct);
-			// a different selection every time the home opens: the pool is the first two pages of recommendations,
-			// shuffled, so the same handful of mixes doesn't sit on top forever
+			// a different selection every time the home opens: the albums (and the mixes of an account) are shuffled, so the
+			// same handful doesn't sit on top forever
+			List<PlaylistSummary> albums;
 			// "Paradas" (big) and "Em alta" (small): the world and Brazil charts and the person's styles (HomeGenres), no longer
 			// the region's editorial home
 			bool styles = App.GetService<AppSettings>().FavoriteGenres.Count > 0;
 			TrendingTitle.Text = styles ? L.T("Em alta nos seus estilos") : L.T("Em alta agora");
 			if (library is IMusicLibraryProvider)
 			{
-				(List<PlaylistSummary> charts, List<PlaylistSummary> picks) = await HomeGenres.TrendingAsync(App.GetService<AppSettings>().FavoriteGenres, ct);
+				(List<PlaylistSummary> charts, List<PlaylistSummary> picks, albums) = await HomeGenres.TrendingAsync(App.GetService<AppSettings>().FavoriteGenres, ct);
 				foreach (PlaylistSummary item2 in charts)
 				{
-					Featured.Add(new HomeCard(item2.Id, item2.Title, L.T("Parada"), L.T("Parada"), KnownCovers.TryGetValue(item2.Id, out string? known) ? known : UiHelpers.MixCoverUrl(item2.Id)));
+					Featured.Add(new HomeCard(item2.Id, item2.Title, L.T("Parada"), L.T("Parada"), MosaicCovers.Kept(item2.Id) ?? UiHelpers.MixCoverUrl(item2.Id)));
 				}
 				foreach (PlaylistSummary item2 in picks.Take(12))
 				{
-					Quick.Add(new HomeCard(item2.Id, item2.Title, L.T("Em alta"), styles ? L.T("Do seu estilo") : L.T("Playlist em alta"), KnownCovers.TryGetValue(item2.Id, out string? known) ? known : UiHelpers.MixCoverUrl(item2.Id)));
+					Quick.Add(new HomeCard(item2.Id, item2.Title, L.T("Em alta"), styles ? L.T("Do seu estilo") : L.T("Playlist em alta"), MosaicCovers.Kept(item2.Id) ?? UiHelpers.MixCoverUrl(item2.Id)));
 				}
 			}
 			else
 			{
+				List<PlaylistSummary> source = (await library.GetPlaylistsAsync(null, ct)).Items.ToList();
+				albums = source.Where((PlaylistSummary x) => x.Id.StartsWith("MP")).ToList();
 				foreach (PlaylistSummary item2 in Shuffle(source.Where((PlaylistSummary x) => !x.Id.StartsWith("MP"))).Take(12))
 				{
-					AddMix(new HomeCard(item2.Id, item2.Title, L.T("Em alta"), L.T("Playlist em alta"), KnownCovers.TryGetValue(item2.Id, out string? known) ? known : UiHelpers.MixCoverUrl(item2.Id)));
+					AddMix(new HomeCard(item2.Id, item2.Title, L.T("Em alta"), L.T("Playlist em alta"), MosaicCovers.Kept(item2.Id) ?? UiHelpers.MixCoverUrl(item2.Id)));
 				}
-			}
-			List<PlaylistSummary> albums = source.Where((PlaylistSummary x) => x.Id.StartsWith("MP")).ToList();
-			if (albums.Count < 8)
-			{
-				string query = AlbumQueries[Random.Shared.Next(AlbumQueries.Length)];
-				albums.AddRange((await library.SearchAsync(query, SearchKind.Albums, ct)).Playlists.Where((PlaylistSummary a) => albums.All((PlaylistSummary b) => b.Id != a.Id)));
 			}
 			PlaylistSummary[] array2 = Shuffle(albums).Take(8).ToArray();
 			foreach (PlaylistSummary playlistSummary in array2)
@@ -272,42 +268,6 @@ public sealed partial class HomePage : Page, IReloadablePage
 		}
 	}
 
-	/// <summary>When the recommendations have few albums, one of these searches (picked at random) fills the shelf.</summary>
-	private static readonly string[] AlbumQueries = new string[8]
-	{
-		L.T("álbuns populares"), L.T("lançamentos da semana"), L.T("álbuns brasileiros em alta"), L.T("pop internacional álbum"),
-		L.T("rap nacional álbum"), L.T("rock álbum clássico"), L.T("eletrônica álbum"), L.T("sertanejo álbum")
-	};
-
-	/// <summary>The first page of recommendations and, when there is one, the second: a bigger pool to pick from.</summary>
-	private static async Task<List<PlaylistSummary>> LoadPoolAsync(ILibraryProvider library, CancellationToken ct)
-	{
-		if (!(library is IMusicLibraryProvider music))
-		{
-			return (await library.GetPlaylistsAsync(null, ct)).Items.ToList();
-		}
-		Page<PlaylistSummary> first = await music.GetHomeAsync(null, ct);
-		List<PlaylistSummary> pool = first.Items.ToList();
-		if (!string.IsNullOrEmpty(first.NextPageToken))
-		{
-			try
-			{
-				foreach (PlaylistSummary item in (await music.GetHomeAsync(first.NextPageToken, ct)).Items)
-				{
-					if (pool.All((PlaylistSummary p) => p.Id != item.Id))
-					{
-						pool.Add(item);
-					}
-				}
-			}
-			catch (Exception ex) when (!(ex is OperationCanceledException) && !(ex is OutOfMemoryException))
-			{
-				// the second page is a bonus: the first one is enough
-			}
-		}
-		return pool;
-	}
-
 	private static List<T> Shuffle<T>(IEnumerable<T> items)
 	{
 		List<T> list = items.ToList();
@@ -318,9 +278,6 @@ public sealed partial class HomePage : Page, IReloadablePage
 		}
 		return list;
 	}
-
-	// the mosaic of each catalogue mix seen in this run of the app, so coming back to the Home shows it at once
-	private static readonly Dictionary<string, string> KnownCovers = new Dictionary<string, string>();
 
 	// the songs of at most two mixes are fetched at a time
 	private static readonly SemaphoreSlim MixGate = new SemaphoreSlim(2, 2);
@@ -347,6 +304,7 @@ public sealed partial class HomePage : Page, IReloadablePage
 		try
 		{
 			IReadOnlyList<Track> tracks;
+			ILibraryProvider library = App.GetService<ILibraryProvider>();
 			bool generated = card.Id.StartsWith("audial:", StringComparison.Ordinal);
 			if (generated)
 			{
@@ -357,21 +315,34 @@ public sealed partial class HomePage : Page, IReloadablePage
 				await MixGate.WaitAsync(ct);
 				try
 				{
-					tracks = (await App.GetService<ILibraryProvider>().GetPlaylistTracksAsync(card.Id, null, ct)).Items;
+					tracks = (await library.GetPlaylistTracksAsync(card.Id, null, ct)).Items;
 				}
 				finally
 				{
 					MixGate.Release();
 				}
 			}
-			string? cover = await MosaicCovers.GetAsync(card.Id, MosaicCovers.Pick(tracks));
+			IReadOnlyList<string> covers = MosaicCovers.Pick(tracks);
+			// a chart is all music videos, which have no album cover: only the few the mosaic needs are looked for
+			bool videos = !generated && covers.Count < 4 && tracks.Take(8).Any((Track t) => ArtworkHosts.IsVideoFrame(t.ArtworkUrl));
+			if (videos && library is ICoverFinder finder)
+			{
+				Track[] first = tracks.Take(8).ToArray();
+				await foreach ((string id, string found) in finder.FindCoversAsync(first, 4 - covers.Count, ct))
+				{
+					int at = Array.FindIndex(first, (Track t) => t.Id == id);
+					first[at] = first[at] with { ArtworkUrl = found };
+				}
+				covers = MosaicCovers.Pick(first.Concat(tracks.Skip(8)));
+			}
+			string? cover = await MosaicCovers.GetAsync(card.Id, covers);
 			if (cover == null || ct.IsCancellationRequested)
 			{
 				return;
 			}
-			if (!generated)
+			if (!generated && (!videos || covers.Count == 4))
 			{
-				KnownCovers[card.Id] = cover;
+				MosaicCovers.Keep(card.Id, cover);
 			}
 			foreach (ObservableCollection<HomeCard> list in new[] { Featured, Quick, ForYou })
 			{

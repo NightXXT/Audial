@@ -11,7 +11,7 @@ namespace YtMusic.Services.Library;
 /// Reads the personal library through the official YouTube Data API, which accepts desktop OAuth,
 /// and keeps search and home on the public YouTube Music catalog.
 /// </summary>
-public sealed class HybridLibraryProvider : IMusicLibraryProvider, ILibraryProvider, ISearchSuggestions
+public sealed class HybridLibraryProvider : IMusicLibraryProvider, ILibraryProvider, ISearchSuggestions, ICoverFinder
 {
 	private readonly YouTubeMusicLibraryProvider _music;
 
@@ -76,6 +76,11 @@ public sealed class HybridLibraryProvider : IMusicLibraryProvider, ILibraryProvi
 		{
 			Items = await _music.WithSongArtworkAsync(page.Items, ct)
 		};
+	}
+
+	public IAsyncEnumerable<(string Id, string Cover)> FindCoversAsync(IReadOnlyList<Track> tracks, int want, CancellationToken ct)
+	{
+		return _music.FindCoversAsync(tracks, want, ct);
 	}
 
 	public Task<SearchResults> SearchAsync(string query, SearchKind kind, CancellationToken ct)

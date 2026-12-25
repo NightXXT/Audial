@@ -887,5 +887,7 @@
  "A busca não funcionou": "The search didn't work",
  "Do que você já tem": "From what you already have",
  "Ele está recusando buscas da sua internet. Não é o seu PC. Dá para tentar de novo em {0}.": "It is refusing searches from your internet connection. It's not your PC. You can try again in {0}.",
- "Ele estava recusando buscas da sua internet. Já dá para tentar de novo.": "It was refusing searches from your internet connection. You can try again now."
+ "Ele estava recusando buscas da sua internet. Já dá para tentar de novo.": "It was refusing searches from your internet connection. You can try again now.",
+ "O YouTube parou de aceitar buscas no meio": "YouTube stopped accepting searches midway",
+ "As músicas que faltavam aparecem como não encontradas. Traga a playlist de novo mais tarde para achar o resto.": "The remaining songs show as not found. Bring the playlist again later to find the rest."
 }

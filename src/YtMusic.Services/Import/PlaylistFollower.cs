@@ -230,6 +230,10 @@ public sealed class PlaylistFollower
 			IReadOnlyList<TrackMatch> matches = await _importer.MatchAsync(search.Select(((string Key, ImportedTrack Track) x) => x.Track).ToArray(), progress, ct).ConfigureAwait(false);
 			for (int i = 0; i < search.Count; i++)
 			{
+				if (_importer.Refused && matches[i].Candidates.Count == 0)
+				{
+					continue; // YouTube stopped answering: the next sync looks for it, it isn't missing
+				}
 				// a likely match is taken too: following a playlist can't stop to ask about every song
 				resolved[search[i].Key] = matches[i].Best;
 			}

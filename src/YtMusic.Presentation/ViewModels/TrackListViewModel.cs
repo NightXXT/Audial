@@ -30,6 +30,8 @@ public sealed class TrackListViewModel : LoadableViewModel
 
 	private bool _isLoadingMore;
 
+	private CancellationTokenSource? _covers;
+
 	public ObservableCollection<Track> Tracks { get; } = new ObservableCollection<Track>();
 
 
@@ -109,6 +111,7 @@ public sealed class TrackListViewModel : LoadableViewModel
 	public void Detach()
 	{
 		_local.Changed -= OnLocalChanged;
+		_covers?.Cancel();
 	}
 
 	public Task LoadAsync(TrackListRequest request)
@@ -125,6 +128,7 @@ public sealed class TrackListViewModel : LoadableViewModel
 
 	public override Task ReloadAsync()
 	{
+		_covers?.Cancel();
 		if (IsLocal)
 		{
 			ShowLocal();
@@ -145,8 +149,33 @@ public sealed class TrackListViewModel : LoadableViewModel
 			}
 			_nextPageToken = page.NextPageToken;
 			OnPropertyChanged("HasMore");
+			_covers = CancellationTokenSource.CreateLinkedTokenSource(ct);
+			_ = FindCoversAsync(_covers.Token);
 			return Tracks.Count > 0;
 		}, L.T("Esta lista está vazia (ou não tem faixas disponíveis)."));
+	}
+
+	/// <summary>The album covers of the first music videos come in one by one while the list is open.</summary>
+	private async Task FindCoversAsync(CancellationToken ct)
+	{
+		if (!(_library is ICoverFinder finder))
+		{
+			return;
+		}
+		try
+		{
+			await foreach ((string id, string cover) in finder.FindCoversAsync(Tracks.ToArray(), 12, ct))
+			{
+				int at = Tracks.Select((Track t) => t.Id).ToList().IndexOf(id);
+				if (at >= 0)
+				{
+					Tracks[at] = Tracks[at] with { ArtworkUrl = cover };
+				}
+			}
+		}
+		catch (OperationCanceledException)
+		{
+		}
 	}
 
 	// Audial's own playlists are on this PC: no account, no network, so they skip the loading states.

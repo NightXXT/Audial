@@ -141,7 +141,7 @@ public sealed partial class SpotifyImportPage : Page
 			return;
 		}
 		_results = job.Results;
-		ShowSummary(job.Cancelled);
+		ShowSummary(job.Cancelled, job.Refused);
 	}
 
 	private static T Res<T>(string key)
@@ -431,13 +431,17 @@ public sealed partial class SpotifyImportPage : Page
 		return new ListView { ItemsSource = lines.ToArray(), SelectionMode = ListViewSelectionMode.None, MaxHeight = 280.0, Padding = new Thickness(0.0) };
 	}
 
-	private void ShowSummary(bool cancelled)
+	private void ShowSummary(bool cancelled, bool refused)
 	{
 		Stage = "summary";
 		_body.Children.Clear();
 		if (cancelled)
 		{
 			_body.Children.Add(new InfoBar { IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Informational, Title = L.T("Busca cancelada"), Message = L.T("Só as playlists que terminaram aparecem abaixo.") });
+		}
+		if (refused)
+		{
+			_body.Children.Add(new InfoBar { IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Warning, Title = L.T("O YouTube parou de aceitar buscas no meio"), Message = L.T("As músicas que faltavam aparecem como não encontradas. Traga a playlist de novo mais tarde para achar o resto.") });
 		}
 		Button save = ArtistPage.Pill(ArtistPage.Button(_results.Count == 1 ? L.T("Criar playlist") : L.F("Criar {0} playlists", _results.Count), "Button.Accent"), primary: true);
 		save.HorizontalAlignment = HorizontalAlignment.Left;

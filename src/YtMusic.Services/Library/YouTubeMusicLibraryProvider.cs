@@ -1,11 +1,14 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -16,7 +19,7 @@ using YtMusic.Core.Localization;
 
 namespace YtMusic.Services.Library;
 
-public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibraryProvider, ISearchSuggestions
+public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibraryProvider, ISearchSuggestions, ICoverFinder
 {
 	private static readonly Uri ServiceRoot = new Uri("https://music.youtube.com/youtubei/v1/");
 
@@ -38,11 +41,13 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 
 	private readonly ConcurrentDictionary<string, string?> _playerArtwork = new ConcurrentDictionary<string, string?>();
 
-	private readonly ConcurrentDictionary<string, string?> _songArtwork = new ConcurrentDictionary<string, string?>();
-
 	private readonly ConcurrentDictionary<string, Lyrics?> _lyrics = new ConcurrentDictionary<string, Lyrics?>();
 
-	private readonly ConcurrentDictionary<string, Track?> _songVersion = new ConcurrentDictionary<string, Track?>();
+	/// <summary>The album cover and the audio version already found for each music video, on disk.</summary>
+	private readonly KnownSongs _known;
+
+	/// <summary>The few searches made without the person asking for them.</summary>
+	private readonly SearchTurns _turns;
 
 	/// <summary>Searches answered in the last half hour: a filter picked again or a repeated search asks nothing.</summary>
 	private readonly ConcurrentDictionary<string, (DateTime At, SearchResults Found)> _searches = new ConcurrentDictionary<string, (DateTime, SearchResults)>();
@@ -51,11 +56,13 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 
 	public LibraryCapabilities Capabilities => LibraryCapabilities.Playlists | LibraryCapabilities.LikedTracks | LibraryCapabilities.SearchTracks | LibraryCapabilities.SearchPlaylists | LibraryCapabilities.SearchArtists | LibraryCapabilities.SearchAlbums;
 
-	public YouTubeMusicLibraryProvider(HttpClient http, IAuthProvider auth, bool authenticate = true)
+	public YouTubeMusicLibraryProvider(HttpClient http, IAuthProvider auth, bool authenticate = true, TimeProvider? time = null)
 	{
 		_http = http;
 		_auth = auth;
 		_authenticate = authenticate;
+		_known = new KnownSongs(Path.Combine(AppPaths.DataDirectory, "known-songs.json"));
+		_turns = new SearchTurns(Path.Combine(AppPaths.DataDirectory, "search-turns.json"), time);
 	}
 
 	public Task<Page<PlaylistSummary>> GetPlaylistsAsync(string? pageToken, CancellationToken ct)
@@ -81,13 +88,24 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 	/// </summary>
 	public async Task<IReadOnlyList<PlaylistSummary>> GetChartsAsync(string country, CancellationToken ct)
 	{
+		if (_charts.TryGetValue(country, out var kept) && DateTime.UtcNow - kept.At < TimeSpan.FromHours(1.0))
+		{
+			return kept.Charts;
+		}
 		using JsonDocument jsonDocument = await SendAsync("browse", new Dictionary<string, object>
 		{
 			["browseId"] = "FEmusic_charts",
 			["formData"] = new { selectedValues = new[] { country } }
 		}, null, ct, useGoogleAuthorization: false);
-		return ParseCollections(jsonDocument.RootElement);
+		IReadOnlyList<PlaylistSummary> charts = ParseCollections(jsonDocument.RootElement);
+		if (charts.Count > 0)
+		{
+			_charts[country] = (DateTime.UtcNow, charts);
+		}
+		return charts;
 	}
+
+	private readonly ConcurrentDictionary<string, (DateTime At, IReadOnlyList<PlaylistSummary> Charts)> _charts = new ConcurrentDictionary<string, (DateTime, IReadOnlyList<PlaylistSummary>)>();
 
 	private async Task<Page<PlaylistSummary>> BrowseCollectionsAsync(string browseId, string? pageToken, CancellationToken ct)
 	{
@@ -110,7 +128,7 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 		// a playlist is mostly videos: their frames give way to the album covers (an album's rows already have its cover)
 		if (!album)
 		{
-			tracks = await WithSongArtworkAsync(tracks, ct);
+			tracks = WithKnownArtwork(tracks);
 		}
 		return new Page<Track>(tracks, Continuation(jsonDocument.RootElement));
 	}
@@ -173,15 +191,56 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 		return found;
 	}
 
-	/// <summary>The YouTube Music team's own playlists for a search (ids "RDCLAK…"), not ones made by listeners.</summary>
-	public async Task<IReadOnlyList<PlaylistSummary>> SearchFeaturedPlaylistsAsync(string query, CancellationToken ct)
+	/// <summary>
+	/// The page of a style ("Sertanejo", "Rock"): the YouTube Music team's own playlists (ids "RDCLAK…", not ones made by
+	/// listeners) and its albums, in one request that is not a search. Null when no style goes by any of the names.
+	/// </summary>
+	public async Task<StylePage?> GetStyleAsync(IReadOnlyList<string> names, CancellationToken ct)
 	{
-		using JsonDocument jsonDocument = await SendAsync("search", new Dictionary<string, object>
+		if (_styles == null)
 		{
-			["query"] = query.Trim(),
-			["params"] = "EgeKAQQoADgBagwQDhAKEAMQBRAJEAQ%3D"
+			using JsonDocument index = await SendAsync("browse", new Dictionary<string, object> { ["browseId"] = "FEmusic_moods_and_genres" }, null, ct, useGoogleAuthorization: false);
+			Dictionary<string, string> styles = new Dictionary<string, string>();
+			foreach (JsonElement button in Find(index.RootElement, "musicNavigationButtonRenderer"))
+			{
+				if (FirstString(At(button, "clickCommand"), "params") is string found)
+				{
+					styles.TryAdd(Normalize(Text(At(button, "buttonText"))), found);
+				}
+			}
+			if (styles.Count == 0)
+			{
+				return null;
+			}
+			_styles = styles;
+		}
+		string? code = names.Select((string n) => _styles.GetValueOrDefault(Normalize(n))).FirstOrDefault((string? c) => c != null);
+		if (code == null)
+		{
+			return null;
+		}
+		using JsonDocument page = await SendAsync("browse", new Dictionary<string, object>
+		{
+			["browseId"] = "FEmusic_moods_and_genres_category",
+			["params"] = code
 		}, null, ct, useGoogleAuthorization: false);
-		return ParseCollections(jsonDocument.RootElement).Where((PlaylistSummary p) => p.Id.StartsWith("RDCLAK", StringComparison.Ordinal)).ToArray();
+		IReadOnlyList<PlaylistSummary> all = ParseCollections(page.RootElement);
+		return new StylePage(all.Where((PlaylistSummary p) => p.Id.StartsWith("RDCLAK", StringComparison.Ordinal)).Take(12).ToArray(), Albums(all));
+	}
+
+	private Dictionary<string, string>? _styles;
+
+	/// <summary>The albums that came out lately, from the catalog's own page for them.</summary>
+	public async Task<StylePage?> GetNewAlbumsAsync(CancellationToken ct)
+	{
+		using JsonDocument page = await SendAsync("browse", new Dictionary<string, object> { ["browseId"] = "FEmusic_new_releases_albums" }, null, ct, useGoogleAuthorization: false);
+		IReadOnlyList<PlaylistSummary> albums = Albums(ParseCollections(page.RootElement));
+		return albums.Count == 0 ? null : new StylePage(System.Array.Empty<PlaylistSummary>(), albums);
+	}
+
+	private static IReadOnlyList<PlaylistSummary> Albums(IReadOnlyList<PlaylistSummary> all)
+	{
+		return all.Where((PlaylistSummary p) => p.Id.StartsWith("MP", StringComparison.Ordinal)).Take(40).ToArray();
 	}
 
 	public async Task<SearchResults> SearchAsync(string query, SearchKind kind, CancellationToken ct)
@@ -301,19 +360,31 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 			string large = LargeArtwork(track.ArtworkUrl!);
 			return (large == track.ArtworkUrl) ? null : large;
 		}
-		if (_songArtwork.TryGetValue(track.Id, out string? cached))
+		return (await LookUpAsync(track, ct))?.Cover;
+	}
+
+	/// <summary>
+	/// What there is to know about the song about to play: its own album cover, or the song it is the music video of. Found
+	/// once and kept. Null when it can't be asked for now (see <see cref="SearchTurns"/>).
+	/// </summary>
+	private async Task<KnownSongs.Entry?> LookUpAsync(Track track, CancellationToken ct)
+	{
+		if (_known.TryGet(track.Id, out KnownSongs.Entry known))
 		{
-			return cached;
+			return known;
 		}
-		string? artwork = await GetPlayerArtworkAsync(track.Id, ct);
-		if (artwork == null)
+		// Songs carry the album cover in the player's thumbnails; music videos only have frames.
+		string? cover = await GetPlayerArtworkAsync(track.Id, ct);
+		if (cover != null)
 		{
-			// Music videos only carry video frames, so look for the song version of the same title.
-			Track? song = await FindSongAsync(track, ct);
-			artwork = (song == null) ? null : LargeArtwork(song.ArtworkUrl!);
+			return _known.Keep(track.Id, cover, null);
 		}
-		Remember(_songArtwork, track.Id, artwork);
-		return artwork;
+		return await _turns.TakeAsync(playing: true, ct) ? Keep(track, await FindSongAsync(track, ct)) : null;
+	}
+
+	private KnownSongs.Entry Keep(Track video, Track? song)
+	{
+		return _known.Keep(video.Id, song == null ? null : LargeArtwork(song.ArtworkUrl!), song?.Id == video.Id ? null : song);
 	}
 
 	/// <summary>
@@ -326,22 +397,7 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 		{
 			return null;
 		}
-		if (_songVersion.TryGetValue(track.Id, out Track? cached))
-		{
-			return cached;
-		}
-		Track? song = null;
-		// Songs carry the album cover in the player's thumbnails; videos only have frames.
-		if (await GetPlayerArtworkAsync(track.Id, ct) == null)
-		{
-			song = await FindSongAsync(track, ct);
-			if ((object?)song != null && song.Id == track.Id)
-			{
-				song = null;
-			}
-		}
-		Remember(_songVersion, track.Id, song);
-		return song;
+		return (await LookUpAsync(track, ct))?.Song;
 	}
 
 	/// <summary>
@@ -376,11 +432,6 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 
 	private async Task<Track?> FindSongAsync(Track track, CancellationToken ct)
 	{
-		if (SearchPause.SecondsLeft > 0)
-		{
-			// an extra (the cover or the audio version of a video) never asks while searches are being refused
-			throw Refused();
-		}
 		string title = CleanTitle(track.Title);
 		string channel = Regex.Replace(track.Artist, "(VEVO|Official)$", "", RegexOptions.IgnoreCase).Trim();
 		string artist = channel;
@@ -403,18 +454,62 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 		return matches.FirstOrDefault((Track x) => Normalize(Regex.Replace(x.Title, "\\s*[\\(\\[].*$", "")) == want) ?? matches.FirstOrDefault();
 	}
 
-	/// <summary>How many tracks of a page may also look for the song version of a music video (one search each): the
-	/// first rows, the ones on screen; the rest only get the cover the player itself has.</summary>
-	private const int SearchedCovers = 30;
+	/// <summary>Video frames give way to the album covers already known. Asks nothing: a cover not known yet costs a search,
+	/// and a chart has a hundred music videos (see <see cref="FindCoversAsync"/>).</summary>
+	private IReadOnlyList<Track> WithKnownArtwork(IReadOnlyList<Track> tracks)
+	{
+		return tracks.Select((Track t) => !t.IsLocal && !IsSquareArtwork(t.ArtworkUrl) && _known.TryGet(t.Id, out KnownSongs.Entry known) && known.Cover != null ? t with { ArtworkUrl = known.Cover } : t).ToArray();
+	}
 
-	/// <summary>Swaps video frames for album covers where the song has one; tracks that fail keep their artwork.
-	/// A music video has no cover of its own: for the first rows the cover of its song version is used, as the player does.</summary>
+	/// <summary>
+	/// The album covers missing in a list of music videos, from its first songs, one by one as they are found. They come
+	/// slowly and only some an hour (<see cref="SearchTurns"/>), and are kept: the next ones come when the list opens again.
+	/// </summary>
+	public async IAsyncEnumerable<(string Id, string Cover)> FindCoversAsync(IReadOnlyList<Track> tracks, int want, [EnumeratorCancellation] CancellationToken ct)
+	{
+		foreach (Track track in tracks)
+		{
+			if (want <= 0)
+			{
+				yield break;
+			}
+			if (track.IsDemo || track.IsLocal || IsSquareArtwork(track.ArtworkUrl))
+			{
+				continue;
+			}
+			if (!_known.TryGet(track.Id, out KnownSongs.Entry known))
+			{
+				if (!await _turns.TakeAsync(playing: false, ct))
+				{
+					yield break;
+				}
+				try
+				{
+					known = Keep(track, await FindSongAsync(track, ct));
+				}
+				catch (ProviderException)
+				{
+					yield break;
+				}
+			}
+			if (known.Cover != null)
+			{
+				want--;
+				yield return (track.Id, known.Cover);
+			}
+		}
+	}
+
+	/// <summary>
+	/// Album covers for rows of the YouTube Data API, which has video thumbnails even for songs: the player has the cover
+	/// of a song. Music videos and tracks that fail keep their artwork.
+	/// </summary>
 	public async Task<IReadOnlyList<Track>> WithSongArtworkAsync(IReadOnlyList<Track> tracks, CancellationToken ct)
 	{
 		using CancellationTokenSource budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
 		budget.CancelAfter(TimeSpan.FromSeconds(8.0));
 		using SemaphoreSlim gate = new SemaphoreSlim(8);
-		Task<Track>[] work = tracks.Select(async delegate(Track track, int index)
+		Task<Track>[] work = WithKnownArtwork(tracks).Select(async delegate(Track track)
 		{
 			// a file on this PC never goes to the catalog
 			if (track.IsLocal || IsSquareArtwork(track.ArtworkUrl))
@@ -426,8 +521,13 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 				await gate.WaitAsync(budget.Token);
 				try
 				{
-					string? artwork = index < SearchedCovers ? await GetSongArtworkAsync(track, budget.Token) : await GetPlayerArtworkAsync(track.Id, budget.Token);
-					return (artwork == null) ? track : (track with { ArtworkUrl = artwork });
+					string? artwork = await GetPlayerArtworkAsync(track.Id, budget.Token);
+					if (artwork == null)
+					{
+						return track;
+					}
+					_known.Keep(track.Id, artwork, null);
+					return track with { ArtworkUrl = artwork };
 				}
 				finally
 				{
@@ -500,7 +600,7 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 		IReadOnlyList<Track> tracks = ParseTracks(jsonDocument.RootElement, isAlbum);
 		if (!isAlbum)
 		{
-			tracks = await WithSongArtworkAsync(tracks, ct);
+			tracks = WithKnownArtwork(tracks);
 		}
 		if (string.IsNullOrWhiteSpace(title) && tracks.Count == 0)
 		{
@@ -909,6 +1009,8 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 		request.Headers.TryAddWithoutValidation("Origin", "https://music.youtube.com");
 		request.Headers.TryAddWithoutValidation("X-Goog-Request-Time", DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString());
 		request.Headers.UserAgent.ParseAdd("AudialDesktop/0.4");
+		// the page of a style is 7 MB of text, 280 KB compressed
+		request.Headers.AcceptEncoding.Add(new StringWithQualityHeaderValue("gzip"));
 		if (useGoogleAuthorization && _authenticate)
 		{
 			HttpRequestHeaders headers = request.Headers;
@@ -928,6 +1030,7 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 				if (searching)
 				{
 					SearchPause.Refused();
+					_turns.Refused();
 				}
 				throw Refused();
 			}
@@ -939,7 +1042,7 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 			{
 				throw new ServiceUnavailableException($"O YouTube Music não respondeu à solicitação (HTTP {response.StatusCode}). Tente novamente.");
 			}
-			JsonDocument answer = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+			JsonDocument answer = await ReadAsync(response.Content, ct);
 			if (searching)
 			{
 				SearchPause.Answered();
@@ -954,10 +1057,21 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 		{
 			throw new ServiceUnavailableException("O YouTube Music demorou para responder. Tente novamente.");
 		}
-		catch (JsonException)
+		catch (Exception ex) when (ex is JsonException || ex is InvalidDataException)
 		{
 			throw new ServiceUnavailableException("O formato da resposta do YouTube Music mudou. Esta integração experimental precisa ser atualizada.");
 		}
+	}
+
+	private static async Task<JsonDocument> ReadAsync(HttpContent content, CancellationToken ct)
+	{
+		await using Stream body = await content.ReadAsStreamAsync(ct);
+		if (!content.Headers.ContentEncoding.Contains("gzip"))
+		{
+			return await JsonDocument.ParseAsync(body, default, ct);
+		}
+		await using GZipStream text = new GZipStream(body, CompressionMode.Decompress);
+		return await JsonDocument.ParseAsync(text, default, ct);
 	}
 
 	/// <param name="isAlbum">The page is an album: rows that don't name their album belong to it. On a playlist the
