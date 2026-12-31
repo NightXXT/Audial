@@ -1,0 +1,116 @@
+---
+// Ano-novo: no dia 1º de janeiro, das 00:00 às 23:59 no relógio de quem visita, a página inicial troca a neve por fogos.
+// Quem está com o site aberto na virada vê mudar na hora; quem chega depois vê a abertura uma vez por visita, e os fogos
+// seguem leves atrás da página. Um clique, uma tecla ou rolar a página pula a abertura. Com "reduzir movimento", só o selo do topo muda.
+// Para ver antes da hora: endereço com ?fogos no fim.
+import type { Lang } from "../../i18n";
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+---
+<ano-novo data-feliz={lang === "pt" ? "Feliz" : "Happy"} hidden></ano-novo>
+
+<script>
+  import { Fogos } from "../../scripts/fogos";
+
+  const feliz = document.querySelector<HTMLElement>("ano-novo")!.dataset.feliz!;
+  const parado = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const teste = new URLSearchParams(location.search).has("fogos");
+  let ligado = false;
+
+  const ligar = (naVirada: boolean) => {
+    if (ligado) return;
+    ligado = true;
+    const agora = new Date();
+    const ano = agora.getFullYear() + (teste && agora.getMonth() === 11 ? 1 : 0);
+    const selo = document.querySelector(".hero .badge span:last-child");
+    if (selo) selo.textContent = `${feliz} ${ano}!`;
+    if (parado) return;
+    document.documentElement.classList.add("ano-novo"); // esconde a neve
+
+    const canvas = document.createElement("canvas");
+    canvas.className = "fogos";
+    canvas.setAttribute("aria-hidden", "true");
+    document.body.appendChild(canvas);
+    const leve = matchMedia("(max-width: 760px), (hover: none)").matches;
+    const fogos = new Fogos(canvas.getContext("2d")!, leve);
+    const medir = () => {
+      const dpr = Math.min(devicePixelRatio || 1, leve ? 1.5 : 2), w = innerWidth, h = innerHeight;
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      canvas.getContext("2d")!.setTransform(dpr, 0, 0, dpr, 0, 0);
+      fogos.tamanho(w, h, dpr);
+    };
+    medir();
+    addEventListener("resize", medir);
+
+    let antes = 0;
+    const quadro = (t: number) => {
+      // no dia 2 os fogos acabam sozinhos, mesmo com a página aberta
+      if (!teste && !ehHoje()) { canvas.remove(); document.documentElement.classList.remove("ano-novo"); return; }
+      requestAnimationFrame(quadro);
+      const dt = Math.min(0.05, (t - antes) / 1000);
+      antes = t;
+      if (!fogos.w || !fogos.h) return; // janela sem tamanho (aba escondida num painel): espera aparecer
+      fogos.passo(dt);
+      fogos.desenhar();
+    };
+
+    const fundo = () => { fogos.intervalo = leve ? 2.6 : 1.5; fogos.faixa = [0.12, 0.5]; };
+    const chave = `audial-fogos-${ano}`;
+    let jaViu = false;
+    try { jaViu = !!sessionStorage.getItem(chave); sessionStorage.setItem(chave, "1"); } catch { /* sem armazenamento: mostra */ }
+
+    const comecar = () => {
+      requestAnimationFrame((t) => { antes = t; quadro(t); });
+      if (jaViu && !naVirada && !teste) { fundo(); return; }
+      canvas.classList.add("abertura");
+      const horas: number[] = [];
+      const daqui = (s: number, f: () => void) => horas.push(window.setTimeout(f, s * 1000));
+      let acabou = false;
+      const fim = () => {
+        if (acabou) return;
+        acabou = true;
+        horas.forEach(clearTimeout);
+        ["pointerdown", "keydown", "wheel", "touchmove"].forEach((e) => removeEventListener(e, fim));
+        canvas.classList.add("saindo");
+        setTimeout(() => canvas.classList.remove("abertura", "saindo"), 900);
+        fundo();
+      };
+      ["pointerdown", "keydown", "wheel", "touchmove"].forEach((e) => addEventListener(e, fim, { passive: true }));
+      fogos.soltar(0.24, 0.3, "crisantemo", 1);
+      daqui(0.25, () => fogos.soltar(0.76, 0.26, "dupla", 1));
+      daqui(0.9, () => fogos.escrever([feliz, String(ano)], 0.42));
+      for (const [s, x, y, tipo] of [[2.4, 0.12, 0.3, "bola"], [2.9, 0.88, 0.28, "anel"], [3.5, 0.2, 0.62, "dupla"], [3.9, 0.82, 0.6, "crisantemo"]] as const) daqui(s, () => fogos.soltar(x, y, tipo, 0.7));
+      daqui(5.2, () => { fogos.soltar(0.3, 0.24, "salgueiro", 1.2); fogos.soltar(0.7, 0.2, "salgueiro", 1.2); });
+      daqui(5.7, () => fogos.soltar(0.5, 0.3, "crisantemo", 1.4));
+      daqui(8.4, fim);
+    };
+    // espera a tela de carregamento sair e a fonte chegar (a frase é desenhada com ela)
+    const pronto = () => {
+      if (!innerWidth || !innerHeight) { setTimeout(pronto, 500); return; }
+      if (document.documentElement.classList.contains("boot")) { setTimeout(pronto, 150); return; }
+      document.fonts.load("800 100px Inter", "2027").catch(() => {}).then(comecar);
+    };
+    pronto();
+  };
+
+  const ehHoje = () => { const d = new Date(); return d.getMonth() === 0 && d.getDate() === 1; };
+  if (teste || ehHoje()) ligar(false);
+  else {
+    // espera a virada com a página aberta; o relógio é lido de novo a cada volta (o PC pode ter dormido no meio)
+    const vigiar = () => {
+      if (ehHoje()) { ligar(true); return; }
+      const d = new Date(), falta = new Date(d.getFullYear() + 1, 0, 1).getTime() - d.getTime();
+      if (falta < 36 * 3600e3) setTimeout(vigiar, Math.min(falta + 20, 60e3));
+    };
+    vigiar();
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && ehHoje()) ligar(true); });
+  }
+</script>
+
+<style is:global>
+  .fogos { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; opacity: .75; }
+  .fogos.abertura { z-index: 900; opacity: 1; background: rgba(8, 9, 13, .965); animation: fogos-entra .5s ease-out; transition: background-color .9s ease, opacity .9s ease; }
+  .fogos.saindo { background-color: transparent; opacity: .75; }
+  html.ano-novo .xmas-snow { display: none; }
+  @keyframes fogos-entra { from { background-color: transparent; } }
+</style>
