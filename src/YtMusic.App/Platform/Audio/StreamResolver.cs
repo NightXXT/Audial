@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Concurrent;
 using System.Linq;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using YoutubeExplode;
+using YoutubeExplode.Exceptions;
 using YoutubeExplode.Videos.Streams;
 
 namespace YtMusic.App.Platform.Audio;
@@ -19,10 +21,11 @@ internal sealed class StreamResolver
 	private static readonly TimeSpan KeepFor = TimeSpan.FromMinutes(90);
 
 	/// <summary>
-	/// Replaced by a client on fresh connections when YouTube refuses every track (see <see cref="ManifestAsync"/>).
-	/// Starts on YoutubeExplode's shared HttpClient, like before.
+	/// Replaced by a client on fresh connections when YouTube stops giving addresses (see <see cref="ManifestAsync"/>).
 	/// </summary>
-	private volatile YoutubeClient _youtube = new YoutubeClient();
+	private volatile YoutubeClient _youtube;
+
+	private readonly HttpMessageHandler? _fake;
 
 	private readonly ConcurrentDictionary<string, (Task<string> Url, DateTime At)> _cache = new ConcurrentDictionary<string, (Task<string>, DateTime)>();
 
@@ -31,15 +34,66 @@ internal sealed class StreamResolver
 
 	private readonly Func<bool> _dataSaver;
 
-	public StreamResolver(Func<bool>? dataSaver = null)
+	/// <param name="fake">Answers in YouTube's place (tests).</param>
+	public StreamResolver(Func<bool>? dataSaver = null, HttpMessageHandler? fake = null)
 	{
 		_dataSaver = dataSaver ?? (() => false);
+		_fake = fake;
+		_youtube = NewClient();
 	}
+
+	private YoutubeClient NewClient()
+	{
+		return new YoutubeClient(new HttpClient(new SongOnlyHandler(_fake ?? new SocketsHttpHandler(), _dataSaver), disposeHandler: _fake == null));
+	}
+
+	/// <summary>
+	/// YouTube asked to "confirm you're not a bot", or said these are too many requests. That is about the network, not
+	/// the song: for 1, 2, then 5 minutes no song is asked for, since insisting only makes it last. A song found resets it.
+	/// </summary>
+	private static readonly int[] RefusalWaits = { 60, 120, 300 };
+
+	private readonly object _gate = new object();
+
+	private long _refusedUntil;
+
+	private int _refusals;
+
+	/// <summary>How long the songs still rest after a refusal (zero: not resting).</summary>
+	public TimeSpan Resting
+	{
+		get
+		{
+			lock (_gate)
+			{
+				return TimeSpan.FromMilliseconds(Math.Max(0, _refusedUntil - Environment.TickCount64));
+			}
+		}
+	}
+
+	private void Refused()
+	{
+		lock (_gate)
+		{
+			long now = Environment.TickCount64;
+			if (_refusedUntil <= now) // the ones already on their way count once
+			{
+				_refusedUntil = now + RefusalWaits[Math.Min(_refusals, RefusalWaits.Length - 1)] * 1000L;
+				_refusals++;
+			}
+		}
+	}
+
+	/// <summary>Songs that just failed: getting the next one ready doesn't ask for them again; playing one does.</summary>
+	private readonly ConcurrentDictionary<string, DateTime> _failed = new ConcurrentDictionary<string, DateTime>();
+
+	private static readonly TimeSpan FailedFor = TimeSpan.FromMinutes(10);
 
 	/// <summary>The file of a "Músicas do PC" track (set by the app); those play straight from the disk.</summary>
 	public static Func<string, string?>? LocalPath { get; set; }
 
-	public Task<string> GetAudioUrlAsync(string videoId, CancellationToken ct)
+	/// <param name="ahead">Not for playing now (the next song, the Automix analysis): gives up where playing would try.</param>
+	public Task<string> GetAudioUrlAsync(string videoId, CancellationToken ct, bool ahead = false)
 	{
 		if (YtMusic.Core.Models.LocalTrackId.IsLocal(videoId))
 		{
@@ -52,10 +106,26 @@ internal sealed class StreamResolver
 		}
 		DateTime now = DateTime.UtcNow;
 		// the data saver choice is part of the key: switching it takes effect on the next track, not 90 min later
-		var entry = _cache.AddOrUpdate(Key(videoId),
-			_ => (Observed(ResolveAsync(videoId)), now),
-			(_, old) => old.Url.IsFaulted || old.Url.IsCanceled || now - old.At > KeepFor ? (Observed(ResolveAsync(videoId)), now) : old);
-		return entry.Url.WaitAsync(ct);
+		string key = Key(videoId);
+		lock (_cache)
+		{
+			if (_cache.TryGetValue(key, out var known) && !known.Url.IsFaulted && !known.Url.IsCanceled && now - known.At <= KeepFor)
+			{
+				return known.Url.WaitAsync(ct);
+			}
+			TimeSpan wait = Resting;
+			if (wait > TimeSpan.Zero)
+			{
+				return Task.FromException<string>(new StreamException(StreamTrouble.Refused) { Wait = wait });
+			}
+			if (ahead && _failed.TryGetValue(videoId, out DateTime at) && now - at < FailedFor)
+			{
+				return Task.FromException<string>(new InvalidOperationException("Failed a while ago"));
+			}
+			Task<string> lookup = Observed(ResolveAsync(videoId));
+			_cache[key] = (lookup, now);
+			return lookup.WaitAsync(ct);
+		}
 	}
 
 	/// <summary>
@@ -87,13 +157,12 @@ internal sealed class StreamResolver
 	}
 
 	/// <summary>
-	/// The stream list, with two more tries on fresh connections. YoutubeExplode asks YouTube once for a "visitor"
-	/// identity and keeps it, over one shared HttpClient whose connections live as long as the app. Every so often that
-	/// pair goes bad: from then on every track says "Video '…' is not available" (or its stream answers 403) until the
-	/// app is closed, which on Android (the process stays alive) looked like music had stopped playing for good. A new
-	/// client on a new HttpClient gets a new identity and new connections, and plays again in one or two tries.
-	/// Since late 2026 a part of the addresses only opens the first minute of the song and answers 403 past it, which
-	/// YoutubeExplode notices here; it changes from one lookup to the next, so that one gets two tries more.
+	/// The stream list. YoutubeExplode asks YouTube once for a "visitor" identity and keeps it, over connections that
+	/// live as long as the app. Every so often that pair goes bad: from then on every track says "Video '…' is not
+	/// available" until the app is closed. A new client gets a new identity and new connections, and plays again in one
+	/// try. Since late 2026 a part of the addresses only opens the first minute of the song and answers 403 past it,
+	/// which YoutubeExplode notices here; it changes from one lookup to the next, so that one gets more tries.
+	/// A refusal is never tried again (see <see cref="Resting"/>).
 	/// </summary>
 	private async Task<StreamManifest> ManifestAsync(string videoId, CancellationToken ct)
 	{
@@ -102,18 +171,51 @@ internal sealed class StreamResolver
 			YoutubeClient youtube = _youtube;
 			try
 			{
-				return await youtube.Videos.Streams.GetManifestAsync(videoId, ct);
-			}
-			catch (Exception ex) when (attempt < (ex is System.Net.Http.HttpRequestException { StatusCode: System.Net.HttpStatusCode.Forbidden } ? 5 : 3) && !ct.IsCancellationRequested
-				&& ex is YoutubeExplode.Exceptions.VideoUnavailableException or YoutubeExplode.Exceptions.VideoUnplayableException or System.Net.Http.HttpRequestException)
-			{
-				App.Diagnose($"Stream for {videoId}, try {attempt}: {ex.GetType().Name}: {ex.Message} (new YouTube connection)");
-				// several lookups can fail at once: only the first swaps the client, the others retry on that one
-				if (ReferenceEquals(_youtube, youtube))
+				StreamManifest manifest = await youtube.Videos.Streams.GetManifestAsync(videoId, ct);
+				lock (_gate)
 				{
-					_youtube = new YoutubeClient(new System.Net.Http.HttpClient());
+					_refusals = 0;
+				}
+				_failed.TryRemove(videoId, out _);
+				return manifest;
+			}
+			catch (Exception ex) when (!ct.IsCancellationRequested && ex is StreamException or YoutubeExplodeException)
+			{
+				StreamTrouble? trouble = (ex as StreamException)?.Trouble;
+				if (trouble == StreamTrouble.Refused || ex is RequestLimitExceededException || ex.Message.Contains("not a bot", StringComparison.OrdinalIgnoreCase))
+				{
+					Refused();
+					App.Diagnose($"Stream for {videoId}: YouTube is refusing this network, resting {Resting.TotalSeconds:0} s");
+					throw new StreamException(StreamTrouble.Refused, (ex as StreamException)?.Status, ex) { Wait = Resting };
+				}
+				int tries = trouble switch { StreamTrouble.OnlyTheStart => 5, StreamTrouble.Offline => 3, _ => 2 };
+				App.Diagnose($"Stream for {videoId}, try {attempt} of {tries}: {ex.GetType().Name}: {ex.Message}");
+				if (attempt >= tries)
+				{
+					if (_failed.Count > 500)
+					{
+						_failed.Clear();
+					}
+					// with no internet it isn't the song's fault
+					if (trouble != StreamTrouble.Offline)
+					{
+						_failed[videoId] = DateTime.UtcNow;
+					}
+					throw;
+				}
+				// several lookups can fail at once: only the first swaps the client, the others retry on that one
+				lock (_gate)
+				{
+					if (ReferenceEquals(_youtube, youtube))
+					{
+						_youtube = NewClient();
+					}
 				}
 				await Task.Delay(attempt * 400, ct);
+				if (Resting > TimeSpan.Zero) // another song was refused meanwhile
+				{
+					throw new StreamException(StreamTrouble.Refused) { Wait = Resting };
+				}
 			}
 		}
 	}

@@ -889,5 +889,10 @@
  "Ele está recusando buscas da sua internet. Não é o seu PC. Dá para tentar de novo em {0}.": "It is refusing searches from your internet connection. It's not your PC. You can try again in {0}.",
  "Ele estava recusando buscas da sua internet. Já dá para tentar de novo.": "It was refusing searches from your internet connection. You can try again now.",
  "O YouTube parou de aceitar buscas no meio": "YouTube stopped accepting searches midway",
- "As músicas que faltavam aparecem como não encontradas. Traga a playlist de novo mais tarde para achar o resto.": "The remaining songs show as not found. Bring the playlist again later to find the rest."
+ "As músicas que faltavam aparecem como não encontradas. Traga a playlist de novo mais tarde para achar o resto.": "The remaining songs show as not found. Bring the playlist again later to find the rest.",
+ "Tento de novo sozinho em {0}.": "I'll try again by myself in {0}.",
+ "O YouTube está recusando músicas da sua internet agora. Não é o seu PC.": "YouTube is refusing songs from your internet connection right now. It's not your PC.",
+ "Sem conexão com o YouTube. Confira sua internet.": "No connection to YouTube. Check your internet.",
+ "O YouTube não liberou esta música inteira agora. Tente de novo daqui a pouco ou toque outra.": "YouTube didn't allow this whole song right now. Try again in a little while or play another one.",
+ "O YouTube não mostrou nenhuma música, e está vendo sua internet como sendo de outro país. Isso acontece com VPN: ele esconde o catálogo. Se você usa uma, desligue e busque de novo.": "YouTube showed no songs, and it sees your internet connection as being in another country. That happens with a VPN: it hides the catalog. If you use one, turn it off and search again."
 }

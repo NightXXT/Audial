@@ -343,7 +343,7 @@ public sealed partial class ArtistPage : Page
 			ShowLocalArtist(artist);
 			return;
 		}
-		_ = LoadAboutAsync(_channel?.Id, artist);
+		Task<(ArtistInfo? Info, bool Answered)> about = LoadAboutAsync(_channel?.Id, artist);
 		_avatar.Source = UiHelpers.Image(_channel?.ArtworkUrl ?? _player.ArtworkUrl);
 		_tracks.Children.Clear();
 		_albums.Children.Clear();
@@ -353,9 +353,33 @@ public sealed partial class ArtistPage : Page
 		{
 			matches.Insert(0, current);
 		}
+		// the artist's page brings their songs and albums; the search is only for who has no page there
+		(ArtistInfo? info, bool answered) = await about;
+		if (_artist.Text != artist)
+		{
+			return;
+		}
+		bool search = answered && (info == null || info.Top.Count == 0);
 		try
 		{
-			foreach (Track track in (await _library.SearchAsync(artist, SearchKind.Tracks, CancellationToken.None)).Tracks.Where((Track t) => t.Artist.Contains(artist, StringComparison.OrdinalIgnoreCase)))
+			IEnumerable<Track> theirs = info?.Top ?? System.Array.Empty<Track>();
+			if (search)
+			{
+				theirs = (await _library.SearchAsync(artist, SearchKind.Tracks, CancellationToken.None)).Tracks.Where((Track t) => t.Artist.Contains(artist, StringComparison.OrdinalIgnoreCase));
+			}
+			else if (info?.TopPlaylistId is string rest)
+			{
+				theirs = theirs.Concat((await _library.GetPlaylistTracksAsync(rest, null, CancellationToken.None)).Items);
+			}
+			AddNew(theirs);
+		}
+		catch (Exception ex) when (!(ex is OutOfMemoryException))
+		{
+			AddNew(info?.Top ?? System.Array.Empty<Track>());
+		}
+		void AddNew(IEnumerable<Track> theirs)
+		{
+			foreach (Track track in theirs)
 			{
 				if (matches.All((Track existing) => existing.Id != track.Id))
 				{
@@ -363,8 +387,9 @@ public sealed partial class ArtistPage : Page
 				}
 			}
 		}
-		catch (Exception ex) when (!(ex is OutOfMemoryException))
+		if (_artist.Text != artist)
 		{
+			return;
 		}
 		_artistTracks = matches.Take(20).ToArray();
 		_trackCount.Text = ((_artistTracks.Count == 0) ? L.T("Nenhuma faixa encontrada no histórico ou catálogo conectado") : L.F("{0} faixas disponíveis para ouvir", _artistTracks.Count));
@@ -381,7 +406,12 @@ public sealed partial class ArtistPage : Page
 		}
 		try
 		{
-			foreach (PlaylistSummary item in (await _library.SearchAsync(artist, SearchKind.Albums, CancellationToken.None)).Playlists.Take(5))
+			IReadOnlyList<PlaylistSummary> albums = info?.Albums ?? System.Array.Empty<PlaylistSummary>();
+			if (search && albums.Count == 0)
+			{
+				albums = (await _library.SearchAsync(artist, SearchKind.Albums, CancellationToken.None)).Playlists;
+			}
+			foreach (PlaylistSummary item in albums.Take(5))
 			{
 				AddAlbumTile(item.Title, item.ArtworkUrl, item.Id);
 			}
@@ -389,6 +419,7 @@ public sealed partial class ArtistPage : Page
 		catch (Exception ex2) when (!(ex2 is OutOfMemoryException))
 		{
 		}
+		App.Diagnose($"Artist page: {_artistTracks.Count} songs, {_albums.Children.Count} albums{(search ? ", searched for" : "")}");
 		if (_albums.Children.Count == 0)
 		{
 			_albums.Children.Add(Label(L.T("Os álbuns aparecerão quando estiverem disponíveis no catálogo."), 13.0, "Brush.TextSecondary"));
@@ -588,8 +619,9 @@ public sealed partial class ArtistPage : Page
 		return card;
 	}
 
-	/// <summary>Biography, subscribers and monthly listeners from the artist's page on YouTube Music.</summary>
-	private async Task LoadAboutAsync(string? channelId, string artist)
+	/// <summary>Biography, subscribers and monthly listeners from the artist's page on YouTube Music. Returns that page,
+	/// for the songs and albums; Answered is false when YouTube didn't answer.</summary>
+	private async Task<(ArtistInfo? Info, bool Answered)> LoadAboutAsync(string? channelId, string artist)
 	{
 		_aboutLoad?.Cancel();
 		CancellationTokenSource cts = new CancellationTokenSource();
@@ -604,24 +636,26 @@ public sealed partial class ArtistPage : Page
 		{
 			_bio.Text = L.T("Solaris Drift é um projeto de música eletrônica ambiente criado para a demonstração do Audial. Os textos e números desta página são fictícios.");
 			_bioStats.Text = L.T("1,2 mi inscritos · 3,4 mi ouvintes mensais");
-			return;
+			return (null, false);
 		}
 		ArtistInfo? info = null;
+		bool answered = true;
 		try
 		{
 			info = await App.GetService<YtMusic.Services.Library.YouTubeMusicLibraryProvider>().GetArtistInfoAsync(channelId, artist, cts.Token);
 		}
 		catch (OperationCanceledException)
 		{
-			return;
+			return (null, false);
 		}
 		catch (Exception ex) when (!(ex is OutOfMemoryException))
 		{
 			App.Diagnose("Artist info failed: " + ex.Message);
+			answered = false;
 		}
 		if (cts.IsCancellationRequested)
 		{
-			return;
+			return (null, false);
 		}
 		_bio.Text = info?.Description ?? L.T("O YouTube Music ainda não tem uma biografia para este artista.");
 		_bioMore.Visibility = (info?.Description?.Length ?? 0) > 320 ? Visibility.Visible : Visibility.Collapsed;
@@ -642,6 +676,7 @@ public sealed partial class ArtistPage : Page
 			_bioSource.NavigateUri = source;
 			_bioSource.Visibility = Visibility.Visible;
 		}
+		return (info, answered);
 	}
 
 	private static Border Card()

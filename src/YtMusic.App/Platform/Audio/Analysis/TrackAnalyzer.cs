@@ -99,7 +99,7 @@ internal sealed class TrackAnalyzer
 		try
 		{
 			var watch = System.Diagnostics.Stopwatch.StartNew();
-			string url = await _streams.GetAudioUrlAsync(videoId, CancellationToken.None);
+			string url = await _streams.GetAudioUrlAsync(videoId, CancellationToken.None, ahead: true);
 			LibVLC vlc = await _vlc;
 			Directory.CreateDirectory(Path.GetDirectoryName(wav)!);
 			long t0 = watch.ElapsedMilliseconds;
@@ -137,6 +137,10 @@ internal sealed class TrackAnalyzer
 		catch (Exception ex) when (!(ex is OutOfMemoryException))
 		{
 			App.Diagnose($"Track analysis failed for {videoId}: {ex.GetType().Name}");
+			if (ex is StreamException { Trouble: StreamTrouble.Refused or StreamTrouble.Offline })
+			{
+				_results.TryRemove(videoId, out _); // nothing wrong with the song: analysed the next time it is asked
+			}
 			return null;
 		}
 		finally

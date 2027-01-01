@@ -85,6 +85,9 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 
 	private long _generation;
 
+	/// <summary>Paused while the song was still loading: it opens paused.</summary>
+	private bool _openPaused;
+
 	private bool _endHandled;
 
 	private bool _disposed;
@@ -284,6 +287,7 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 		Position = TimeSpan.Zero;
 		Duration = track.Duration ?? TimeSpan.Zero;
 		_retries = 0;
+		_openPaused = false;
 		SetState(PlayerState.Loading);
 		this.PositionChanged?.Invoke(this, EventArgs.Empty);
 		_loadWatch = Stopwatch.StartNew();
@@ -291,30 +295,20 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 	}
 
 	/// <summary>
-	/// Finds the stream address and starts a deck on it at <paramref name="startAt"/>. Asking YouTube for the address
-	/// sometimes fails or hands out one that won't open: a failed lookup is asked again once at once, and a deck that
-	/// errors before or while playing is reopened with a fresh address (see OnTick) before the user sees an error.
+	/// Finds the stream address and starts a deck on it at <paramref name="startAt"/>. <see cref="StreamResolver"/> says
+	/// how many times YouTube is asked; a deck that errors before or while playing is reopened with a fresh address (see
+	/// OnTick) before the user sees an error.
 	/// </summary>
 	private async Task OpenAsync(Track track, double startAt, long generation, CancellationToken ct)
 	{
 		try
 		{
-			string url;
-			try
-			{
-				url = await ResolveAsync(track.Id, ct);
-			}
-			catch (Exception ex) when (!(ex is OperationCanceledException) && !(ex is OutOfMemoryException) && !ct.IsCancellationRequested && generation == _generation)
-			{
-				App.Diagnose($"Audio resolution failed for {track.Id} ({ex.GetType().Name}), asking again");
-				_streams.Forget(track.Id);
-				url = await ResolveAsync(track.Id, ct);
-			}
+			string url = await ResolveAsync(track.Id, ct);
 			App.Diagnose($"Load timing {track.Id}: stream address in {_loadWatch?.ElapsedMilliseconds} ms");
-			// test hook: the first try of each track gets an address that can't open, to exercise the reopen path
-			if (_retries == 0 && Environment.GetEnvironmentVariable("AUDIAL_TEST_BROKEN_STREAM") == "1")
+			// test hook: the first try of each track gets an address that can't open (or the one given), to exercise the reopen path
+			if (_retries == 0 && Environment.GetEnvironmentVariable("AUDIAL_TEST_BROKEN_STREAM") is { Length: > 0 } broken)
 			{
-				url = "http://127.0.0.1:9/audial-broken-stream";
+				url = broken == "1" ? "http://127.0.0.1:9/audial-broken-stream" : broken;
 			}
 			LibVLC vlc = await _vlc;
 			ct.ThrowIfCancellationRequested();
@@ -327,6 +321,10 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 			_main = deck;
 			_engine.Add(deck);
 			deck.Play();
+			if (_openPaused)
+			{
+				deck.SetPaused(true);
+			}
 			if (Levelling)
 			{
 				_ = LevelWhenAnalysedAsync(deck);
@@ -340,21 +338,34 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 		{
 			if (generation == _generation && !_disposed)
 			{
-				int? status = ex is HttpRequestException { StatusCode: { } code } ? (int)code : null;
-				App.Diagnose($"Audio resolution failed for {track.Id}: {ex.GetType().Name}{(status.HasValue ? $" HTTP {status}" : "")}");
-				_streams.Forget(track.Id);
-				Fail(track.IsLocal ? L.T("O arquivo desta música não está mais no PC (foi movido ou apagado).") : status == 400 ? L.T("O YouTube recusou a solicitação desta faixa (HTTP 400). Tente outra versão da música ou tente novamente mais tarde.") : L.T("Não foi possível abrir o áudio desta faixa. Tente outra música ou tente novamente."),
-					// YouTube answered, but this upload has nothing to play here (a region, a removed video): another one of the same song may
-					notAvailable: !track.IsLocal && ex is YoutubeExplode.Exceptions.YoutubeExplodeException and not YoutubeExplode.Exceptions.RequestLimitExceededException);
+				StreamException? stream = ex as StreamException;
+				App.Diagnose($"Audio resolution failed for {track.Id}: {ex.GetType().Name} {stream?.Message}");
+				if (stream?.Trouble == StreamTrouble.Refused)
+				{
+					Fail(L.T("O YouTube está recusando músicas da sua internet agora. Não é o seu PC."), retryAfter: stream.Wait + TimeSpan.FromSeconds(1));
+				}
+				else if (stream?.Trouble == StreamTrouble.Offline)
+				{
+					Fail(L.T("Sem conexão com o YouTube. Confira sua internet."), retryAfter: TimeSpan.FromSeconds(30));
+				}
+				else
+				{
+					Fail(track.IsLocal ? L.T("O arquivo desta música não está mais no PC (foi movido ou apagado).")
+						: stream?.Trouble == StreamTrouble.OnlyTheStart ? L.T("O YouTube não liberou esta música inteira agora. Tente de novo daqui a pouco ou toque outra.")
+						: stream?.Status == 400 ? L.T("O YouTube recusou a solicitação desta faixa (HTTP 400). Tente outra versão da música ou tente novamente mais tarde.")
+						: L.T("Não foi possível abrir o áudio desta faixa. Tente outra música ou tente novamente."),
+						// YouTube answered, but this upload has nothing to play here (a region, a removed video): another one of the same song may
+						notAvailable: !track.IsLocal && ex is YoutubeExplode.Exceptions.YoutubeExplodeException);
+				}
 			}
 		}
 	}
 
-	private async Task<string> ResolveAsync(string videoId, CancellationToken ct)
+	private async Task<string> ResolveAsync(string videoId, CancellationToken ct, bool ahead = false)
 	{
 		using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
 		timeout.CancelAfter(TimeSpan.FromSeconds(30.0));
-		return await _streams.GetAudioUrlAsync(videoId, timeout.Token);
+		return await _streams.GetAudioUrlAsync(videoId, timeout.Token, ahead);
 	}
 
 	/// <summary>The deck failed: reopen the same track where it was, with a fresh address.</summary>
@@ -368,7 +379,12 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 			_main = null;
 		}
 		_endHandled = false;
-		SetState(PlayerState.Loading);
+		// the connection of a paused song ends by itself after a while: it must not start playing because of that
+		_openPaused = State == PlayerState.Paused;
+		if (!_openPaused)
+		{
+			SetState(PlayerState.Loading);
+		}
 		_loadWatch = Stopwatch.StartNew();
 		await OpenAsync(failed.Track, at > 1 ? at : 0, generation, CancellationToken.None);
 	}
@@ -378,12 +394,12 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 	{
 		try
 		{
-			await ResolveAsync(videoId, CancellationToken.None);
+			await ResolveAsync(videoId, CancellationToken.None, ahead: true);
 			App.Diagnose($"Prefetched the stream address of {videoId}");
 		}
 		catch (Exception ex) when (!(ex is OutOfMemoryException))
 		{
-			_streams.Forget(videoId);
+			// asked again when its turn to play comes
 		}
 	}
 
@@ -460,16 +476,27 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 			_main.SetPaused(true);
 			SetState(PlayerState.Paused);
 		}
+		else if (State == PlayerState.Loading)
+		{
+			_openPaused = true;
+			SetState(PlayerState.Paused);
+		}
 		return Task.CompletedTask;
 	}
 
 	public Task ResumeAsync()
 	{
+		_openPaused = false;
 		if (_main != null)
 		{
 			_main.SetPaused(false);
 			_engine.EnsureOutput();
 			SetState(PlayerState.Playing);
+		}
+		else if (State == PlayerState.Paused)
+		{
+			// still loading: it plays once it opens
+			SetState(PlayerState.Loading);
 		}
 		return Task.CompletedTask;
 	}
@@ -576,6 +603,15 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 				{
 					Fail(L.T("O fluxo de áudio terminou antes de começar. Tente novamente ou escolha outra música."));
 				}
+				else if (!main.Track.IsLocal && main.Length - main.PlayedTime > 10.0 && _retries < 2)
+				{
+					// the connection was cut, not the song over: on from here instead of skipping to the next
+					_retries++;
+					App.Diagnose($"Stream of {main.Track.Id} was cut at {main.PlayedTime:0.0} of {main.Length:0.0}s, reopening with a fresh address (try {_retries})");
+					_streams.Forget(main.Track.Id);
+					CancelMix();
+					_ = ReopenAsync(main);
+				}
 				else
 				{
 					SetState(PlayerState.Ended);
@@ -634,7 +670,7 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 			{
 				AnalysisA = _analyzer.GetAsync(main.Track.Id),
 				AnalysisB = _analyzer.GetAsync(next.Id),
-				Url = _streams.GetAudioUrlAsync(next.Id, CancellationToken.None)
+				Url = _streams.GetAudioUrlAsync(next.Id, CancellationToken.None, ahead: true)
 			};
 		}
 		double played = main.PlayedTime;
@@ -698,6 +734,7 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 			_outgoing = main;
 			_main = mix.In;
 			_endHandled = false;
+			_retries = 0;
 			Duration = next.Duration ?? Duration;
 			App.Diagnose($"Automix: mixing into {next.Id} at {played:0.00}s of the previous track (engine frame {mix.Link.StartFrame}, {plan.Length:0.00}s, bass swap at +{plan.SwapAfter:0.00}s)");
 			this.AdvancedToUpcoming?.Invoke(this, next);
@@ -787,10 +824,10 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 		}
 	}
 
-	private void Fail(string message, bool notAvailable = false)
+	private void Fail(string message, bool notAvailable = false, TimeSpan? retryAfter = null)
 	{
 		SetState(PlayerState.Error);
-		this.Failed?.Invoke(this, new PlaybackFailure(message, IsNotEmbeddable: false, IsNotAvailable: notAvailable));
+		this.Failed?.Invoke(this, new PlaybackFailure(message, IsNotEmbeddable: false, IsNotAvailable: notAvailable, RetryAfter: retryAfter));
 	}
 
 	public void Dispose()
