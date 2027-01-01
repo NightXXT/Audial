@@ -95,6 +95,11 @@ class PlaybackService : MediaSessionService() {
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
                 true,
             )
+            .setLoadControl(
+                // guarda até 5 min de música adiantada (o padrão é 50 s): um buraco na rede passa sem ninguém ouvir
+                androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(120_000, 300_000, 1_500, 4_000).build(),
+            )
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             // a caixa Bluetooth pode aceitar o som e ficar parada: percebe em 10 s (o padrão são 30 s de silêncio)
@@ -212,6 +217,7 @@ class PlaybackService : MediaSessionService() {
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            watchSlowNet(playbackState)
             if (playbackState == Player.STATE_ENDED) endedAt = SystemClock.elapsedRealtime()
         }
 
@@ -412,6 +418,39 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    private var slowWatch: Job? = null
+    private var played: String? = null
+
+    /**
+     * Rede lotada: a música demora a começar, ou para no meio à espera de dados. Ela segue do mesmo ponto no link leve,
+     * que veio na mesma resposta do YouTube (nenhum pedido a mais), e as próximas já vêm leves.
+     */
+    private fun watchSlowNet(playbackState: Int) {
+        slowWatch?.cancel()
+        val id = player.currentMediaItem?.mediaId ?: return
+        if (playbackState == Player.STATE_READY) { played = id; return }
+        if (playbackState != Player.STATE_BUFFERING) return
+        slowWatch = scope.launch {
+            val begun = played == id && player.currentPosition > 1_000
+            delay(if (begun) 1_500 else 2_500)
+            // o link pode nem ter chegado ainda: o leve vem junto com ele
+            while (player.playbackState == Player.STATE_BUFFERING && player.currentMediaItem?.mediaId == id) {
+                if (player.playWhenReady && !StreamResolver.isLight(id) && StreamResolver.knowsLight(id) && RoadMode.fileFor(id) == null && RoadMode.online.value) {
+                    delay(if (begun) 500 else 2_500)
+                    if (player.playbackState != Player.STATE_BUFFERING || player.currentMediaItem?.mediaId != id) return@launch
+                    StreamResolver.noteSlow(if (begun) "a música parou" else "a música não chegava")
+                    Log.write("Segue de ${player.currentPosition / 1000} s no link leve")
+                    val at = player.currentPosition
+                    player.stop()
+                    player.seekTo(at)
+                    player.prepare()
+                    return@launch
+                }
+                delay(300)
+            }
+        }
+    }
+
     /** O autoplay da sessão: começa no estilo da música escolhida e continua enquanto as sugeridas tocam. */
     private var autoplay: br.com.audial.data.Autoplay? = null
 
@@ -435,6 +474,7 @@ class PlaybackService : MediaSessionService() {
         continueRetry?.cancel()
         continueSeed = last.mediaId
         continueJob = scope.launch {
+            musicFirst()
             val from = styleItem()
             val seed = MediaItems.toTrack(from)
             var added = 0
@@ -556,6 +596,7 @@ class PlaybackService : MediaSessionService() {
         nextJob?.cancel()
         nextJob = scope.launch {
             delay(1_500) // quem pula várias seguidas não gasta pedidos com as que nem vai ouvir
+            musicFirst()
             val track = MediaItems.toTrack(next)
             val song = withTimeoutOrNull(6_000) { runCatching { YouTubeMusic.songVersion(track) }.getOrNull() }
             ensureActive()
@@ -568,6 +609,12 @@ class PlaybackService : MediaSessionService() {
     }
 
     private var nextJob: Job? = null
+
+    /** A música escolhida ainda está chegando: o que é para depois espera, para não disputar a internet com ela. */
+    private suspend fun musicFirst() {
+        var waited = 0
+        while (player.playbackState == Player.STATE_BUFFERING && player.playWhenReady && waited++ < 150) delay(200)
+    }
 
     /** Avisa o modo estrada da fila (da que toca em diante) e salva a fila inteira para sobreviver ao app morto. */
     private fun roadQueueChanged() {

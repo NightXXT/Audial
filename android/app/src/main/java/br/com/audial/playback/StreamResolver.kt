@@ -129,10 +129,30 @@ object StreamResolver {
     @Volatile
     var dataSaver: Boolean = false
 
-    private fun key(videoId: String) = if (dataSaver) "$videoId|leve" else videoId
+    /** Até quando a internet conta como lenta (rede lotada): as músicas vêm no Opus mais leve até ela melhorar. */
+    @Volatile
+    private var slowUntil = 0L
+    private const val SLOW_FOR_MS = 3 * 60 * 1000L
+
+    val slowNet: Boolean get() = System.currentTimeMillis() < slowUntil
+
+    fun noteSlow(why: String) {
+        if (!slowNet) Log.write("Internet lenta ($why): músicas mais leves por enquanto")
+        slowUntil = System.currentTimeMillis() + SLOW_FOR_MS
+    }
+
+    /** O link leve desta música já é conhecido: dá para descer a qualidade sem pedir nada ao YouTube. */
+    fun knowsLight(videoId: String): Boolean = kept("$videoId|leve") != null
+
+    /** A qualidade em que cada música foi aberta por último (para o selo). */
+    private val opened = ConcurrentHashMap<String, String>()
+
+    fun isLight(videoId: String): Boolean = opened[videoId]?.endsWith("|leve") == true
+
+    private fun key(videoId: String) = if (dataSaver || slowNet) "$videoId|leve" else videoId
 
     /** "Opus · 160 kbps", depois que o link foi buscado. */
-    fun formatOf(videoId: String): String? = cache[key(videoId)]?.format
+    fun formatOf(videoId: String): String? = cache[opened[videoId] ?: key(videoId)]?.format
 
     /** Esquece o link (ele falhou ao tocar): a próxima vez pede outro. */
     fun forget(videoId: String) {
@@ -148,9 +168,11 @@ object StreamResolver {
     /** Bloqueia (rede): chame fora da thread principal. Dois pedidos da mesma música juntos viram um só. */
     fun resolve(videoId: String): String {
         val k = key(videoId)
+        if (opened.size > 500) opened.clear()
+        opened[videoId] = k
         kept(k)?.let { return it }
         if (asking.size > 200) asking.values.removeIf { !it.isLocked }
-        val turn = asking.getOrPut(k) { ReentrantLock() }
+        val turn = asking.getOrPut(videoId) { ReentrantLock() }
         try {
             turn.lockInterruptibly()
         } catch (_: InterruptedException) {
@@ -171,21 +193,25 @@ object StreamResolver {
         if (lastResolveAt != 0L && now - lastResolveAt > STALE_AFTER_MS) {
             Log.write("Muito tempo parado: conexão e identidade novas com o YouTube")
             Http.renewYouTube(Http.youtube)
-            runCatching { YoutubeParsingHelper.resetClientVersion() }
+            br.com.audial.net.NewPipeDownloader.forgetIdentity()
+                runCatching { YoutubeParsingHelper.resetClientVersion() }
         }
         lastResolveAt = now
+        val asked = android.os.SystemClock.elapsedRealtime()
         val info = infoWithRetry(videoId)
+        Log.write("Endereço de $videoId em ${android.os.SystemClock.elapsedRealtime() - asked} ms")
         val audio = info.audioStreams.filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
         val opus = audio.filter { it.format == MediaFormat.WEBMA_OPUS }
         val aac = audio.filter { it.format == MediaFormat.M4A }
         val light = k.endsWith("|leve")
-        val pick: AudioStream = (if (light) opus.minByOrNull(::bitrate) ?: aac.minByOrNull(::bitrate)
-        else opus.maxByOrNull(::bitrate) ?: aac.maxByOrNull(::bitrate))
-            ?: audio.maxByOrNull(::bitrate)
-            ?: throw IOException("Áudio indisponível")
-        val codec = if (pick.format == MediaFormat.M4A) "AAC" else "Opus"
-        val format = "$codec · ${bitrate(pick) / 1000} kbps"
+        val small = opus.minByOrNull(::bitrate) ?: aac.minByOrNull(::bitrate) ?: audio.minByOrNull(::bitrate)
+        val best = opus.maxByOrNull(::bitrate) ?: aac.maxByOrNull(::bitrate) ?: audio.maxByOrNull(::bitrate)
+        val pick = (if (light) small else best) ?: throw IOException("Áudio indisponível")
+        fun formatOf(s: AudioStream) = "${if (s.format == MediaFormat.M4A) "AAC" else "Opus"} · ${bitrate(s) / 1000} kbps"
+        val format = formatOf(pick)
         Log.write("Stream de $videoId: $format (opus ${opus.size}, aac ${aac.size}${if (light) ", economia" else ""})")
+        // os dois links vieram na mesma resposta: guarda os dois
+        if (small != null) cache["$videoId|leve"] = Entry(small.content, formatOf(small), System.currentTimeMillis())
         cache[k] = Entry(pick.content, format, System.currentTimeMillis())
         lastGoodId = videoId
         // um pedido que já estava no ar não encerra o descanso
@@ -217,8 +243,10 @@ object StreamResolver {
                 val retryable = e is ContentNotAvailableException || e is IOException || e is ParsingException
                 // o player só entende IOException: qualquer outra derrubava a música sem explicação
                 if (attempt >= 3 || !retryable) throw if (e is IOException) e else IOException(e.message, e)
+                if (e is ParsingException && e !is ContentNotAvailableException) br.com.audial.net.NewPipeDownloader.onlyAudio = false
                 Log.write("Stream de $videoId, tentativa $attempt: ${e.javaClass.simpleName}: ${e.message} (conexão nova com o YouTube)")
                 Http.renewYouTube(client)
+                br.com.audial.net.NewPipeDownloader.forgetIdentity()
                 runCatching { YoutubeParsingHelper.resetClientVersion() }
                 Thread.sleep(attempt * 400L)
                 attempt++

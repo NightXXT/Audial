@@ -65,7 +65,8 @@ class YouTubeDataSource(private val upstream: HttpDataSource) : DataSource {
             total = size
             if (end == UNKNOWN) end = total
             // sem saber o tamanho não dá para dividir: pede tudo, como antes
-            partEnd = if (end != UNKNOWN && at < FIRST_PART && end > FIRST_PART) FIRST_PART else end
+            val first = firstPart(size, Uri.parse(url).getQueryParameter("dur")?.toDoubleOrNull())
+            partEnd = if (end != UNKNOWN && at < first && end > first) first else end
             try {
                 upstream.open(spec.buildUpon().setUri(url).setPosition(at).setLength(if (partEnd == UNKNOWN) UNKNOWN else partEnd - at).build())
                 if (partEnd == end) StreamResolver.linkWhole()
@@ -118,6 +119,13 @@ class YouTubeDataSource(private val upstream: HttpDataSource) : DataSource {
 
         /** O começo, com folga: o corte medido fica entre 1,00 e 1,04 MB. */
         const val FIRST_PART = 900_000L
+
+        /**
+         * O corte é por tempo de música (cerca de 50 s), não por tamanho: no áudio leve ele cai muito antes de 900 KB, e
+         * pedir mais do que isso de uma vez era recusado no primeiro byte (visto em 1/1/2027).
+         */
+        internal fun firstPart(size: Long, seconds: Double?): Long =
+            if (size <= 0 || seconds == null || seconds < 1) FIRST_PART else minOf(FIRST_PART, (size * 40 / seconds).toLong().coerceAtLeast(64_000))
 
         /** A espera antes de cada link novo. */
         private val PAUSES = longArrayOf(500, 2_000, 5_000)

@@ -94,7 +94,8 @@ object YouTubeMusic {
         else if (kind == SearchKind.Tracks || kind == SearchKind.Albums) {
             val country = seenFrom(root)
             // erro, e não "nada encontrado": quem procura a versão de áudio não pode anotar que ela não existe
-            if (country != null && !country.equals(java.util.Locale.getDefault().country, ignoreCase = true)) throw MusicException(
+            // o aparelho pode estar em inglês no Brasil: "BR" nunca é VPN para quem pede o catálogo daqui
+            if (country != null && country != "BR" && !country.equals(java.util.Locale.getDefault().country, ignoreCase = true)) throw MusicException(
                 "O YouTube não mostrou nenhuma música, e está vendo sua internet como sendo de outro país. Isso acontece com VPN: ele esconde o catálogo. Se você usa uma, desligue e busque de novo.",
             )
         }
@@ -283,6 +284,7 @@ object YouTubeMusic {
         // a música traz a capa do álbum no "player"; o clipe só tem quadros do vídeo
         val art = playerArtworkOf(track.id) ?: return null // sem resposta: não é motivo para gastar uma busca
         art.value?.let { return KnownSongs.keep(track.id, it, null) }
+        findOnArtistPage(track).second?.let { return keep(track, it) }
         return if (SearchTurns.take(playing = true)) keep(track, findSong(track)) else null
     }
 
@@ -319,6 +321,46 @@ object YouTubeMusic {
 
     private val otherTake = Regex("remix|live|ao vivo|acoustic|ac[uú]stic|cover|karaok|instrumental|sped|slowed|reverb|8d", RegexOption.IGNORE_CASE)
 
+    /** Os canais dos artistas de cada linha que o catálogo mostrou: do clipe dá para chegar à página do artista. */
+    private val artistIds = ConcurrentHashMap<String, List<String>>()
+    private val artistTop = ConcurrentHashMap<String, Pair<Long, List<Track>>>()
+
+    private fun rememberArtists(videoId: String, runs: List<JsonElement>) {
+        val ids = runs.map(::browseIdOf).filter { it.startsWith("UC") }.distinct().take(2)
+        if (ids.isEmpty()) return
+        if (artistIds.size >= 3000) artistIds.clear()
+        artistIds[videoId] = ids
+    }
+
+    /**
+     * A música de que o clipe é, entre as mais tocadas da página do artista. Não é busca (são as buscas que fazem o YouTube
+     * recusar a internet): achou 15 de 16 músicas de duas paradas em 1/1/2027. O primeiro é false sem artista para abrir.
+     */
+    private suspend fun findOnArtistPage(track: Track): Pair<Boolean, Track?> {
+        val ids = artistIds[track.id] ?: return false to null
+        for (id in ids) {
+            val top = artistTop[id]?.takeIf { System.currentTimeMillis() - it.first < 3_600_000 }?.second ?: run {
+                val page = send("browse") { put("browseId", id) }
+                val songs = page.find("musicShelfRenderer").firstOrNull()?.let { parseTracks(it) }.orEmpty()
+                artistTop.remember(id, System.currentTimeMillis() to songs)
+                songs
+            }
+            onPage(track, top)?.let { return true to it }
+        }
+        return true to null
+    }
+
+    /** Mesmo título (o artista é o da página). Ao vivo ou remix nunca entra no lugar da original. */
+    internal fun onPage(video: Track, songs: List<Track>): Track? {
+        fun bare(title: String) = normalize(cleanTitle(title).substringBefore(" | ")
+            .replace(Regex("\\s*[(\\[][^)\\]]*[)\\]]|\\s(feat|ft|part)\\.?\\s.*$", RegexOption.IGNORE_CASE), "")).ifEmpty { normalize(title) }
+        val names = listOfNotNull(video.title, video.title.substringAfter(" - ", "").ifEmpty { null }).map(::bare).filter { it.isNotEmpty() }
+        val other = otherTake.containsMatchIn(video.title)
+        val fit = songs.filter { isSquareArtwork(it.artworkUrl) && (other || !otherTake.containsMatchIn(it.title)) }
+        return fit.firstOrNull { bare(it.title) in names }
+            ?: fit.firstOrNull { x -> bare(x.title).let { b -> b.length >= 5 && names.any { it.startsWith(b) } } }
+    }
+
     private suspend fun findSong(track: Track): Track? {
         var title = cleanTitle(track.title)
         val channel = track.artist.replace(Regex("(VEVO|Official)$", RegexOption.IGNORE_CASE), "").trim()
@@ -349,18 +391,20 @@ object YouTubeMusic {
     }
 
     /**
-     * As capas que faltam nos primeiros clipes de uma lista (id e capa), uma a uma conforme são achadas. Vêm devagar e só
-     * algumas por hora ([SearchTurns]); ficam guardadas, e as próximas vêm quando a lista abrir de novo.
+     * As capas que faltam nos primeiros clipes de uma lista (id e capa), uma a uma conforme são achadas nas páginas dos
+     * artistas, e ficam guardadas. Capa nunca gasta busca.
      */
     fun findCovers(tracks: List<Track>, want: Int): Flow<Pair<String, String>> = flow {
         var left = want
+        var pages = 0
         for (track in tracks) {
             if (left <= 0) return@flow
             if (isSquareArtwork(track.artworkUrl)) continue
             val known = KnownSongs[track.id] ?: run {
-                if (!SearchTurns.take(playing = false)) return@flow
-                keep(track, try { findSong(track) } catch (_: MusicException) { return@flow })
-            }
+                if (pages >= 12 || SearchPause.secondsLeft() > 0) return@flow
+                val (asked, song) = try { findOnArtistPage(track) } catch (_: MusicException) { return@flow }
+                if (asked) { pages++; keep(track, song) } else null
+            } ?: continue
             val cover = known.cover ?: continue
             left--
             emit(track.id to cover)
@@ -495,6 +539,7 @@ object YouTubeMusic {
             if (title.isBlank() || id.isNullOrBlank() || item["isUnavailable"].toString() == "true") continue
             val rest = columns.drop(1)
             val runs = rest.flatMap { it["runs"].items }
+            rememberArtists(id, runs)
             val artists = runs.filter { browseIdOf(it).startsWith("UC") }.mapNotNull { it["text"].str?.takeIf(String::isNotBlank) }
             val albumRun = runs.firstOrNull { browseIdOf(it).startsWith("MP") }
             val artist = (if (artists.isNotEmpty()) artists.joinToString(", ") else rest.firstOrNull()?.text?.split('•')?.first()?.trim() ?: "")
@@ -546,6 +591,7 @@ object YouTubeMusic {
         val title = row["title"].text
         if (id.isNullOrBlank() || title.isBlank()) return null
         val runs = row["longBylineText"]["runs"].items
+        rememberArtists(id, runs)
         val artists = runs.filter { browseIdOf(it).startsWith("UC") }.mapNotNull { it["text"].str?.takeIf(String::isNotBlank) }
         val artist = (if (artists.isNotEmpty()) artists.joinToString(", ") else row["shortBylineText"].text.split('•').first().trim())
             .ifBlank { "Artista" }
