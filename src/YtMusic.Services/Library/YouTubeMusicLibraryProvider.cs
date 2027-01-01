@@ -39,7 +39,11 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 		cache[key] = value;
 	}
 
-	private readonly ConcurrentDictionary<string, string?> _playerArtwork = new ConcurrentDictionary<string, string?>();
+	/// <summary>What the "player" endpoint says of a song: its cover (null for a music video) and its plays. One request
+	/// answers both, whoever asks first.</summary>
+	private sealed record PlayerFacts(string? Cover, long? Plays);
+
+	private readonly ConcurrentDictionary<string, Task<PlayerFacts?>> _playerFacts = new ConcurrentDictionary<string, Task<PlayerFacts?>>();
 
 	private readonly ConcurrentDictionary<string, Lyrics?> _lyrics = new ConcurrentDictionary<string, Lyrics?>();
 
@@ -287,7 +291,40 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 		{
 			Remember(_searches, key, (DateTime.UtcNow, results));
 		}
+		else if (kind is SearchKind.Tracks or SearchKind.Albums && SeenFrom(jsonDocument.RootElement) is string country
+			&& !country.Equals(System.Globalization.RegionInfo.CurrentRegion.TwoLetterISORegionName, StringComparison.OrdinalIgnoreCase))
+		{
+			// an error, not "nothing found": whoever looks for a song's audio version must not write down that there is none
+			throw new ServiceUnavailableException(L.T("O YouTube não mostrou nenhuma música, e está vendo sua internet como sendo de outro país. Isso acontece com VPN: ele esconde o catálogo. Se você usa uma, desligue e busque de novo."));
+		}
 		return results;
+	}
+
+	/// <summary>
+	/// The country YouTube takes this network for, written in the identity it answers with. Through a VPN it hides the
+	/// official songs and albums: every search for them comes back empty, without an error (seen on 1/1/2027).
+	/// </summary>
+	internal static string? SeenFrom(JsonElement root)
+	{
+		string? visitor = StringAt(At(root, "responseContext"), "visitorData");
+		if (visitor == null)
+		{
+			return null;
+		}
+		byte[] data = new byte[visitor.Length];
+		string text = Uri.UnescapeDataString(visitor).Replace('-', '+').Replace('_', '/').TrimEnd('=');
+		if (!Convert.TryFromBase64String(text + new string('=', (4 - text.Length % 4) % 4), data, out int length))
+		{
+			return null;
+		}
+		for (int i = 0; i + 3 < length; i++)
+		{
+			if (data[i] == 10 && data[i + 1] == 2 && data[i + 2] is >= 65 and <= 90 && data[i + 3] is >= 65 and <= 90)
+			{
+				return $"{(char)data[i + 2]}{(char)data[i + 3]}";
+			}
+		}
+		return null;
 	}
 
 	/// <summary>
@@ -310,8 +347,20 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 				return null;
 			}
 		}
+		if (_artists.TryGetValue(id, out var kept) && DateTime.UtcNow - kept.At < TimeSpan.FromHours(1.0))
+		{
+			return kept.Info;
+		}
 		using JsonDocument page = await SendAsync("browse", new Dictionary<string, object> { ["browseId"] = id }, null, ct, useGoogleAuthorization: false);
-		JsonElement root = page.RootElement;
+		ArtistInfo info = ReadArtist(page.RootElement, id, name);
+		Remember(_artists, id, (DateTime.UtcNow, info));
+		return info;
+	}
+
+	private readonly ConcurrentDictionary<string, (DateTime At, ArtistInfo Info)> _artists = new ConcurrentDictionary<string, (DateTime, ArtistInfo)>();
+
+	internal static ArtistInfo ReadArtist(JsonElement root, string id, string name)
+	{
 		JsonElement header = At(At(root, "header"), "musicImmersiveHeaderRenderer");
 		if (header.ValueKind != JsonValueKind.Object)
 		{
@@ -326,7 +375,16 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 		string? subscribers = Find(header, "subscriberCountText").Select(Text).FirstOrDefault((string x) => !string.IsNullOrWhiteSpace(x));
 		string? listeners = Find(root, "monthlyListenerCount").Select(Text).FirstOrDefault((string x) => !string.IsNullOrWhiteSpace(x));
 		(string text, string? sourceName, string? sourceUrl, string? license) = SplitAttribution(description);
-		return new ArtistInfo(id, string.IsNullOrWhiteSpace(title) ? name : title, string.IsNullOrWhiteSpace(text) ? null : text, subscribers, listeners, sourceName, sourceUrl, license);
+		// the songs and the albums come on the same page: no search is needed for them
+		JsonElement top = Find(root, "musicShelfRenderer").FirstOrDefault();
+		string? rest = Find(At(top, "title"), "browseId").Select((JsonElement x) => x.GetString()).FirstOrDefault((string? x) => x != null && x.StartsWith("VL", StringComparison.Ordinal));
+		IReadOnlyList<PlaylistSummary> albums = Find(root, "musicCarouselShelfRenderer").Select((JsonElement x) => Albums(ParseCollections(x))).FirstOrDefault((IReadOnlyList<PlaylistSummary> x) => x.Count > 0) ?? System.Array.Empty<PlaylistSummary>();
+		return new ArtistInfo(id, string.IsNullOrWhiteSpace(title) ? name : title, string.IsNullOrWhiteSpace(text) ? null : text, subscribers, listeners, sourceName, sourceUrl, license)
+		{
+			Top = top.ValueKind == JsonValueKind.Object ? ParseTracks(top) : System.Array.Empty<Track>(),
+			TopPlaylistId = rest?.Substring(2),
+			Albums = albums
+		};
 	}
 
 	/// <summary>
@@ -374,10 +432,14 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 			return known;
 		}
 		// Songs carry the album cover in the player's thumbnails; music videos only have frames.
-		string? cover = await GetPlayerArtworkAsync(track.Id, ct);
-		if (cover != null)
+		PlayerFacts? facts = await GetPlayerFactsAsync(track.Id, ct);
+		if (facts == null)
 		{
-			return _known.Keep(track.Id, cover, null);
+			return null; // YouTube said nothing about it: no reason to spend a search
+		}
+		if (facts.Cover != null)
+		{
+			return _known.Keep(track.Id, facts.Cover, null);
 		}
 		return await _turns.TakeAsync(playing: true, ct) ? Keep(track, await FindSongAsync(track, ct)) : null;
 	}
@@ -521,7 +583,7 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 				await gate.WaitAsync(budget.Token);
 				try
 				{
-					string? artwork = await GetPlayerArtworkAsync(track.Id, budget.Token);
+					string? artwork = (await GetPlayerFactsAsync(track.Id, budget.Token))?.Cover;
 					if (artwork == null)
 					{
 						return track;
@@ -564,7 +626,7 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 		string? artwork = (from x in Find(details, "thumbnails").SelectMany(Array)
 			select StringAt(x, "url")).LastOrDefault(IsSquareArtwork);
 		artwork = (artwork == null) ? null : LargeArtwork(artwork);
-		Remember(_playerArtwork, videoId, artwork);
+		Remember(_playerFacts, videoId, Task.FromResult<PlayerFacts?>(Facts(details)));
 		return new Track(videoId, title, artist, null, duration, artwork ?? ("https://i.ytimg.com/vi/" + videoId + "/hqdefault.jpg"));
 	}
 
@@ -696,6 +758,13 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 		return result;
 	}
 
+	private readonly ConcurrentDictionary<string, (DateTime At, IReadOnlyList<WatchSuggestion> Found)> _watch = new ConcurrentDictionary<string, (DateTime, IReadOnlyList<WatchSuggestion>)>();
+
+	private DateTime _refusedAt;
+
+	/// <summary>YouTube refused something other than a search (those rest on their own) a moment ago: what the app asks by itself (what to play next) waits a minute.</summary>
+	public bool Refusing => DateTime.UtcNow - _refusedAt < TimeSpan.FromMinutes(1.0);
+
 	/// <summary>One suggestion beside a video on youtube.com: the site's "a seguir" list.</summary>
 	public sealed record WatchSuggestion(string Id, string Title, string Channel, int? Seconds, double Views);
 
@@ -708,6 +777,10 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 		if (LocalTrackId.IsLocal(videoId))
 		{
 			return System.Array.Empty<WatchSuggestion>();
+		}
+		if (_watch.TryGetValue(videoId, out var kept) && DateTime.UtcNow - kept.At < TimeSpan.FromHours(1.0))
+		{
+			return kept.Found;
 		}
 		Dictionary<string, object> body = new Dictionary<string, object>
 		{
@@ -728,6 +801,11 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 		request.Headers.TryAddWithoutValidation("Origin", "https://www.youtube.com");
 		request.Content = JsonContent.Create(body);
 		using HttpResponseMessage response = await _http.SendAsync(request, ct);
+		if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
+		{
+			_refusedAt = DateTime.UtcNow;
+			throw Refused();
+		}
 		if (!response.IsSuccessStatusCode)
 		{
 			throw new ServiceUnavailableException($"O YouTube não respondeu (HTTP {response.StatusCode}).");
@@ -765,7 +843,12 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 				list.Add(new WatchSuggestion(id, Text(At(row, "title")), Text(At(row, "longBylineText")), ClockSeconds(Text(At(row, "lengthText"))), ViewsIn(Text(At(row, "viewCountText")))));
 			}
 		}
-		return list.DistinctBy(x => x.Id).OrderBy(x => x.Id == autoplay ? 0 : 1).ToArray();
+		IReadOnlyList<WatchSuggestion> found = list.DistinctBy(x => x.Id).OrderBy(x => x.Id == autoplay ? 0 : 1).ToArray();
+		if (found.Count > 0)
+		{
+			Remember(_watch, videoId, (DateTime.UtcNow, found));
+		}
+		return found;
 	}
 
 	/// <summary>"3:45" or "1:02:03" in seconds; null when it is not a clock.</summary>
@@ -896,25 +979,11 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 		return null;
 	}
 
-	private readonly System.Collections.Concurrent.ConcurrentDictionary<string, long?> _viewCounts = new System.Collections.Concurrent.ConcurrentDictionary<string, long?>();
-
 	/// <summary>The exact count of plays (songs) or views (videos) of one video, from the player data. Null when the
 	/// catalog does not say.</summary>
 	public async Task<long?> GetPlayCountAsync(string videoId, CancellationToken ct)
 	{
-		if (_viewCounts.TryGetValue(videoId, out long? cached))
-		{
-			return cached;
-		}
-		using JsonDocument doc = await SendAsync("player", new Dictionary<string, object> { ["videoId"] = videoId }, null, ct, useGoogleAuthorization: false);
-		string? raw = StringAt(At(doc.RootElement, "videoDetails"), "viewCount");
-		long? count = long.TryParse(raw, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out long n) ? n : null;
-		if (_viewCounts.Count > 2000)
-		{
-			_viewCounts.Clear();
-		}
-		_viewCounts[videoId] = count;
-		return count;
+		return (await GetPlayerFactsAsync(videoId, ct))?.Plays;
 	}
 
 	/// <summary>The row carries the "E" badge (explicit lyrics) YouTube Music shows next to the song or album.</summary>
@@ -923,19 +992,43 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 		return Find(row, "musicInlineBadgeRenderer").Any((JsonElement badge) => FirstString(At(badge, "icon"), "iconType") == "MUSIC_EXPLICIT_BADGE");
 	}
 
-	private async Task<string?> GetPlayerArtworkAsync(string videoId, CancellationToken ct)
+	/// <summary>Null when YouTube answers without the song ("confirm you're not a bot"): asked again another time.</summary>
+	private async Task<PlayerFacts?> GetPlayerFactsAsync(string videoId, CancellationToken ct)
 	{
-		if (_playerArtwork.TryGetValue(videoId, out string? cached))
+		Task<PlayerFacts?>? asked;
+		lock (_playerFacts)
 		{
-			return cached;
+			if (!_playerFacts.TryGetValue(videoId, out asked) || asked.IsFaulted || asked.IsCanceled)
+			{
+				// not tied to who asks: the cover and the plays are asked for together, and a song skipped may come back
+				asked = AskAsync();
+				// it may fail after everyone stopped waiting: read here, so it isn't reported as an unobserved error
+				_ = asked.ContinueWith(static t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+				Remember(_playerFacts, videoId, asked);
+			}
 		}
-		using JsonDocument jsonDocument = await SendAsync("player", new Dictionary<string, object> { ["videoId"] = videoId }, null, ct, useGoogleAuthorization: false);
+		PlayerFacts? facts = await asked.WaitAsync(ct);
+		if (facts == null)
+		{
+			_playerFacts.TryRemove(new KeyValuePair<string, Task<PlayerFacts?>>(videoId, asked));
+		}
+		return facts;
+
+		async Task<PlayerFacts?> AskAsync()
+		{
+			using JsonDocument answer = await SendAsync("player", new Dictionary<string, object> { ["videoId"] = videoId }, null, CancellationToken.None, useGoogleAuthorization: false);
+			JsonElement details = At(answer.RootElement, "videoDetails");
+			return StringAt(details, "videoId") == videoId ? Facts(details) : null;
+		}
+	}
+
+	private static PlayerFacts Facts(JsonElement details)
+	{
 		// Songs (ATV) carry the album cover here; music videos only have frames from i.ytimg.com.
-		string? artwork = (from x in Find(At(jsonDocument.RootElement, "videoDetails"), "thumbnails").SelectMany(Array)
+		string? artwork = (from x in Find(details, "thumbnails").SelectMany(Array)
 			select StringAt(x, "url")).LastOrDefault(IsSquareArtwork);
-		artwork = (artwork == null) ? null : LargeArtwork(artwork);
-		Remember(_playerArtwork, videoId, artwork);
-		return artwork;
+		long? plays = long.TryParse(StringAt(details, "viewCount"), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out long n) ? n : null;
+		return new PlayerFacts(artwork == null ? null : LargeArtwork(artwork), plays);
 	}
 
 	private static bool IsSquareArtwork(string? url)
@@ -988,6 +1081,11 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 
 	private async Task<JsonDocument> SendAsync(string endpoint, Dictionary<string, object> body, string? continuation, CancellationToken ct, bool useGoogleAuthorization = true)
 	{
+		bool searching = endpoint == "search" || endpoint == "music/get_search_suggestions";
+		if (searching && SearchPause.SecondsLeft > 0)
+		{
+			throw Refused(); // the search rests: asking now only makes the refusal last
+		}
 		body["context"] = new
 		{
 			client = new
@@ -1024,13 +1122,16 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 			{
 				throw new SessionExpiredException("A sessão do YouTube Music expirou. Conecte novamente sua conta.");
 			}
-			bool searching = endpoint == "search" || endpoint == "music/get_search_suggestions";
 			if (response.StatusCode == HttpStatusCode.TooManyRequests || (response.StatusCode == HttpStatusCode.Forbidden && request.Headers.Authorization == null))
 			{
 				if (searching)
 				{
 					SearchPause.Refused();
 					_turns.Refused();
+				}
+				else
+				{
+					_refusedAt = DateTime.UtcNow;
 				}
 				throw Refused();
 			}

@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using YtMusic.Core.Abstractions;
 using YtMusic.Core.Models;
 using YtMusic.Services.Library;
 
@@ -30,6 +31,9 @@ internal sealed class YouTubeAutoplay
 
 	private string? _lastChannel;
 
+	/// <summary>What was left of the last "Em alta": the next times it is needed ask nothing.</summary>
+	private IReadOnlyList<Track> _hot = System.Array.Empty<Track>();
+
 	/// <summary>The artists of the last two picks: no artist twice that close (three Tim Maia in a row felt like a playlist of his).</summary>
 	private readonly List<string> _recentArtists = new List<string>();
 
@@ -51,7 +55,7 @@ internal sealed class YouTubeAutoplay
 		{
 			radio = await music.GetRadioAsync(seed.Id, ct);
 		}
-		catch (Exception ex) when (!(ex is OperationCanceledException))
+		catch (Exception ex) when (!(ex is OperationCanceledException or RefusedException))
 		{
 			radio = System.Array.Empty<Track>();
 		}
@@ -112,7 +116,7 @@ internal sealed class YouTubeAutoplay
 		return c.Length > 0 ? c : channel;
 	}
 
-	/// <summary>The next one after <paramref name="current"/>; <paramref name="skip"/> are the ids queued or played. Null when neither YouTube nor the reserve has one that fits.</summary>
+	/// <summary>The next one after <paramref name="current"/>; <paramref name="skip"/> are the ids queued or played. Null when neither YouTube nor the reserve has one that fits. A refusal goes up: asking for something else right after only makes it last.</summary>
 	public async Task<Track?> NextAsync(Track current, ISet<string> skip, CancellationToken ct)
 	{
 		_playedCores.Add(Core(current.Title));
@@ -121,7 +125,7 @@ internal sealed class YouTubeAutoplay
 		{
 			related = await _music.GetWatchSuggestionsAsync(current.Id, ct);
 		}
-		catch (Exception ex) when (!(ex is OperationCanceledException))
+		catch (Exception ex) when (!(ex is OperationCanceledException or RefusedException))
 		{
 			App.Diagnose("Pedradas: sem sugestões do YouTube (" + ex.GetType().Name + ")");
 			related = System.Array.Empty<YouTubeMusicLibraryProvider.WatchSuggestion>();
@@ -136,16 +140,20 @@ internal sealed class YouTubeAutoplay
 			Accept(pick.Channel, pick.Title);
 			return new Track(pick.Id, pick.Title, CleanChannel(pick.Channel), null, TimeSpan.FromSeconds(pick.Seconds ?? 0), "https://i.ytimg.com/vi/" + pick.Id + "/hqdefault.jpg");
 		}
-		IReadOnlyList<Track> hot;
-		try
+		bool Fits(Track t) => !skip.Contains(t.Id) && !_playedCores.Contains(Core(t.Title)) && !NotASong.IsMatch(t.Title) && !IsAi(t.Title, t.Artist) && !Recent(t.Artist + " " + t.Title);
+		Track? fallback = _hot.FirstOrDefault(Fits);
+		if (fallback == null)
 		{
-			hot = await _music.GetHotRadioAsync(current.Id, ct);
+			try
+			{
+				_hot = await _music.GetHotRadioAsync(current.Id, ct);
+			}
+			catch (Exception ex) when (!(ex is OperationCanceledException or RefusedException))
+			{
+				_hot = System.Array.Empty<Track>();
+			}
+			fallback = _hot.FirstOrDefault(Fits);
 		}
-		catch (Exception ex) when (!(ex is OperationCanceledException))
-		{
-			hot = System.Array.Empty<Track>();
-		}
-		Track? fallback = hot.FirstOrDefault(t => !skip.Contains(t.Id) && !_playedCores.Contains(Core(t.Title)) && !NotASong.IsMatch(t.Title) && !IsAi(t.Title, t.Artist) && !Recent(t.Artist + " " + t.Title));
 		if (fallback != null)
 		{
 			Accept(fallback.Artist, fallback.Title);

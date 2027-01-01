@@ -147,18 +147,40 @@ internal sealed class Recommender
 		{
 			return System.Array.Empty<Track>();
 		}
+		if (_music?.Refusing == true)
+		{
+			return FromOwn(lastTracks);
+		}
 		if (_settings.ContinueWithHits)
 		{
-			IReadOnlyList<Track> hits = await HitsAsync(lastTracks, 5, ct);
-			if (hits.Count >= 2)
+			IReadOnlyList<Track> hits = await HitsAsync(lastTracks, 4, ct);
+			if (hits.Count >= 2 || (hits.Count > 0 && _music?.Refusing == true))
 			{
 				App.Diagnose($"Continuar tocando: {hits.Count} pedradas do YouTube depois de {lastTracks.LastOrDefault()?.Id}: " + string.Join(" | ", hits.Select(t => t.Artist + " - " + t.Title)));
 				return hits;
 			}
 		}
-		IReadOnlyList<Track> found = await RecommendAsync(Anchors(lastTracks), 5, Mode.Continue, lastTracks, ct);
+		IReadOnlyList<Track> found = _music?.Refusing == true ? System.Array.Empty<Track>() : await RecommendAsync(Anchors(lastTracks), 5, Mode.Continue, lastTracks, ct);
 		App.Diagnose($"Continuar tocando: {found.Count} sugestões depois de {lastTracks.LastOrDefault()?.Id}");
-		return found;
+		return found.Count == 0 && _music?.Refusing == true ? FromOwn(lastTracks) : found;
+	}
+
+	/// <summary>
+	/// YouTube is refusing: two songs of the person's own (playlists and what they heard to the end), by the artists of
+	/// what was playing when there are some, so the music doesn't stop. Asks nothing; the next time it is YouTube again.
+	/// </summary>
+	private IReadOnlyList<Track> FromOwn(IReadOnlyList<Track> lastTracks)
+	{
+		HashSet<string> queued = new HashSet<string>(lastTracks.Concat(_history.Items.Take(15)).Select(t => t.Id));
+		HashSet<string> titles = new HashSet<string>(lastTracks.Select(TitleKey));
+		HashSet<string> near = new HashSet<string>(lastTracks.TakeLast(4).Select(t => MainArtist(t.Artist)));
+		Track[] own = SavedTracks().Concat(_taste.Snapshot().Where(t => t.Completed > t.Skipped).Select(t => t.Track))
+			.Where(t => !t.IsLocal && !t.IsDemo && !queued.Contains(t.Id) && !titles.Contains(TitleKey(t)))
+			.DistinctBy(t => t.Id)
+			.OrderByDescending(t => (near.Contains(MainArtist(t.Artist)) ? 1.0 : 0.0) + Random.Shared.NextDouble() * 0.9)
+			.DistinctBy(t => MainArtist(t.Artist)).Take(2).ToArray();
+		App.Diagnose($"Continuar tocando: o YouTube está recusando, {own.Length} das músicas da própria pessoa");
+		return own;
 	}
 
 	private YouTubeAutoplay? _autoplay;
@@ -182,7 +204,15 @@ internal sealed class Recommender
 		}
 		// a chain in the middle (only suggestions in reach) goes on with its style and what it already played
 		Track? seed = online.LastOrDefault(t => !_playback.IsSuggested(t.Id));
-		YouTubeAutoplay autoplay = _autoplay is { } a && (seed == null || a.SeedId == seed.Id) ? a : await YouTubeAutoplay.ForSeedAsync(_music, seed ?? current, ct);
+		YouTubeAutoplay autoplay;
+		try
+		{
+			autoplay = _autoplay is { } a && (seed == null || a.SeedId == seed.Id) ? a : await YouTubeAutoplay.ForSeedAsync(_music, seed ?? current, ct);
+		}
+		catch (RefusedException)
+		{
+			return System.Array.Empty<Track>();
+		}
 		_autoplay = autoplay;
 		HashSet<string> skip = new HashSet<string>(lastTracks.Select(t => t.Id));
 		foreach (Track t in _history.Items.Take(300))
@@ -197,7 +227,15 @@ internal sealed class Recommender
 		List<Track> found = new List<Track>();
 		while (found.Count < count)
 		{
-			Track? next = await autoplay.NextAsync(current, skip, ct);
+			Track? next;
+			try
+			{
+				next = await autoplay.NextAsync(current, skip, ct);
+			}
+			catch (RefusedException)
+			{
+				break; // the ones already found still play
+			}
 			if (next == null)
 			{
 				break;

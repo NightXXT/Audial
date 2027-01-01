@@ -116,7 +116,10 @@ public sealed class PlaybackCoordinator
 
 	private CancellationTokenSource? _continueCts;
 
-	private bool _continuing;
+	/// <summary>The continuation being asked for; a cancelled one (another list started) no longer counts.</summary>
+	private CancellationTokenSource? _continuing;
+
+	private bool Continuing => _continuing is { IsCancellationRequested: false };
 
 	private CancellationTokenSource? _suggestCts;
 
@@ -241,7 +244,7 @@ public sealed class PlaybackCoordinator
 	/// <summary>When the last track of the queue starts, fetches what comes after it so the music never stops.</summary>
 	private void PrepareContinuation()
 	{
-		if (ContinueWith == null || _continuing || RemoteNext != null || RemotePlay != null || _repeat != RepeatMode.Off)
+		if (ContinueWith == null || Continuing || RemoteNext != null || RemotePlay != null || _repeat != RepeatMode.Off)
 		{
 			return;
 		}
@@ -278,13 +281,12 @@ public sealed class PlaybackCoordinator
 	private async Task<bool> ContinueQueueAsync()
 	{
 		Func<IReadOnlyList<Track>, CancellationToken, Task<IReadOnlyList<Track>>>? next = ContinueWith;
-		if (next == null || _continuing || _queue.Items.Count == 0)
+		if (next == null || Continuing || _queue.Items.Count == 0)
 		{
 			return false;
 		}
-		_continuing = true;
 		_continueCts?.Cancel();
-		CancellationTokenSource cts = _continueCts = new CancellationTokenSource();
+		CancellationTokenSource cts = _continueCts = _continuing = new CancellationTokenSource();
 		try
 		{
 			// files on this PC are never sent to the catalog; a list of only local files just ends
@@ -318,7 +320,10 @@ public sealed class PlaybackCoordinator
 		}
 		finally
 		{
-			_continuing = false;
+			if (_continuing == cts)
+			{
+				_continuing = null;
+			}
 		}
 	}
 
@@ -414,6 +419,10 @@ public sealed class PlaybackCoordinator
 		};
 		_player.StateChanged += delegate(object? _, PlayerState state)
 		{
+			if (state == PlayerState.Playing)
+			{
+				_waiting = null;
+			}
 			if (state == PlayerState.Playing && _seekWhenPlaying is TimeSpan at)
 			{
 				_seekWhenPlaying = null;
@@ -595,6 +604,9 @@ public sealed class PlaybackCoordinator
 	public async Task PlayFromRoomAsync(IReadOnlyList<Track> tracks, int startIndex)
 	{
 		_consecutiveFailures = 0;
+		// what was being looked for was for this PC's own queue
+		_continueCts?.Cancel();
+		_suggestCts?.Cancel();
 		_queue.Replace(tracks, startIndex);
 		await LoadCurrentAsync();
 	}
@@ -705,6 +717,13 @@ public sealed class PlaybackCoordinator
 		case PlayerState.Paused:
 			await _player.ResumeAsync();
 			return;
+		case PlayerState.Loading:
+			// it opens paused, instead of starting to load all over again
+			await _player.PauseAsync();
+			return;
+		case PlayerState.Error:
+			KeepPlace();
+			break;
 		}
 		if ((object)_queue.Current == null && _queue.Items.Count > 0)
 		{
@@ -732,10 +751,14 @@ public sealed class PlaybackCoordinator
 			// the end of the list with repeat on: start it again
 			await LoadCurrentAsync();
 		}
-		else if (ContinueWith != null && _queue.Items.Count > 0 && await ContinueAtEndAsync() && _queue.MoveNext())
+		else if (ContinueWith != null && _queue.Items.Count > 0)
 		{
-			// the end of the list: "Continuar tocando" found more
-			await LoadCurrentAsync();
+			// the end of the list: "Continuar tocando" finds more, unless something else was played while it looked
+			int loads = _loads;
+			if (await ContinueAtEndAsync() && loads == _loads && _queue.MoveNext())
+			{
+				await LoadCurrentAsync();
+			}
 		}
 	}
 
@@ -788,8 +811,12 @@ public sealed class PlaybackCoordinator
 		return _player.SetVolumeAsync(Math.Clamp(volume, 0.0, 1.0));
 	}
 
+	/// <summary>Counts the songs loaded, to notice that another one started during a wait.</summary>
+	private int _loads;
+
 	private async Task LoadCurrentAsync()
 	{
+		_loads++;
 		_loadCts?.Cancel();
 		_loadCts = new CancellationTokenSource();
 		CancellationToken token = _loadCts.Token;
@@ -833,8 +860,12 @@ public sealed class PlaybackCoordinator
 					this.CurrentTrackChanged?.Invoke(this, EventArgs.Empty);
 				}
 			}
-			catch (Exception ex) when (!(ex is OutOfMemoryException) && !token.IsCancellationRequested)
+			catch (Exception ex) when (!(ex is OutOfMemoryException))
 			{
+				if (token.IsCancellationRequested)
+				{
+					return; // another song was picked meanwhile
+				}
 				// no audio version found in time: the video plays
 			}
 		}
@@ -870,9 +901,58 @@ public sealed class PlaybackCoordinator
 		}
 	}
 
+	/// <summary>The next load goes on from where the song stopped.</summary>
+	private void KeepPlace()
+	{
+		if (_player.Position > TimeSpan.FromSeconds(3.0))
+		{
+			_restoredPosition = _player.Position;
+			_resumeOnNextLoad = true;
+		}
+	}
+
+	/// <summary>The song that waits for YouTube or the internet to come back, and since when.</summary>
+	private (string Id, DateTime Since)? _waiting;
+
+	/// <summary>Music starting by itself long after it stopped would be a fright.</summary>
+	private static readonly TimeSpan LongestWait = TimeSpan.FromMinutes(10);
+
+	/// <summary>It isn't the song: stays on it and asks again when the wait is over, unless the person does something else.</summary>
+	private async Task WaitAndRetryAsync(Track failed, string message, TimeSpan wait)
+	{
+		CancellationToken token = _loadCts?.Token ?? CancellationToken.None;
+		bool first = _waiting?.Id != failed.Id;
+		if (first)
+		{
+			_waiting = (failed.Id, DateTime.UtcNow);
+		}
+		if (DateTime.UtcNow + wait - _waiting!.Value.Since > LongestWait)
+		{
+			_waiting = null;
+			this.PlaybackError?.Invoke(this, message);
+			return;
+		}
+		if (first)
+		{
+			this.PlaybackError?.Invoke(this, message + " " + L.F("Tento de novo sozinho em {0}.", $"{(int)wait.TotalMinutes}:{wait.Seconds:00}"));
+		}
+		await Task.Delay(wait, token);
+		if (!token.IsCancellationRequested && _queue.Current?.Id == failed.Id && _player.State == PlayerState.Error)
+		{
+			KeepPlace();
+			await LoadCurrentAsync();
+		}
+	}
+
 	private async Task OnFailedAsync(PlaybackFailure failure)
 	{
 		Track? failed = _queue.Current;
+		if (failure.RetryAfter is TimeSpan wait && (object?)failed != null)
+		{
+			await WaitAndRetryAsync(failed, failure.Message, wait);
+			return;
+		}
+		_waiting = null;
 		if ((object?)failed != null && _swappedFrom.TryGetValue(failed.Id, out Track? video))
 		{
 			// the audio version would not play: go back to the music video, quietly
@@ -937,6 +1017,10 @@ public sealed class PlaybackCoordinator
 		try
 		{
 			await action();
+		}
+		catch (OperationCanceledException)
+		{
+			// another song or list took its place
 		}
 		catch (Exception ex) when (!(ex is OutOfMemoryException))
 		{

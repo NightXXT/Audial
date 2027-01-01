@@ -351,7 +351,7 @@ public sealed class GameRadioServer : IDisposable
 				encoder.Encode(pcm, frames * 4, Broadcast);
 			}
 		}
-		catch (Exception ex) when (!(ex is OutOfMemoryException))
+		catch (Exception ex) // Windows' encoder says "out of memory" for its own reasons too, and on this thread that closed the app
 		{
 			LastError = L.T("O codificador MP3 do Windows falhou: ") + ex.Message;
 			App.Diagnose("Game radio encoder: " + ex);
