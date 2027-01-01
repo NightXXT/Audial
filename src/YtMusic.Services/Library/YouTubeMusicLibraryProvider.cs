@@ -291,7 +291,7 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 		{
 			Remember(_searches, key, (DateTime.UtcNow, results));
 		}
-		else if (kind is SearchKind.Tracks or SearchKind.Albums && SeenFrom(jsonDocument.RootElement) is string country
+		else if (kind is SearchKind.Tracks or SearchKind.Albums && SeenFrom(jsonDocument.RootElement) is string country && country != "BR" // Windows may be set to another region in Brazil
 			&& !country.Equals(System.Globalization.RegionInfo.CurrentRegion.TwoLetterISORegionName, StringComparison.OrdinalIgnoreCase))
 		{
 			// an error, not "nothing found": whoever looks for a song's audio version must not write down that there is none
@@ -441,6 +441,11 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 		{
 			return _known.Keep(track.Id, facts.Cover, null);
 		}
+		(bool asked, Track? song) = await FindOnArtistPageAsync(track, ct);
+		if (song != null)
+		{
+			return Keep(track, song);
+		}
 		return await _turns.TakeAsync(playing: true, ct) ? Keep(track, await FindSongAsync(track, ct)) : null;
 	}
 
@@ -492,6 +497,63 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 		return Regex.Split(artist, ",| & | e | x | feat\\.? | ft\\.? ", RegexOptions.IgnoreCase).Append(artist).Select(Normalize).Where((string n) => n.Length > 0).Distinct().ToArray();
 	}
 
+	/// <summary>The channels credited on each row the catalog showed, so a music video leads to its artist's page.</summary>
+	private static readonly ConcurrentDictionary<string, string[]> ArtistIds = new ConcurrentDictionary<string, string[]>();
+
+	private static void RememberArtists(string videoId, IEnumerable<JsonElement> runs)
+	{
+		string[] ids = runs.Select((JsonElement x) => FirstString(At(x, "navigationEndpoint"), "browseId")).OfType<string>()
+			.Where((string x) => x.StartsWith("UC", StringComparison.Ordinal)).Distinct().Take(2).ToArray();
+		if (ids.Length > 0)
+		{
+			if (ArtistIds.Count >= 3000)
+			{
+				ArtistIds.Clear();
+			}
+			ArtistIds[videoId] = ids;
+		}
+	}
+
+	/// <summary>
+	/// The song a music video is of, among the top songs on its artist's page. Not a search: those are what YouTube
+	/// refuses a network for. It found 15 of 16 songs of two charts (1/1/2027). Asked is false when there is no artist to open.
+	/// </summary>
+	private async Task<(bool Asked, Track? Song)> FindOnArtistPageAsync(Track track, CancellationToken ct)
+	{
+		if (!ArtistIds.TryGetValue(track.Id, out string[]? ids))
+		{
+			return (false, null);
+		}
+		foreach (string id in ids)
+		{
+			ArtistInfo? artist = await GetArtistInfoAsync(id, track.Artist, ct);
+			if (artist != null && OnPage(track, artist.Top) is Track song)
+			{
+				return (true, song);
+			}
+		}
+		return (true, null);
+	}
+
+	private static readonly Regex OtherTake = new Regex("remix|live|ao vivo|acoustic|ac[uú]stic|cover|karaok|instrumental|sped|slowed|reverb|8d", RegexOptions.IgnoreCase);
+
+	/// <summary>Same title; the artist is the page's, so only the title counts. A live or remixed take never stands in for the original.</summary>
+	internal static Track? OnPage(Track video, IReadOnlyList<Track> songs)
+	{
+		string[] names = new[] { video.Title }.Concat(video.Title.Contains(" - ", StringComparison.Ordinal) ? new[] { video.Title.Substring(video.Title.IndexOf(" - ", StringComparison.Ordinal) + 3) } : System.Array.Empty<string>())
+			.Select(Bare).Where((string x) => x.Length > 0).ToArray();
+		bool other = OtherTake.IsMatch(video.Title);
+		Track[] fit = songs.Where((Track x) => IsSquareArtwork(x.ArtworkUrl) && (other || !OtherTake.IsMatch(x.Title))).ToArray();
+		return fit.FirstOrDefault((Track x) => names.Contains(Bare(x.Title)))
+			?? fit.FirstOrDefault((Track x) => Bare(x.Title).Length >= 5 && names.Any((string n) => n.StartsWith(Bare(x.Title), StringComparison.Ordinal)));
+
+		static string Bare(string title)
+		{
+			string bare = Normalize(Regex.Replace(CleanTitle(title).Split(" | ")[0], "\\s*[\\(\\[][^\\)\\]]*[\\)\\]]|\\s(feat|ft|part)\\.?\\s.*$", "", RegexOptions.IgnoreCase));
+			return bare.Length > 0 ? bare : Normalize(title);
+		}
+	}
+
 	private async Task<Track?> FindSongAsync(Track track, CancellationToken ct)
 	{
 		string title = CleanTitle(track.Title);
@@ -524,11 +586,12 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 	}
 
 	/// <summary>
-	/// The album covers missing in a list of music videos, from its first songs, one by one as they are found. They come
-	/// slowly and only some an hour (<see cref="SearchTurns"/>), and are kept: the next ones come when the list opens again.
+	/// The album covers missing in a list of music videos, from its first songs, one by one as they are found on the
+	/// artists' pages, and kept. No search is ever made for a cover.
 	/// </summary>
 	public async IAsyncEnumerable<(string Id, string Cover)> FindCoversAsync(IReadOnlyList<Track> tracks, int want, [EnumeratorCancellation] CancellationToken ct)
 	{
+		int pages = 0;
 		foreach (Track track in tracks)
 		{
 			if (want <= 0)
@@ -541,13 +604,19 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 			}
 			if (!_known.TryGet(track.Id, out KnownSongs.Entry known))
 			{
-				if (!await _turns.TakeAsync(playing: false, ct))
+				if (Refusing || pages >= 12)
 				{
 					yield break;
 				}
 				try
 				{
-					known = Keep(track, await FindSongAsync(track, ct));
+					(bool asked, Track? song) = await FindOnArtistPageAsync(track, ct);
+					if (!asked)
+					{
+						continue;
+					}
+					pages++;
+					known = Keep(track, song);
 				}
 				catch (ProviderException)
 				{
@@ -932,6 +1001,7 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 			return null;
 		}
 		JsonElement[] runs = Array(At(At(row, "longBylineText"), "runs")).ToArray();
+		RememberArtists(id, runs);
 		string[] artists = (from x in runs
 			where (FirstString(At(x, "navigationEndpoint"), "browseId") ?? "").StartsWith("UC", StringComparison.Ordinal)
 			select StringAt(x, "text") into x
@@ -1215,6 +1285,7 @@ public sealed class YouTubeMusicLibraryProvider : IMusicLibraryProvider, ILibrar
 					int[] array3 = text6.Split(':').Select(int.Parse).ToArray();
 					duration = ((array3.Length == 3) ? new TimeSpan(array3[0], array3[1], array3[2]) : new TimeSpan(0, array3[0], array3[1]));
 				}
+				RememberArtists(text4, source2);
 				long? plays = PlaysIn(array, out bool views);
 				list.Add(new Track(text4, text3, text5, StringAt(node2, "text") ?? ((!isAlbum || string.IsNullOrWhiteSpace(text)) ? null : text), duration, Artwork(item) ?? text2, IsExplicit: IsExplicit(item), Plays: plays, PlaysAreViews: views));
 			}

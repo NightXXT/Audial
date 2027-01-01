@@ -93,6 +93,7 @@ internal sealed class TrackAnalyzer
 		catch (Exception ex) when (ex is IOException || ex is JsonException || ex is UnauthorizedAccessException)
 		{
 		}
+		await MusicFirst.WaitAsync();
 		await _oneAtATime.WaitAsync();
 		string wav = Path.Combine(Path.GetTempPath(), "Audial-analysis", Safe(videoId) + ".wav");
 		string? downloaded = null;
@@ -114,6 +115,11 @@ internal sealed class TrackAnalyzer
 				if (await DownloadAsync(url, download))
 				{
 					source = new Uri(download).AbsoluteUri;
+				}
+				else if (_streams.SlowNet)
+				{
+					// reading it again through LibVLC would take the internet from the song that plays
+					throw new StreamException(StreamTrouble.Offline);
 				}
 			}
 			long td = watch.ElapsedMilliseconds;
@@ -258,11 +264,12 @@ internal sealed class TrackAnalyzer
 
 	private static readonly System.Net.Http.HttpClient Http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(20) };
 
-	/// <summary>The whole audio file in 1 MB ranges (the stream server slows down requests without a range); false on any
-	/// failure or past 60 s, and the analysis then reads the stream through LibVLC as before.</summary>
-	private static async Task<bool> DownloadAsync(string url, string path)
+	/// <summary>The whole audio file in ranges (the stream server slows down requests without one); false on any failure
+	/// or past 60 s, and the analysis then reads the stream through LibVLC as before. Measures the internet on the way.</summary>
+	private const double SlowSpeed = 40, FastSpeed = 120; // KB/s; the best quality needs about 20
+
+	private async Task<bool> DownloadAsync(string url, string path)
 	{
-		const long Chunk = 1 << 20;
 		using CancellationTokenSource limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
 		try
 		{
@@ -270,6 +277,14 @@ internal sealed class TrackAnalyzer
 			long start = 0, total = -1;
 			while (total < 0 || start < total)
 			{
+				if (MusicFirst.Now)
+				{
+					limit.CancelAfter(Timeout.Infinite);
+					await MusicFirst.WaitAsync();
+					limit.CancelAfter(TimeSpan.FromSeconds(60));
+				}
+				long Chunk = _streams.SlowNet ? 1 << 18 : 1 << 20;
+				long asked = System.Diagnostics.Stopwatch.GetTimestamp();
 				using System.Net.Http.HttpRequestMessage request = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Get, url);
 				request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(start, start + Chunk - 1);
 				using System.Net.Http.HttpResponseMessage response = await Http.SendAsync(request, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, limit.Token);
@@ -290,6 +305,19 @@ internal sealed class TrackAnalyzer
 					return false;
 				}
 				start = file.Position;
+				double speed = (start - before) / 1024.0 / Math.Max(0.001, System.Diagnostics.Stopwatch.GetElapsedTime(asked).TotalSeconds);
+				if (start - before > 100_000 && speed < SlowSpeed)
+				{
+					_streams.NoteSlow($"{speed:0} KB/s");
+				}
+				else if (start - before > 100_000 && speed > FastSpeed)
+				{
+					_streams.NoteFast();
+				}
+				if (_streams.SlowNet)
+				{
+					limit.CancelAfter(TimeSpan.FromSeconds(60)); // slow, but coming
+				}
 			}
 			return true;
 		}

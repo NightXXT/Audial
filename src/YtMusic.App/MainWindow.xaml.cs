@@ -379,6 +379,10 @@ public sealed partial class MainWindow : Window
 			{
 				await AudioSmokeTest.RunAsync();
 			}
+			if (Shell.IsPublicMusic && Environment.GetCommandLineArgs().Contains("--net-test") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")))
+			{
+				_ = AudioSmokeTest.RunNetAsync(Environment.GetEnvironmentVariable("AUDIAL_SEARCH_QUERY") is { Length: > 0 } slow ? slow : "Alok Hear Me Now");
+			}
 			if (Shell.IsPublicMusic && Environment.GetCommandLineArgs().Contains("--automix-test") && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUDIAL_DIAGNOSTICS")))
 			{
 				string? query = Environment.GetEnvironmentVariable("AUDIAL_AUTOMIX_QUERY");

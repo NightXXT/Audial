@@ -505,7 +505,8 @@ public partial class App : Application
 		}
 		else
 		{
-			services.AddSingleton(new HttpClient
+			// compressed: YouTube's answers shrink to a fraction, which on a crowded network is most of the wait
+			services.AddSingleton(new HttpClient(new SocketsHttpHandler { AutomaticDecompression = System.Net.DecompressionMethods.All })
 			{
 				Timeout = TimeSpan.FromSeconds(30.0)
 			});
