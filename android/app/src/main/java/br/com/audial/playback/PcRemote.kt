@@ -31,6 +31,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.io.BufferedReader
 import java.io.BufferedWriter
+import java.io.IOException
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.net.DatagramPacket
@@ -147,15 +148,15 @@ object PcRemote {
      */
     suspend fun connect(pc: Pc, code: String?): String? = withContext(Dispatchers.IO) {
         disconnect()
+        val s = Socket()
         try {
-            val s = Socket()
             s.connect(InetSocketAddress(pc.host, pc.port), 4_000)
             s.soTimeout = 15_000
             s.tcpNoDelay = true
             val input = BufferedReader(InputStreamReader(s.getInputStream(), Charsets.UTF_8))
             val out = BufferedWriter(OutputStreamWriter(s.getOutputStream(), Charsets.UTF_8))
-            val hi = Json.parseToJsonElement(input.readLine() ?: return@withContext "O PC não respondeu").jsonObject
-            if (hi["t"]?.jsonPrimitive?.content != "hi") return@withContext "Isso não é um Audial"
+            val hi = Json.parseToJsonElement(input.readLine() ?: throw IOException("o PC não respondeu")).jsonObject
+            if (hi["t"]?.jsonPrimitive?.content != "hi") { s.close(); return@withContext "Isso não é um Audial" }
             val nonce = Base64.decode(hi["nonce"]!!.jsonPrimitive.content, Base64.DEFAULT)
             val saved = paired(pc.name)
             if (code == null && saved == null) { s.close(); return@withContext "Este celular ainda não está pareado com esse PC" }
@@ -171,7 +172,7 @@ object PcRemote {
                 }
             }
             out.write(hello.toString()); out.write("\n"); out.flush()
-            val answer = Json.parseToJsonElement(input.readLine() ?: return@withContext "O PC fechou a conexão").jsonObject
+            val answer = Json.parseToJsonElement(input.readLine() ?: throw IOException("o PC fechou a conexão")).jsonObject
             when (answer["t"]?.jsonPrimitive?.content) {
                 "paired" -> prefs.edit().putString("pc:${pc.name}", answer["id"]!!.jsonPrimitive.content + "|" + answer["secret"]!!.jsonPrimitive.content).apply()
                 "ok" -> Unit
@@ -215,6 +216,7 @@ object PcRemote {
             null
         } catch (e: Exception) {
             Log.write("PC: ${e.javaClass.simpleName} ${e.message}")
+            runCatching { s.close() }
             "Não deu para conectar ao PC. Confira se os dois estão no mesmo Wi-Fi e se o controle está ligado no PC."
         }
     }
@@ -420,7 +422,8 @@ object PcRemote {
         scope.launch {
             val out = writer ?: return@launch
             runCatching { synchronized(out) { out.write(line); out.write("\n"); out.flush() } }
-                .onFailure { disconnect() }
+                // quem lê percebe a queda e passa a música para o celular, como quando o Wi-Fi some
+                .onFailure { runCatching { socket?.close() } }
         }
     }
 
@@ -441,7 +444,9 @@ object PcRemote {
     fun skipTo(row: Int) { queueIndexes.getOrNull(row)?.let { i -> send("playIndex") { put("i", i) } } }
     fun removeAt(row: Int) { queueIndexes.getOrNull(row)?.let { i -> send("remove") { put("i", i) } } }
     fun play(tracks: List<Track>, index: Int) = send("play") {
-        put("tracks", buildJsonArray { tracks.take(200).forEach { add(trackJson(it)) } }); put("index", index)
+        // o PC aceita 200: numa lista maior, vão as que cercam a escolhida (antes tocava sempre a de número 200)
+        val from = if (tracks.size <= 200) 0 else (index - 20).coerceIn(0, tracks.size - 200)
+        put("tracks", buildJsonArray { tracks.drop(from).take(200).forEach { add(trackJson(it)) } }); put("index", index - from)
     }
     fun enqueue(track: Track) = send("enqueue") { put("track", trackJson(track)) }
     fun playNext(track: Track) = send("playNext") { put("track", trackJson(track)) }

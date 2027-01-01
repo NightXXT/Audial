@@ -159,7 +159,8 @@ fun SearchScreen() {
                 scope.launch {
                     delay(400)
                     if (m.query == text && text.isNotBlank() && YouTubeLink.parse(text) == null && text != m.searched) {
-                        suggestions = runCatching { YouTubeMusic.suggestions(text) }.getOrDefault(emptyList())
+                        val found = runCatching { YouTubeMusic.suggestions(text) }.getOrDefault(emptyList())
+                        if (m.query == text) suggestions = found // a resposta de um texto antigo não troca a de agora
                     } else if (text.isBlank()) suggestions = emptyList()
                 }
             },

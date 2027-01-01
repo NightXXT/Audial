@@ -6,13 +6,16 @@ import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
 import org.schabi.newpipe.extractor.exceptions.ParsingException
+import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
 import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
 import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.locks.ReentrantLock
 
 /**
  * Acha o link do áudio de uma música pelo NewPipeExtractor e guarda por um tempo (o link do YouTube vale algumas
@@ -47,12 +50,31 @@ object StreamResolver {
     private var probedAt = 0L
 
     /**
-     * O YouTube pediu "confirme que não é um robô": vale para a internet toda, não para a música. Insistir só
-     * prolonga, então por [BOT_PAUSE_MS] nenhum pedido sai daqui (cada recusa nova conta de novo).
+     * O YouTube pediu "confirme que não é um robô" ou respondeu 429 (pedidos demais): vale para a internet toda, não
+     * para a música. Insistir só prolonga, então por 1, 2 e depois 5 minutos nenhum pedido sai daqui. A primeira música
+     * que voltar a achar link zera a conta.
      */
     @Volatile
     private var botUntil = 0L
-    private const val BOT_PAUSE_MS = 60_000L
+    private var botTimes = 0
+    private val BOT_PAUSES_MS = longArrayOf(60_000, 120_000, 300_000)
+
+    /** Quanto falta para poder pedir de novo (0: pode). */
+    val restingMs: Long get() = (botUntil - System.currentTimeMillis()).coerceAtLeast(0)
+
+    private fun isRobotCheck(e: Throwable) = e is SignInConfirmNotBotException || e is ReCaptchaException
+
+    @Synchronized
+    private fun robotCheck(e: Throwable): Blocked {
+        if (restingMs == 0L) { // pedidos que já estavam no ar contam uma vez só
+            val pause = BOT_PAUSES_MS[botTimes.coerceAtMost(BOT_PAUSES_MS.lastIndex)]
+            botTimes++
+            botUntil = System.currentTimeMillis() + pause
+            blockedUntil = botUntil
+            Log.write("O YouTube pediu para confirmar que não é um robô (${e.javaClass.simpleName}): ${pause / 1000} s sem pedir nada")
+        }
+        return Blocked(e)
+    }
 
     /** Há pouco a prova mostrou o YouTube recusando tudo: não adianta buscar a próxima. */
     val looksBlocked: Boolean get() = System.currentTimeMillis() < blockedUntil
@@ -70,7 +92,9 @@ object StreamResolver {
             now - probedAt < 60_000L -> false // provou há menos de 1 min que o YouTube responde
             else -> {
                 probedAt = now
-                val ok = runCatching { StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$probe") }.isSuccess
+                val asked = runCatching { StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$probe") }
+                asked.exceptionOrNull()?.takeIf(::isRobotCheck)?.let { return robotCheck(it) }
+                val ok = asked.isSuccess
                 Log.write("Prova com $probe: ${if (ok) "o YouTube responde, a recusa é só de $videoId" else "recusa geral"}")
                 !ok
             }
@@ -116,10 +140,31 @@ object StreamResolver {
         cache.remove("$videoId|leve")
     }
 
-    /** Bloqueia (rede): chame fora da thread principal. */
+    private fun kept(k: String): String? = cache[k]?.takeIf { System.currentTimeMillis() - it.at < KEEP_FOR_MS }?.url
+
+    /** Quem está pedindo o link de cada música: o player, a próxima adiantada e o modo estrada pedem a mesma ao mesmo tempo. */
+    private val asking = ConcurrentHashMap<String, ReentrantLock>()
+
+    /** Bloqueia (rede): chame fora da thread principal. Dois pedidos da mesma música juntos viram um só. */
     fun resolve(videoId: String): String {
         val k = key(videoId)
-        cache[k]?.let { if (System.currentTimeMillis() - it.at < KEEP_FOR_MS) return it.url }
+        kept(k)?.let { return it }
+        if (asking.size > 200) asking.values.removeIf { !it.isLocked }
+        val turn = asking.getOrPut(k) { ReentrantLock() }
+        try {
+            turn.lockInterruptibly()
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw InterruptedIOException("interrupted") // trocou de música enquanto esperava
+        }
+        try {
+            return kept(k) ?: ask(videoId, k)
+        } finally {
+            turn.unlock()
+        }
+    }
+
+    private fun ask(videoId: String, k: String): String {
         val now = System.currentTimeMillis()
         if (now < botUntil) throw Blocked(IOException("o YouTube pediu confirmação há pouco"))
         refusedAt[videoId]?.let { if (now - it < REFUSED_FOR_MS) throw Unplayable(videoId, IOException("recusado há pouco")) }
@@ -143,7 +188,8 @@ object StreamResolver {
         Log.write("Stream de $videoId: $format (opus ${opus.size}, aac ${aac.size}${if (light) ", economia" else ""})")
         cache[k] = Entry(pick.content, format, System.currentTimeMillis())
         lastGoodId = videoId
-        blockedUntil = 0L
+        // um pedido que já estava no ar não encerra o descanso
+        if (restingMs == 0L) { blockedUntil = 0L; botTimes = 0 }
         return pick.content
     }
 
@@ -161,16 +207,16 @@ object StreamResolver {
             try {
                 return StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$videoId")
             } catch (e: Exception) {
-                if (e is SignInConfirmNotBotException) {
-                    Log.write("O YouTube pediu para confirmar que não é um robô: sem insistir")
-                    botUntil = System.currentTimeMillis() + BOT_PAUSE_MS
-                    blockedUntil = botUntil
-                    throw Blocked(e)
+                if (isRobotCheck(e)) throw robotCheck(e)
+                // a pessoa trocou de música e o player cancelou: não é falha, nada de identidade nova nem outra tentativa
+                if (Thread.currentThread().isInterrupted || (e is InterruptedIOException && e.message == "interrupted")) {
+                    throw if (e is IOException) e else InterruptedIOException("interrupted")
                 }
                 // "not available" de um vídeo só: uma tentativa com identidade nova basta para saber se é dele
                 if (e is ContentNotAvailableException && attempt >= 2) throw refused(videoId, e)
                 val retryable = e is ContentNotAvailableException || e is IOException || e is ParsingException
-                if (attempt >= 3 || !retryable) throw e
+                // o player só entende IOException: qualquer outra derrubava a música sem explicação
+                if (attempt >= 3 || !retryable) throw if (e is IOException) e else IOException(e.message, e)
                 Log.write("Stream de $videoId, tentativa $attempt: ${e.javaClass.simpleName}: ${e.message} (conexão nova com o YouTube)")
                 Http.renewYouTube(client)
                 runCatching { YoutubeParsingHelper.resetClientVersion() }

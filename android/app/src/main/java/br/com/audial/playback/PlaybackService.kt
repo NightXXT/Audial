@@ -391,8 +391,8 @@ class PlaybackService : MediaSessionService() {
     }
 
     /**
-     * O YouTube está recusando tudo: fica nesta música e tenta de novo com espera crescente (15 s, 30 s, 1 min, 2 min),
-     * em vez de pular a fila inteira. Se continuar recusando, para e deixa o erro na tela.
+     * O YouTube está recusando tudo: fica nesta música e tenta de novo com espera crescente (15 s, 30 s, 1 min, 2 min, ou
+     * o descanso do [StreamResolver], quando é maior), em vez de pular a fila inteira. Se continuar recusando, para e deixa o erro na tela.
      */
     private fun waitForYouTube() {
         if (blockedWait?.isActive == true) return
@@ -402,9 +402,10 @@ class PlaybackService : MediaSessionService() {
             PlaybackProblem.set("O YouTube segue recusando as músicas. Toque em play para tentar de novo.")
             return
         }
-        val wait = 15_000L shl blockedTries++
+        // antes do fim do descanso nenhum pedido sai: tentar ali só gastava as tentativas
+        val wait = maxOf(15_000L shl blockedTries++, StreamResolver.restingMs + 1_000)
         Log.write("YouTube recusando tudo: nova tentativa em ${wait / 1000} s")
-        PlaybackProblem.set("O YouTube está recusando as músicas agora. Tento de novo em ${wait / 1000} s.")
+        PlaybackProblem.set("O YouTube está recusando as músicas agora. Não é o seu aparelho. Tento de novo sozinho em ${br.com.audial.data.formatTime(wait)}.")
         blockedWait = scope.launch {
             kotlinx.coroutines.delay(wait)
             player.prepare()
@@ -552,15 +553,21 @@ class PlaybackService : MediaSessionService() {
         val next = player.getMediaItemAt(index)
         // já adiantada pelo modo estrada: fica como está (trocar jogaria fora o arquivo)
         if (RoadMode.has(next.mediaId)) return prefetchNext(index)
-        scope.launch {
+        nextJob?.cancel()
+        nextJob = scope.launch {
+            delay(1_500) // quem pula várias seguidas não gasta pedidos com as que nem vai ouvir
             val track = MediaItems.toTrack(next)
-            val song = withTimeoutOrNull(6_000) { runCatching { YouTubeMusic.songVersion(track) }.getOrNull() } ?: return@launch
-            if (index < player.mediaItemCount && player.getMediaItemAt(index).mediaId == next.mediaId) {
+            val song = withTimeoutOrNull(6_000) { runCatching { YouTubeMusic.songVersion(track) }.getOrNull() }
+            ensureActive()
+            if (song != null && index < player.mediaItemCount && player.getMediaItemAt(index).mediaId == next.mediaId) {
                 if (continueSeed == next.mediaId) continueSeed = song.id // é a mesma música: a procura em andamento vale
                 player.replaceMediaItem(index, MediaItems.fromTrack(song.copy(album = song.album ?: track.album), MediaItems.isSuggested(next)))
             }
-        }.invokeOnCompletion { prefetchNext(index) }
+            prefetchNext(index)
+        }
     }
+
+    private var nextJob: Job? = null
 
     /** Avisa o modo estrada da fila (da que toca em diante) e salva a fila inteira para sobreviver ao app morto. */
     private fun roadQueueChanged() {

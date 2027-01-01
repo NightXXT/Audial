@@ -91,7 +91,27 @@ object YouTubeMusic {
             else -> SearchResults(playlists = parseCollections(root))
         }
         if (found != SearchResults()) searchCache.remember(key, System.currentTimeMillis() to found)
+        else if (kind == SearchKind.Tracks || kind == SearchKind.Albums) {
+            val country = seenFrom(root)
+            // erro, e não "nada encontrado": quem procura a versão de áudio não pode anotar que ela não existe
+            if (country != null && !country.equals(java.util.Locale.getDefault().country, ignoreCase = true)) throw MusicException(
+                "O YouTube não mostrou nenhuma música, e está vendo sua internet como sendo de outro país. Isso acontece com VPN: ele esconde o catálogo. Se você usa uma, desligue e busque de novo.",
+            )
+        }
         return found
+    }
+
+    /**
+     * O país que o YouTube acha que é o desta internet, escrito na identidade que ele devolve. Com VPN ele esconde as
+     * músicas e os álbuns oficiais: toda busca deles volta vazia, sem erro (visto em 1/1/2027).
+     */
+    internal fun seenFrom(root: JsonElement): String? {
+        val visitor = root["responseContext"]["visitorData"].str ?: return null
+        val data = runCatching { java.util.Base64.getUrlDecoder().decode(java.net.URLDecoder.decode(visitor, "UTF-8").trimEnd('=').replace('+', '-').replace('/', '_')) }.getOrNull() ?: return null
+        for (i in 0 until data.size - 3) {
+            if (data[i].toInt() == 10 && data[i + 1].toInt() == 2 && data[i + 2] in 65..90 && data[i + 3] in 65..90) return "${data[i + 2].toInt().toChar()}${data[i + 3].toInt().toChar()}"
+        }
+        return null
     }
 
     suspend fun suggestions(input: String): List<String> {
@@ -246,12 +266,12 @@ object YouTubeMusic {
         details.find("thumbnails").flatMap { it.items }.mapNotNull { it["url"].str }.lastOrNull(::isSquareArtwork)
             ?.let(::largeArtwork)
 
-    private suspend fun playerArtworkOf(videoId: String): String? {
-        playerArtwork[videoId]?.let { return it.value }
-        val root = send("player") { put("videoId", videoId) }
-        val art = squareArtworkOf(root["videoDetails"])
-        playerArtwork.remember(videoId, Optional(art))
-        return art
+    /** Null quando o YouTube não disse nada da música ("confirme que não é um robô"): pergunta de novo outra hora. */
+    private suspend fun playerArtworkOf(videoId: String): Optional<String>? {
+        playerArtwork[videoId]?.let { return it }
+        val details = send("player") { put("videoId", videoId) }["videoDetails"]
+        if (details["videoId"].str != videoId) return null
+        return Optional(squareArtworkOf(details)).also { playerArtwork.remember(videoId, it) }
     }
 
     /**
@@ -261,7 +281,8 @@ object YouTubeMusic {
     private suspend fun lookUp(track: Track): KnownSongs.Entry? {
         KnownSongs[track.id]?.let { return it }
         // a música traz a capa do álbum no "player"; o clipe só tem quadros do vídeo
-        playerArtworkOf(track.id)?.let { return KnownSongs.keep(track.id, it, null) }
+        val art = playerArtworkOf(track.id) ?: return null // sem resposta: não é motivo para gastar uma busca
+        art.value?.let { return KnownSongs.keep(track.id, it, null) }
         return if (SearchTurns.take(playing = true)) keep(track, findSong(track)) else null
     }
 

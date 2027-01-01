@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -132,12 +133,16 @@ object PlayerConnection {
 
     // ---- ações ----
 
+    /** A última coisa escolhida: uma escolha nova cancela a que ainda procurava, senão a antiga entrava por cima dela. */
+    private var picking: Job? = null
+
     /** Toca a lista a partir de [index]. Um clipe na primeira posição dá lugar à versão de áudio (até 1,5 s). */
     fun playQueue(tracks: List<Track>, index: Int = 0, from: String? = null) {
         RoadMode.userPickedQueue()
         if (tracks.isEmpty()) return
+        picking?.cancel()
         if (PcRemote.isActive) return PcRemote.play(tracks, index)
-        scope.launch {
+        picking = scope.launch {
             val c = ready() ?: return@launch
             source = from
             val list = tracks.toMutableList()
@@ -145,6 +150,7 @@ object PlayerConnection {
             withTimeoutOrNull(1_500) { runCatching { YouTubeMusic.songVersion(list[start]) }.getOrNull() }?.let {
                 list[start] = it.copy(album = it.album ?: list[start].album)
             }
+            ensureActive()
             c.setMediaItems(list.map { MediaItems.fromTrack(it) }, start, 0)
             c.shuffleModeEnabled = false
             c.prepare()
@@ -156,16 +162,19 @@ object PlayerConnection {
 
     /** O rádio da música: ela e as parecidas. */
     fun playRadio(seed: Track, from: String? = null) {
-        scope.launch {
+        picking?.cancel()
+        picking = scope.launch {
             val radio = runCatching { YouTubeMusic.radio(seed.id) }.getOrDefault(emptyList())
+            ensureActive()
             playQueue(listOf(seed) + radio, 0, from ?: "do mix ${seed.title}")
         }
     }
 
     fun playShuffled(tracks: List<Track>, from: String? = null) {
         if (tracks.isEmpty()) return
+        picking?.cancel()
         if (PcRemote.isActive) return PcRemote.play(tracks.shuffled(), 0)
-        scope.launch {
+        picking = scope.launch {
             val c = ready() ?: return@launch
             source = from
             c.setMediaItems(tracks.map { MediaItems.fromTrack(it) }, (tracks.indices).random(), 0)

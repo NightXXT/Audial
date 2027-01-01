@@ -194,8 +194,9 @@ object Updater {
             Log.write("Atualização: ${update.version} baixada e conferida")
         } catch (e: Exception) {
             file.delete()
-            _state.value = State.Failed("A atualização não passou na conferência")
-            Log.write("Atualização recusada: ${e.message}")
+            val network = e is java.net.UnknownHostException || e is java.net.SocketException || e is java.io.InterruptedIOException || e is javax.net.ssl.SSLException || e is java.io.EOFException
+            _state.value = State.Failed(if (network) "A internet caiu no meio do download. Tente de novo." else "A atualização não passou na conferência")
+            Log.write("Atualização ${if (network) "interrompida" else "recusada"}: ${e.javaClass.simpleName} ${e.message}")
         }
     }
 
