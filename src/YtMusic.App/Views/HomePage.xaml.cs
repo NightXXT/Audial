@@ -303,6 +303,7 @@ public sealed partial class HomePage : Page, IReloadablePage
 		CancellationToken ct = _load?.Token ?? CancellationToken.None;
 		try
 		{
+			await YtMusic.App.Platform.Audio.MusicFirst.WaitAsync(ct);
 			IReadOnlyList<Track> tracks;
 			ILibraryProvider library = App.GetService<ILibraryProvider>();
 			bool generated = card.Id.StartsWith("audial:", StringComparison.Ordinal);
@@ -315,6 +316,7 @@ public sealed partial class HomePage : Page, IReloadablePage
 				await MixGate.WaitAsync(ct);
 				try
 				{
+					await YtMusic.App.Platform.Audio.MusicFirst.WaitAsync(ct);
 					tracks = (await library.GetPlaylistTracksAsync(card.Id, null, ct)).Items;
 				}
 				finally

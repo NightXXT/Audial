@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -57,16 +58,21 @@ internal sealed class SongOnlyHandler : DelegatingHandler
 {
 	private readonly Func<bool> _dataSaver;
 
-	public SongOnlyHandler(HttpMessageHandler inner, Func<bool> dataSaver)
+	/// <summary>Gets what else each answer said: the song, the address of its lightest stream, its bitrate, and how long the answer took.</summary>
+	private readonly Action<string, string, long, TimeSpan>? _answered;
+
+	public SongOnlyHandler(HttpMessageHandler inner, Func<bool> dataSaver, Action<string, string, long, TimeSpan>? answered = null)
 		: base(inner)
 	{
 		_dataSaver = dataSaver;
+		_answered = answered;
 	}
 
 	protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
 	{
 		string path = request.RequestUri?.AbsolutePath ?? "";
 		HttpResponseMessage response;
+		long asked = Stopwatch.GetTimestamp();
 		try
 		{
 			response = await base.SendAsync(request, cancellationToken);
@@ -87,14 +93,15 @@ internal sealed class SongOnlyHandler : DelegatingHandler
 		{
 			string text = await response.Content.ReadAsStringAsync(cancellationToken);
 			HttpContent old = response.Content;
-			response.Content = new StringContent(KeepSong(text, _dataSaver()), Encoding.UTF8, "application/json");
+			TimeSpan took = Stopwatch.GetElapsedTime(asked);
+			response.Content = new StringContent(KeepSong(text, _dataSaver(), (id, url, bitrate) => _answered?.Invoke(id, url, bitrate, took)), Encoding.UTF8, "application/json");
 			old.Dispose();
 		}
 		return response;
 	}
 
 	/// <summary>The answer with one stream: the best Opus (or the lightest, saving data), AAC when there is no Opus.</summary>
-	internal static string KeepSong(string answer, bool light)
+	internal static string KeepSong(string answer, bool light, Action<string, string, long>? lightest = null)
 	{
 		JsonNode? root;
 		try
@@ -120,6 +127,8 @@ internal sealed class SongOnlyHandler : DelegatingHandler
 		{
 			return answer;
 		}
+		JsonObject small = audio.MinBy(Bitrate)!;
+		lightest?.Invoke(root["videoDetails"]?["videoId"]?.ToString() ?? "", Text(small, "url"), Bitrate(small));
 		data["adaptiveFormats"] = new JsonArray(song.DeepClone());
 		data.Remove("formats");
 		data.Remove("dashManifestUrl");

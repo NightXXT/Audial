@@ -85,6 +85,12 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 
 	private long _generation;
 
+	/// <summary>The deck that plays was opened with the light stream.</summary>
+	private bool _mainLight;
+
+	/// <summary>Since when the song has had nothing to play (0: it has).</summary>
+	private long _drySince;
+
 	/// <summary>Paused while the song was still loading: it opens paused.</summary>
 	private bool _openPaused;
 
@@ -139,7 +145,7 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 	{
 		_ui = ui;
 		_settings = settings;
-		_streams = new StreamResolver(() => _settings.PreferDataSaver);
+		_streams = new StreamResolver(() => _settings.PreferDataSaver, adapts: true);
 		// LibVLC starts on a worker thread, so the window never waits for it; only a play that comes first does.
 		_vlc = Task.Run(CreateEngine);
 		_analyzer = new TrackAnalyzer(_vlc, _streams);
@@ -288,6 +294,7 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 		Duration = track.Duration ?? TimeSpan.Zero;
 		_retries = 0;
 		_openPaused = false;
+		MusicFirst.Now = !track.IsLocal;
 		SetState(PlayerState.Loading);
 		this.PositionChanged?.Invoke(this, EventArgs.Empty);
 		_loadWatch = Stopwatch.StartNew();
@@ -304,11 +311,16 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 		try
 		{
 			string url = await ResolveAsync(track.Id, ct);
+			if (_streams.SlowNet && _streams.KnowsLight(track.Id))
+			{
+				url = await ResolveAsync(track.Id, ct); // found slow on the way: the same answer had the light one
+			}
+			bool light = _streams.Light;
 			App.Diagnose($"Load timing {track.Id}: stream address in {_loadWatch?.ElapsedMilliseconds} ms");
 			// test hook: the first try of each track gets an address that can't open (or the one given), to exercise the reopen path
 			if (_retries == 0 && Environment.GetEnvironmentVariable("AUDIAL_TEST_BROKEN_STREAM") is { Length: > 0 } broken)
 			{
-				url = broken == "1" ? "http://127.0.0.1:9/audial-broken-stream" : broken;
+				url = broken == "1" ? "http://127.0.0.1:9/audial-broken-stream" : broken + (light && broken.Contains('?') ? "&light=1" : "");
 			}
 			LibVLC vlc = await _vlc;
 			ct.ThrowIfCancellationRequested();
@@ -316,7 +328,9 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 			{
 				return;
 			}
-			var deck = new Deck(vlc, track, url, startAt, 1);
+			var deck = new Deck(vlc, track, url, startAt, 1, slowNet: _streams.SlowNet);
+			_mainLight = light;
+			_drySince = 0;
 			deck.SetLevel(Levelling ? AutomixPlanner.LevelGainDb(_analyzer.Peek(track.Id), _settings.NormalizeVolume) : 0);
 			_main = deck;
 			_engine.Add(deck);
@@ -338,7 +352,8 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 		{
 			if (generation == _generation && !_disposed)
 			{
-				StreamException? stream = ex as StreamException;
+				// no answer in 30 s is the internet, not the song
+				StreamException? stream = ex as StreamException ?? (ex is OperationCanceledException ? new StreamException(StreamTrouble.Offline) : null);
 				App.Diagnose($"Audio resolution failed for {track.Id}: {ex.GetType().Name} {stream?.Message}");
 				if (stream?.Trouble == StreamTrouble.Refused)
 				{
@@ -394,8 +409,21 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 	{
 		try
 		{
+			for (int i = 0; i < 150 && State is not (PlayerState.Playing or PlayerState.Paused); i++) // the song that was asked for goes first
+			{
+				await Task.Delay(200);
+			}
+			if (_upcoming?.Id != videoId)
+			{
+				return;
+			}
 			await ResolveAsync(videoId, CancellationToken.None, ahead: true);
 			App.Diagnose($"Prefetched the stream address of {videoId}");
+			if (_settings.NormalizeVolume && !_settings.AutomixEnabled)
+			{
+				// measured ahead, so the next track starts at its level instead of correcting it a second in
+				_ = _analyzer.GetAsync(videoId);
+			}
 		}
 		catch (Exception ex) when (!(ex is OutOfMemoryException))
 		{
@@ -541,11 +569,6 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 		if (next != null && !next.IsDemo)
 		{
 			_ = PrefetchAsync(next.Id);
-			if (_settings.NormalizeVolume && !_settings.AutomixEnabled)
-			{
-				// measured ahead, so the next track starts at its level instead of correcting it a second in
-				_ = _analyzer.GetAsync(next.Id);
-			}
 		}
 		if (_mix != null && !_mix.Switched && (next == null || next.Id != _mix.Next.Id))
 		{
@@ -573,6 +596,13 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 			{
 				App.Diagnose($"Load timing {main.Track.Id}: first sound after {_loadWatch?.ElapsedMilliseconds} ms");
 				SetState(PlayerState.Playing);
+			}
+			SlowNetTick(main);
+			main = _main;
+			if (main == null)
+			{
+				_engine.Maintain();
+				return;
 			}
 			if (main.HasError && State != PlayerState.Error && _retries < 2)
 			{
@@ -612,6 +642,11 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 					CancelMix();
 					_ = ReopenAsync(main);
 				}
+				else if (!main.Track.IsLocal && main.Length - main.PlayedTime > 10.0)
+				{
+					// cut again and again: it is the internet, so it stays on this song
+					Fail(L.T("Sem conexão com o YouTube. Confira sua internet."), retryAfter: TimeSpan.FromSeconds(30));
+				}
 				else
 				{
 					SetState(PlayerState.Ended);
@@ -624,9 +659,53 @@ public sealed class NativeAudioPlayer : IPlayer, IGaplessPlayer, IDisposable
 				this.PositionChanged?.Invoke(this, EventArgs.Empty);
 			}
 		}
+		else
+		{
+			MusicFirst.Now = State == PlayerState.Loading;
+		}
 		AutomixTick();
 		GlideTick();
 		_engine.Maintain();
+	}
+
+	/// <summary>
+	/// A crowded network: the song that runs dry (or takes long to start) shows as loading instead of silently standing
+	/// still, and goes on from the same point in the light stream, whose address came with the other one.
+	/// </summary>
+	private void SlowNetTick(Deck main)
+	{
+		long now = Environment.TickCount64;
+		bool opening = State == PlayerState.Loading && !main.Dry;
+		bool dry = main.Dry && !main.JustMoved && State is PlayerState.Playing or PlayerState.Loading;
+		if (main.Track.IsLocal || !(opening || dry))
+		{
+			_drySince = 0;
+		}
+		else if (_drySince == 0)
+		{
+			_drySince = now;
+		}
+		long waiting = _drySince == 0 ? 0 : now - _drySince;
+		if (main.Dry && State == PlayerState.Playing && waiting > 600)
+		{
+			App.Diagnose($"Ran dry at {main.PlayedTime:0.0}s");
+			_streams.NoteSlow("the song ran dry");
+			SetState(PlayerState.Loading);
+		}
+		else if (State == PlayerState.Loading && !main.Dry && main.Flowing)
+		{
+			SetState(PlayerState.Playing);
+		}
+		if (!_mainLight && State == PlayerState.Loading && waiting > (main.Dry ? 1000 : 4000) && _streams.KnowsLight(main.Track.Id))
+		{
+			_streams.NoteSlow("the song didn't come");
+			App.Diagnose($"Going on from {main.PlayedTime:0.0}s in the light stream");
+			_mainLight = true;
+			CancelMix();
+			_ = ReopenAsync(main);
+			return;
+		}
+		MusicFirst.Now = !main.Track.IsLocal && (State == PlayerState.Loading || (_streams.SlowNet && State == PlayerState.Playing && !main.AllRead));
 	}
 
 	private void AutomixTick()

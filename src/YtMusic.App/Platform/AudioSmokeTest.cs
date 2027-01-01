@@ -57,6 +57,48 @@ internal static class AudioSmokeTest
 	}
 
 	/// <summary>
+	/// --net-test (with AUDIAL_DIAGNOSTICS and --music-public; the bad network is a proxy in HTTPS_PROXY): plays one
+	/// track for 70 s and logs, each second, where the music is. "NET TEST PASS first=… silent=…" at the end.
+	/// </summary>
+	public static async Task RunNetAsync(string query)
+	{
+		PlayerViewModel vm = App.GetService<PlayerViewModel>();
+		IPlayer player = vm.Playback.Player;
+		try
+		{
+			var clock = System.Diagnostics.Stopwatch.StartNew();
+			Track[] tracks = (await App.GetService<ILibraryProvider>().SearchAsync(query, SearchKind.Tracks, CancellationToken.None)).Tracks.Take(3).ToArray();
+			App.Diagnose($"NET TEST search took {clock.Elapsed.TotalSeconds:0.0} s, {tracks.Length} songs");
+			clock.Restart();
+			_ = vm.Playback.PlayQueueAsync(tracks, 0);
+			double first = -1, silent = 0, last = 0;
+			for (int i = 0; i < 700; i++)
+			{
+				await Task.Delay(100);
+				double now = player.Position.TotalSeconds;
+				if (first < 0 && now > 0.05 && player.State == PlayerState.Playing)
+				{
+					first = clock.Elapsed.TotalSeconds;
+				}
+				else if (first >= 0 && Math.Abs(now - last) < 0.01)
+				{
+					silent += 0.1;
+				}
+				last = now;
+				if (i % 50 == 0)
+				{
+					App.Diagnose($"NET TEST {clock.Elapsed.TotalSeconds:0} s: {vm.Playback.CurrentTrack?.Id} {player.State} at {now:0.0} s, silent {silent:0.0} s");
+				}
+			}
+			App.Diagnose($"NET TEST PASS first={first:0.0} s silent={silent:0.0} s of {clock.Elapsed.TotalSeconds - first:0} s");
+		}
+		catch (Exception ex)
+		{
+			App.Diagnose("NET TEST FAIL " + ex.GetType().Name + ": " + ex.Message);
+		}
+	}
+
+	/// <summary>
 	/// --perf-test (with AUDIAL_DIAGNOSTICS and --music-public): plays one track and measures the app's own CPU and
 	/// memory over 30 s in each phase: playing on the home page, playing on Tocando agora, paused, and playing while
 	/// minimized. Logs "PERF phase cpu=X% (of all cores) core=Y% private=Z MB".

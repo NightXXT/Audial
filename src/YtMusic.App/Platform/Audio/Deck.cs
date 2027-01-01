@@ -144,13 +144,54 @@ internal sealed class Deck : IDisposable
 
 	public int Underruns;
 
+	/// <summary>Should be sounding and has nothing to play: the internet didn't keep up.</summary>
+	public bool Dry => _dry && !_eos && !_error;
+
+	private volatile bool _dry;
+
+	/// <summary>A seek empties what was ready: a moment of silence right after one says nothing about the internet.</summary>
+	public bool JustMoved => _seekIssued != 0 && Stopwatch.GetElapsedTime(Interlocked.Read(ref _seekIssued)).TotalSeconds < 3;
+
+	/// <summary>Sound is reaching the speakers.</summary>
+	public bool Flowing => Volatile.Read(ref _firstAudio) != 0 && !_dry;
+
+	/// <summary>The whole song already came from the internet (true for a file on this PC).</summary>
+	public bool AllRead
+	{
+		get
+		{
+			if (_eos || _size <= 0)
+			{
+				return true;
+			}
+			try
+			{
+				return !_disposed && _media.Statistics.ReadBytes >= _size * 0.97;
+			}
+			catch (Exception ex) when (!(ex is OutOfMemoryException))
+			{
+				return true;
+			}
+		}
+	}
+
+	private readonly long _size;
+
+	private readonly int _caching;
+
 	// snapshot taken by the engine at the start of each audio block, before any deck renders
 	internal double BlockStartTime;
 
 	internal double BlockRate = 1;
 
-	public Deck(LibVLC vlc, Track track, string url, double startAt, double rate)
+	public Deck(LibVLC vlc, Track track, string url, double startAt, double rate, bool slowNet = false)
 	{
+		// how much is kept before the first sound; a light song on a slow network can afford more of it
+		_caching = slowNet ? 3000 : 1000;
+		System.Text.RegularExpressions.Match size = System.Text.RegularExpressions.Regex.Match(url, @"[?&]clen=(\d+)");
+		double length = track.Duration?.TotalSeconds ?? 0;
+		double left = length > 1 ? Math.Clamp(1 - startAt / length, 0, 1) : startAt > 0.05 ? 0 : 1;
+		_size = size.Success && long.TryParse(size.Groups[1].Value, out long bytes) ? (long)(bytes * left) : 0;
 		_vlc = vlc;
 		_url = url;
 		Track = track;
@@ -190,7 +231,7 @@ internal sealed class Deck : IDisposable
 	{
 		var media = new Media(_vlc, _url, FromType.FromLocation);
 		media.AddOption(":no-video");
-		media.AddOption(":network-caching=1000");
+		media.AddOption(":network-caching=" + _caching);
 		if (startAt > 0.05)
 		{
 			media.AddOption(":start-time=" + startAt.ToString("0.000", CultureInfo.InvariantCulture));
@@ -430,7 +471,12 @@ internal sealed class Deck : IDisposable
 			if (!_eos && _deliveredAny)
 			{
 				Underruns++;
+				_dry = got == 0;
 			}
+		}
+		else
+		{
+			_dry = false;
 		}
 		if (got > 0)
 		{
